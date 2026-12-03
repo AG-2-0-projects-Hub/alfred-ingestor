@@ -14,7 +14,7 @@ import type { ScenarioResult } from '../run.ts';
 // Replies are checked as strings (time + day number), not by a judge.
 
 const API = env.stagingBackend.replace(/\/$/, '');
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (Mexico City, 14:00 / 11:00)
+const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (Mexico City, 15:00 / 11:00)
 const MX = 'America/Mexico_City';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -64,9 +64,9 @@ export async function runG9(): Promise<ScenarioResult> {
     }
     throw new Error(`no reply in 120 s to "${message}"`);
   };
-  // The day of the month as a standalone number, ignoring clock times like 10:30.
+  // The day of the month as a standalone number ("8", "8th"), ignoring clock times like 10:30.
   const hasDay = (text: string, iso: string) =>
-    new RegExp(`\\b${Number(iso.slice(8))}\\b`).test(text.replace(/\d{1,2}[:.]\d{2}/g, ''));
+    new RegExp(`\\b${Number(iso.slice(8))}(st|nd|rd|th)?\\b`).test(text.replace(/\d{1,2}[:.]\d{2}/g, ''));
 
   const cleanup: string[] = [];
   let status: 'pass' | 'fail' = 'fail';
@@ -101,6 +101,10 @@ export async function runG9(): Promise<ScenarioResult> {
 
     // 4. No dates ("Add later"): the provisional end (created + 7 d) must never be stated as the check-out.
     const B = await create('QA-G9-nodates', {});
+    // 4a. ...but the listing's general time is still given (asked first: an escalation would silence the next ask).
+    const r4a = await ask(B, 'What time is check-out?');
+    const c4a = await conv(B);
+    need('no dates: listing check-out time given', /\b11(:00)?\s*(am|a\.m\.)|\b11:00\b/i.test(r4a) && !c4a.requires_attention, short(r4a));
     const r4 = await ask(B, 'Which day is my check-out?');
     const prov = new Date(((await rest(`guests?booking_id=eq.${B}&select=check_out`))[0]).check_out);
     const pd = new Date(prov.toLocaleString('en-US', { timeZone: MX }));

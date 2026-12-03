@@ -15,7 +15,7 @@ import type { ScenarioResult } from '../run.ts';
 // Ground truth is the guests row read back over REST (exact UTC instants, zone, provisional end), not the
 // pixels. Needs a backend that has the stay-defaults / stay endpoints (local or deployed staging).
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (Mexico City, 14:00 / 11:00)
+const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (Mexico City, 15:00 / 11:00)
 const API = env.stagingBackend.replace(/\/$/, '');
 const MX_OFFSET_H = 6; // Mexico City is UTC-6 all year since 2022
 
@@ -124,13 +124,13 @@ export async function runP13(): Promise<ScenarioResult> {
     // ── A. The very first link (walkthrough): dates pre-filled, Generate works ──
     let page = await openDialog(false);
     await judge(page, 'walkthrough-dialog',
-      'A "New Guest Link" dialog with a Guest name field containing "Test walkthrough", then "Check-in" and "Check-out" rows that each have a date filled in (like 2026-11-12) and a Time field (14:00 and 11:00), a faded "Add later" button, and a highlighted purple "Generate Link" button. A small tip panel on the right says "Generate a guest link".');
+      'A "New Guest Link" dialog with a Guest name field containing "Test walkthrough", then "Check-in" and "Check-out" rows that each have a date filled in (like 2026-11-12) and a Time field (15:00 and 11:00), a faded "Add later" button, and a highlighted purple "Generate Link" button. A small tip panel on the right says "Generate a guest link".');
     await page.mouse.click(DLG.generate.x, DLG.generate.y);
     const wt = await guestNamed('Test walkthrough');
     need('walkthrough guest created', !!wt);
     cleanup.push(wt!.booking_id);
-    need('walkthrough stay = today..+2, 14:00 / 11:00 listing times, listing zone',
-      new Date(wt!.check_in).getTime() === mxInstant(localDay(0), '14:00')
+    need('walkthrough stay = today..+2, 15:00 / 11:00 listing times, listing zone',
+      new Date(wt!.check_in).getTime() === mxInstant(localDay(0), '15:00')
       && new Date(wt!.check_out).getTime() === mxInstant(localDay(2), '11:00')
       && wt!.stay_timezone === 'America/Mexico_City', `${wt!.check_in} / ${wt!.check_out} / ${wt!.stay_timezone}`);
     await page.context().close();
@@ -138,7 +138,7 @@ export async function runP13(): Promise<ScenarioResult> {
     // ── B. Typed dates + a customised time, with the error state ──
     page = await openDialog(true);
     await judge(page, 'empty-dialog',
-      'A "New Guest Link" dialog with an empty Guest name field, EMPTY "Check-in" and "Check-out" date fields (just those words as placeholders, each with a small calendar icon), two Time fields showing 14:00 and 11:00 with clock icons, a "Add later" link-style button on the left, a "Cancel" button and a GREYED-OUT / disabled-looking "Generate Link" button. There is NO time zone field.');
+      'A "New Guest Link" dialog with an empty Guest name field, EMPTY "Check-in" and "Check-out" date fields (just those words as placeholders, each with a small calendar icon), two Time fields showing 15:00 and 11:00 with clock icons, a "Add later" link-style button on the left, a "Cancel" button and a GREYED-OUT / disabled-looking "Generate Link" button. There is NO time zone field.');
     await page.mouse.move(DLG.inTime.x, DLG.inTime.y);
     await page.waitForTimeout(1_200);
     await judge(page, 'time-tooltip', 'A small dark tooltip bubble near the check-in Time field that mentions times coming from the listing.');
@@ -155,8 +155,8 @@ export async function runP13(): Promise<ScenarioResult> {
     const typed = await guestNamed('QA-P13-dates');
     need('typed guest created', !!typed);
     cleanup.push(typed!.booking_id);
-    need('typed stay stored exactly (day+10 14:00 -> day+12 15:30, listing zone)',
-      new Date(typed!.check_in).getTime() === mxInstant(localDay(10), '14:00')
+    need('typed stay stored exactly (day+10 15:00 -> day+12 15:30, listing zone)',
+      new Date(typed!.check_in).getTime() === mxInstant(localDay(10), '15:00')
       && new Date(typed!.check_out).getTime() === mxInstant(localDay(12), '15:30')
       && typed!.stay_timezone === 'America/Mexico_City', `${typed!.check_in} / ${typed!.check_out}`);
     await page.context().close();
@@ -190,16 +190,16 @@ export async function runP13(): Promise<ScenarioResult> {
     await type(page, PANEL.inDate, localDay(20));
     await type(page, PANEL.outDate, localDay(22));
     await judge(page, 'panel-editing',
-      'The right-hand panel has a "Stay" box with Check-in and Check-out date fields filled in, Time fields (14:00 and 11:00), and "Cancel" and "Save dates" buttons, the Save button enabled (purple).');
+      'The right-hand panel has a "Stay" box with Check-in and Check-out date fields filled in, Time fields (15:00 and 11:00), and "Cancel" and "Save dates" buttons, the Save button enabled (purple).');
     await page.mouse.click(PANEL.save.x, PANEL.save.y);
     await page.waitForTimeout(3_000);
     const saved = await guestNamed('QA-P13-later', true);
-    need('panel save stored (day+20 14:00 -> day+22 11:00, listing zone)',
-      new Date(saved!.check_in).getTime() === mxInstant(localDay(20), '14:00')
+    need('panel save stored (day+20 15:00 -> day+22 11:00, listing zone)',
+      new Date(saved!.check_in).getTime() === mxInstant(localDay(20), '15:00')
       && new Date(saved!.check_out).getTime() === mxInstant(localDay(22), '11:00')
       && saved!.stay_timezone === 'America/Mexico_City', `${saved!.check_in} / ${saved!.check_out} / ${saved!.stay_timezone}`);
     await judge(page, 'panel-set',
-      'The right-hand panel has a neutral (not yellow, not red) "Stay" box with an "Edit" link, a line of two dates joined by an arrow like "12 Dec 14:00 → 14 Dec 11:00", and a smaller line starting "Chat closes".');
+      'The right-hand panel has a neutral (not yellow, not red) "Stay" box with an "Edit" link, a line of two dates joined by an arrow like "12 Dec 15:00 → 14 Dec 11:00", and a smaller line starting "Chat closes".');
 
     // ── F. The dashboard's live-chat dialog shows the same block ──
     await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });

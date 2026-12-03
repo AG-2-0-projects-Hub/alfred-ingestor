@@ -478,7 +478,8 @@ def _stay_section(guest_stay: str) -> str:
     """The host's booking for THIS guest (trusted; see stay.prompt_block)."""
     if not guest_stay:
         return ("\n**This Guest's Stay:** not set by the host. You do NOT know this guest's "
-                "dates: never state or guess them.\n")
+                "dates: never state or guess them. You may still give the listing's general "
+                "check-in/check-out times from the Master JSON.\n")
     return f"""
 **This Guest's Stay (from the host's booking — trusted, local time at the property):**
 ```

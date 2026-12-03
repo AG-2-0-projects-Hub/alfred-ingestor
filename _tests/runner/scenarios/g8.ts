@@ -7,7 +7,7 @@ import type { ScenarioResult } from '../run.ts';
 // never typed. The backend stores one exact instant per end and reads it back as local dates/times so the
 // UI does no time-zone math.
 //   - GET /api/properties/{id}/stay-defaults: host-only + ownership (401/403); returns the listing's zone and
-//     check-in/out times (the QA property: Mexico City, 14:00 / 11:00); the listing wins over browser_tz
+//     check-in/out times (the QA property: Mexico City, 15:00 / 11:00); the listing wins over browser_tz
 //   - POST /api/guests with times: the exact UTC instants (Mexico City, UTC-6); times without dates, malformed
 //     times, same-day check-out before check-in -> 422
 //   - GET /api/guests/{booking}/stay reads it back as typed (dates, times, closes = check-out + 24 h);
@@ -20,7 +20,7 @@ import type { ScenarioResult } from '../run.ts';
 // Set G8_API_ONLY=1 to skip the last step (it needs the deployed Cloud Tasks callback, see G7).
 
 const API = env.stagingBackend.replace(/\/$/, '');
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (Mexico, 14:00 / 11:00)
+const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (Mexico, 15:00 / 11:00)
 const FOREIGN_PROP = 'c4ae19af-0a61-43ce-b5f5-3a9dec915e6b'; // another host's property
 const FOREIGN_BOOKING = 'bungalow-63x4ns'; // another host's booking (never written)
 const NOTICE = /estancia ha terminado|stay has ended/i;
@@ -78,7 +78,7 @@ export async function runG8(): Promise<ScenarioResult> {
     // 2. The listing's defaults: zone from the listing (wins over the browser's), times parsed from its text.
     const def = (await (await get(`/api/properties/${PROP}/stay-defaults?browser_tz=Europe/Berlin`)).json()) as any;
     need('listing defaults', def.timezone === MX && ['coordinates', 'country'].includes(def.timezone_source)
-      && def.check_in_time === '14:00' && def.check_out_time === '11:00', JSON.stringify(def));
+      && def.check_in_time === '15:00' && def.check_out_time === '11:00', JSON.stringify(def));
 
     // 3. Refused input -> 422 (no guest row).
     const base = { property_id: PROP, guest_name: 'QA-G8-bad' };
