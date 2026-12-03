@@ -1,20 +1,44 @@
 # Alfred / HostWhisperer — Launch Roadmap
 
-**Version:** 2.0
-**Created:** 2026-06-30 · **Updated:** 2026-12-03 (**v2.0: dated launch sprint to 2026-12-31 added as §0** — 10-host Mexico beta on autopilot, ES/EN UI, brand restyle + PWA + UX audit before launch, GDPR-grade legal, landing + email, cost telemetry, agentic OS. Audit behind it: `_Context/Launch_Readiness_Audit_2026-12-03.md`. §1-§11 below are kept as the detailed track backlog; where they disagree with §0, §0 wins.) · Prior: 2026-07-17 (**Batch 6 complete + 2nd merge to prod** — **Cloud Build trigger `deploy-prod-on-main` created and validated**: the 2nd `staging→main` merge (PR #4) auto-deployed prod on the trigger's first real fire (prod backend rev **00018** + scraper **00003**). **Telegram-504 fixed** (cold-start Vertex 429 backoff stacking past 45s → shorter jittered backoff + keep-warm ping) and the scraper's last raw Gemini call got the 429 retry. Staging Vercel renamed → `alwaysalfred-staging.vercel.app`. See `_Context/session-digest.md`.) · Prior: 2026-07-16 (**THE FLIP shipped** — merged `staging→main` (PR #3), tagged **`v1.0.0-beta.1`**, prod on `main`, old Render prod retired; **staging moved to Cloud Run** (platform parity); env-parity probe caught + fixed a live prod RLS gap. See `_Context/session-digest.md`.) · Prior: 2026-07-12 (**infra cutover executed** — DB split into a fresh prod Supabase project + backend/scraper migrated to **Cloud Run**, prod isolated on its own GCP project / Telegram bot / Gemini key; full multimodal (Alfred sees images + hears voice) shipped. Gate 1 (staging) **passed**; Gate 2 (new-prod e2e) pending → then `staging→main`. Two new 🔴 M1 items added: **staging/prod platform parity** + **CI/CD trigger on `main`**. See `_Context/session-digest.md`)
+**Version:** 2.1
+**Created:** 2026-06-30 · **Updated:** 2026-12-03 (**v2.1:** launch stages (pre-beta → beta → Gamma → public), beta onboarding by 7 Jan, gap tasks added (tester recruitment, budget alerts, success scorecard, host support, beta terms), lawyer review moved to before Gamma, Mexican IVA flagged for billing.) · (**v2.0: dated launch sprint to 2026-12-31 added as §0** — 10-host Mexico beta on autopilot, ES/EN UI, brand restyle + PWA + UX audit before launch, GDPR-grade legal, landing + email, cost telemetry, agentic OS. Audit behind it: `_Context/Launch_Readiness_Audit_2026-12-03.md`. §1-§11 below are kept as the detailed track backlog; where they disagree with §0, §0 wins.) · Prior: 2026-07-17 (**Batch 6 complete + 2nd merge to prod** — **Cloud Build trigger `deploy-prod-on-main` created and validated**: the 2nd `staging→main` merge (PR #4) auto-deployed prod on the trigger's first real fire (prod backend rev **00018** + scraper **00003**). **Telegram-504 fixed** (cold-start Vertex 429 backoff stacking past 45s → shorter jittered backoff + keep-warm ping) and the scraper's last raw Gemini call got the 429 retry. Staging Vercel renamed → `alwaysalfred-staging.vercel.app`. See `_Context/session-digest.md`.) · Prior: 2026-07-16 (**THE FLIP shipped** — merged `staging→main` (PR #3), tagged **`v1.0.0-beta.1`**, prod on `main`, old Render prod retired; **staging moved to Cloud Run** (platform parity); env-parity probe caught + fixed a live prod RLS gap. See `_Context/session-digest.md`.) · Prior: 2026-07-12 (**infra cutover executed** — DB split into a fresh prod Supabase project + backend/scraper migrated to **Cloud Run**, prod isolated on its own GCP project / Telegram bot / Gemini key; full multimodal (Alfred sees images + hears voice) shipped. Gate 1 (staging) **passed**; Gate 2 (new-prod e2e) pending → then `staging→main`. Two new 🔴 M1 items added: **staging/prod platform parity** + **CI/CD trigger on `main`**. See `_Context/session-digest.md`)
 **Owner:** Founder (decision-maker + direction) · Execution: AG agents (Claude Code / Gemini)
 **Status:** Active — pre-closed-beta
 **Structure:** §0 = dated launch sprint (source of truth until 2026-12-31). §1-§11 = workstream tracks × milestones, the detailed backlog.
 
 ---
 
-## 0. Launch sprint: 2026-12-03 → 2026-12-31 (v2.0)
+## 0. Launch sprint: 2026-12-03 → 2027-01-07 (v2.1)
 
-**Target:** prod ready for **10 beta hosts in Mexico** on **2026-12-31**, running on autopilot, so
-the founder can register as **Kleinunternehmer from 2027-01-01** and charge officially.
+**Target:** prod ready on **2026-12-31**, running on autopilot, so the founder can register as
+**Kleinunternehmer from 2027-01-01** and charge officially; the **10 beta hosts onboarded by
+2027-01-07** at the latest (ideally before New Year).
 **Capacity:** founder 2-5 h/day (reviews, decisions, manual checks); Claude Code does the build.
-Lighter days 24-26 Dec. Visual Gantt: the private "Launch Gantt" artifact (generated from this
-section, `_Context/Launch_Gantt.html`).
+Lighter days 24-26 Dec and 1 Jan. Visual Gantt: the private "Launch Gantt" artifact (generated
+from this section, `_Context/Launch_Gantt.html`).
+
+**Launch stages (founder decision 2026-12-03):**
+1. **Pre-beta:** 2 hosts. The first is already testing; the founder's sister onboards by ~10 Dec.
+   Their feedback feeds the UX audit (B1).
+2. **Beta:** 10 more hosts in Mexico from the founder's own network (friends, family, friends of
+   friends). The founder recruits them personally. Tracked in an internal list
+   (`_Context/beta_testers.md`, gitignored: it holds personal data).
+3. **Gamma:** 50-100 users from the waitlist subscribers, still capped so we stay in control.
+   Starts only when the beta meets the success scorecard below.
+4. **Public launch:** only after Gamma runs cleanly.
+
+**Beta success scorecard (gate to Gamma; proposed 2026-12-03, founder to confirm the numbers in
+B9).** Measured over 4 consecutive weeks after onboarding:
+- **Activation:** ≥8 of 10 hosts have a trained property and have sent the guest link to a real
+  guest within 14 days of onboarding.
+- **Usage:** ≥6 of 10 hosts have real guest conversations every week.
+- **Answer quality:** ≥80% of guest questions answered with no escalation to the host, and **zero**
+  wrong high-stakes answers (door code, address, WiFi, check-in/out times). One wrong
+  high-stakes answer is a P0 that stops the clock.
+- **Reliability:** no outage longer than 1 h; every alert triaged within 24 h.
+- **Value:** ≥6 of 10 hosts would be "very disappointed" without it (asked in week 4).
+- **Willingness to pay:** ≥5 of 10 accept the founder price for after the beta.
+- **Cost:** AI + infra cost per active property is known and ≤20% of the planned price.
 
 **Decisions locked 2026-12-03:** testers all in Mexico · UI in **Spanish + English**, user picks,
 built for more languages later (DE/IT/NL/PT) · brand restyle + PWA + full UX audit **before**
@@ -37,6 +61,8 @@ brand token layer go first so the slices are mechanical.
 | A4 | Name decision ("Alfred…") + trademark (EUIPO/DPMA/IMPI) + domain check → buy domain | You decide, Claude researches | 3-10 Dec | ● blocks landing/email |
 | A5 | Design the minimal cloud autopilot for the beta (alerts → agent prepares fix on staging → you approve with one tap → existing Cloud Build deploys prod); runs fully in the cloud, PC off | Claude, you approve | 4-6 Dec | ● |
 | A6 | Cost telemetry v1: log Vertex token usage per call → property/conversation (data accrues from now) | Claude | 7-10 Dec | ● |
+| A7 | Pre-beta: 2nd tester (founder's sister) onboarded; both testers' feedback logged into B1 | You + Claude | 3-10 Dec | ● |
+| A8 | GCP/Vertex budget alerts + spend cap (a billing block has happened before) | Claude, you set the amount | 5-8 Dec | ● |
 
 ### Phase B: foundations (8-15 Dec)
 | # | Task | Owner | Dates | Vital |
@@ -45,10 +71,11 @@ brand token layer go first so the slices are mechanical.
 | B2 | i18n plumbing: `flutter_localizations` + ARB files, locale picker (ES/EN, saved per user), backend language passthrough | Claude | 10-13 Dec | ● |
 | B3 | Brand token layer: `app_theme.dart` + `GlassPanel` root fix | Claude | 12-14 Dec | ● |
 | B4 | Legal drafts: ToS, privacy policy (GDPR + LFPDPPP), Aviso blanks, Impressum, AI disclaimer, sub-processor list, versioned consent at signup | Claude drafts, you fill facts | 8-14 Dec | ● |
-| B5 | Book a lawyer for review (holiday availability is the risk) + Steuerberater question on VAT for MX customers | You | by 10 Dec | ● |
+| B5 | Legal without a lawyer (no budget yet, decided 2026-12-03): German texts (Impressum, Datenschutzerklärung) from a legal-text service, e.g. IT-Recht Kanzlei from €5.90/month (shop-oriented: check SaaS coverage before buying) or eRecht24's free Impressum generator; Claude drafts the rest + a one-page **beta tester agreement** (free until a set date, no warranty, data use, founder price after). Lawyer review moves to before Gamma / paid launch | Claude + you | 10-14 Dec | ● |
 | B6 | Security: 4 key rotations, 2FA on every vendor, backup restore test, prod Supabase advisors, `security-review` | Claude + you | 10-15 Dec | ● |
 | B7 | Autopilot v1: Sentry + UptimeRobot alerts to your phone (Telegram), prod health check | Claude | 11-13 Dec | ● |
 | B8 | Accept DPAs in vendor dashboards (Google, Supabase, Vercel, SendGrid, Meta) | You | 12-15 Dec | ● |
+| B9 | Beta success scorecard: you confirm the numbers above; Claude logs the events that measure them (property trained, guest link sent, first guest chat, escalations, weekly active hosts) | Claude, you confirm | 11-15 Dec | ● |
 
 ### Phase C: build (14-23 Dec)
 | # | Task | Owner | Dates | Vital |
@@ -59,19 +86,30 @@ brand token layer go first so the slices are mechanical.
 | C4 | Landing final: new name, domain, legal pages, self-hosted fonts, QA gate (Track 5 GATE) | Claude, you approve | 16-22 Dec | ● |
 | C5 | Email: domain SPF/DKIM/DMARC, sender switch; waitlist welcome + beta-invite + onboarding sequence (ES) | Claude drafts, you approve | 18-23 Dec | ● |
 | C6 | Cost view (admin) + unit-economics sheet + pricing proposal | Claude, you decide | 17-21 Dec | ● |
-| C7 | Kleinunternehmer: Gewerbeanmeldung + Fragebogen zur steuerlichen Erfassung (start date 1 Jan) | You | 15-23 Dec | ● |
-| C8 | Billing set up (provider per D8, §19 UStG invoice note), switched on once pricing is set | Claude + you | 21-23 Dec | |
+| C7 | Kleinunternehmer: Gewerbeanmeldung + Fragebogen zur steuerlichen Erfassung (start date 1 Jan), with the founder's helper. Two questions for them: Kleinunternehmer rules when selling services to Mexican businesses, and the invoice wording | You + helper | 15-23 Dec | ● |
+| C8 | Billing set up (provider per D8, §19 UStG invoice note), switched on once pricing is set. **Mexican IVA:** foreign providers of digital services to recipients in Mexico must register with SAT and charge 16% IVA (Art. 18-D LIVA), so a merchant of record (Paddle / Lemon Squeezy) is the favoured path; confirm it covers Mexico | Claude + you | 21-23 Dec | |
+| C9 | Beta recruitment: the founder confirms 10 hosts from their own network; Claude keeps the internal list (`_Context/beta_testers.md`) | You | 8-22 Dec | ● |
+| C10 | Host support: Spanish FAQ, a support WhatsApp line, Spanish setup guide, 30-min onboarding call script. Sets the expectation that the founder is 7 h ahead of Mexico | Claude drafts, you approve | 18-23 Dec | ● |
 
-### Phase D: harden + launch (22-31 Dec)
+### Phase D: harden, prod ready, onboard (22 Dec - 7 Jan)
 | # | Task | Owner | Dates | Vital |
 |---|---|---|---|---|
 | D1 | Re-audit + full Playwright suite + fix loop | Claude | 22-28 Dec | ● |
-| D2 | Lawyer feedback applied to all legal texts | Claude + you | 22-28 Dec | ● |
+| D2 | Legal texts final (service texts + Claude drafts + beta agreement), your read-through | Claude + you | 22-28 Dec | ● |
 | D3 | Prod merge #2 (restyle, i18n, legal, agents) + prod verification | You approve | 28-29 Dec | ● |
-| D4 | Landing public (remove noindex), waitlist on prod, one real signup | You approve | 29-30 Dec | ● |
-| D5 | Invite the 10 beta hosts | You | 30-31 Dec | ● |
+| D4 | Landing public (remove noindex), waitlist on prod, one real signup. Slips if the name is late: the beta hosts come from your network, not the landing | You approve | 29-30 Dec | |
+| D5 | Onboard the 10 beta hosts: onboarding call each, property trained, first guest link sent. Ideally before New Year, at the latest 7 Jan | You + Claude | 28 Dec - 7 Jan | ● |
 
-### After launch (January)
+### Phase E: first week of January (1-7 Jan)
+| # | Task | Owner | Dates | Vital |
+|---|---|---|---|---|
+| E1 | Spanish demo video, 60-90 s (`PROMOTIONAL_CONTENT_PROTOCOL.md`, HyperFrames); doubles as onboarding material | Claude, you approve | 2-7 Jan | |
+| E2 | Weekly beta check-ins start (15 min per host) + scorecard tracking | You + Claude | from 5 Jan | |
+
+### After 7 Jan: toward Gamma
+**Before Gamma (50-100 users):** lawyer review of all legal texts (once there is budget), host
+help-bot built from the real beta questions (proposed, founder to decide), waitlist growth and
+daily promo content via `PROMOTIONAL_CONTENT_PROTOCOL.md`, billing live with Mexican IVA handled.
 **Agentic OS = its own project (founder decision 2026-12-03):** an always-on macro-orchestrator
 with memory plus scheduled agents for maintenance and continuous improvement, serving all AG
 projects, not only this one. Compare Hermes Agent on a small cloud server against alternatives
@@ -84,7 +122,8 @@ the Track 1-10 🟡/🟢 backlog.
 ### Cut line (what slips to January first if a phase runs late)
 1. C8 billing switch-on (beta can start free). 2. C6 cost view UI (keep A6 logging). 3. C5
 onboarding sequence (keep waitlist + invite mails). 4. C3 auto-fix (keep B7 alerts + manual fix).
-Never cut: A2 safety bug, A3, B1-B4, B6, C1-C2, C4, D1-D3.
+5. C4/D4 landing public, if the name is late (the beta does not depend on it).
+Never cut: A2 safety bug, A3, A8, B1-B6, B9, C1-C2, C9-C10, D1-D3, D5.
 
 ### Skills per task
 UX audit: `webapp-testing`, `impeccable`, `web-design-guidelines`, `redesign-skill`, `ui-ux-pro-max` ·
@@ -154,7 +193,7 @@ We are effectively at **Phase 6 of 7** of the V1 build. Remaining work is **hard
   **Exit:** staging verified e2e under JWT; prod env vars set; `staging→main` merged; DB reset plan ready; QA intake promoted; backups + 2FA verified; uptime monitors green.
 - **M1 — Beta-Ready** — everything a real human needs before touching Alfred: brand applied, landing/waitlist, legal + privacy, final UX, mobile, infra migrated, AI guardrails, agents stood up.
   **Exit:** brand applied; landing + waitlist live; ToS + Privacy published; security review passed; mobile-optimized; Cloud Run migrated; self-serve onboarding works; restore tested; PM + QA agents live.
-- **M2 — Closed Beta** — invite 10 hosts in Mexico (was 20–30; changed 2026-12-03, see §0). Observe, support, learn, iterate. **WhatsApp + Telegram go live here** (the channels beta testers actually use).
+- **M2 — Closed Beta** — 2 pre-beta hosts, then 10 beta hosts in Mexico from the founder's network, onboarded by 7 Jan 2027; then **Gamma** (50-100 waitlist users, capped) before any public launch (was 20–30; changed 2026-12-03, see §0). Observe, support, learn, iterate. **WhatsApp + Telegram go live here** (the channels beta testers actually use).
   **Exit:** cohort onboarded; WA/TG live; feedback loop running; stability acceptable; conversion/retention signal captured.
 - **M3 — Public Launch + begin V2** — open to paying customers; add the V2 scale stack public volume requires.
   **Exit:** billing + tax live; marketing campaign shipped; V2 scale stack deployed; load-tested.
