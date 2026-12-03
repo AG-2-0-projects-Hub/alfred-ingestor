@@ -567,6 +567,16 @@ async def process_guest_message(
     else:
         prompt_message = message
 
+    # This guest's booking (read fresh with the guest row above) as local dates/
+    # times for both passes. Fails soft: a bad value only means no dates for Alfred.
+    try:
+        stay_desc = stay.describe(guest.get("check_in"), guest.get("check_out"),
+                                  guest.get("stay_timezone"), now)
+        guest_stay = stay.prompt_block(stay_desc, now)
+    except Exception as exc:
+        log.warning("stay block failed for booking=%s: %s", booking_id, exc)
+        stay_desc, guest_stay = {}, ""
+
     phase = "first_pass"
     try:
         first_result = await asyncio.wait_for(
@@ -577,6 +587,7 @@ async def process_guest_message(
                 guest_message=prompt_message,
                 learned_knowledge=property_data.get("learned_knowledge") or [],
                 media=media_parts or None,
+                guest_stay=guest_stay,
             ),
             timeout=GEMINI_TIMEOUT_S,
         )
@@ -590,6 +601,7 @@ async def process_guest_message(
                     preferred_language=guest.get("preferred_language") or "not_set",
                     guest_message=message,
                     search_query=first_result["search_query"],
+                    guest_stay=guest_stay,
                 ),
                 timeout=GEMINI_TIMEOUT_S,
             )
@@ -623,6 +635,10 @@ async def process_guest_message(
         backstop = guardrails.high_stakes_backstop(
             message, property_data["master_json"]
         )
+        # The booking itself carries both times: a check-time question is answerable.
+        if (backstop and backstop["intent"] == "check_time"
+                and stay_desc.get("check_in_time") and stay_desc.get("check_out_time")):
+            backstop = None
         if backstop:
             log.warning(
                 "high-stakes backstop tripped: intent=%s reason=%s booking=%s",

@@ -844,6 +844,16 @@ unautomated ones manually before a `staging → main` merge.
 - **last_tested:** 2026-11-12 — PASS on deployed staging rev `alfred-backend-staging-00055-9nc` (21 s, incl. the message step), after the API steps passed on the tagged zero-traffic revision (timezonefinder works in the container) and on a local backend.
 - **status:** passing
 
+### G9. Alfred answers check-in/out from the guest's own booking
+- **id:** guest-stay-brain-01
+- **touches:** `backend/routers/messages.py` (`process_guest_message`: stay block + check-time backstop skip), `backend/services/stay.py` (`prompt_block`), `backend/services/gemini_messenger.py` (`_stay_section`, both prompt builders, HIGH-STAKES rule), `backend/services/supabase_client.py` (`get_guest_by_booking_id` select)
+- **layer:** 2 (backend API + real Gemini, deployed staging — `_tests/runner/scenarios/g9.ts`; web text path = Cloud Task to the LIVE URL, so run after the traffic shift)
+- **action:** create QA guests with check-out 10:30 (listing says 11:00), ask EN/ES when check-out is; host moves it to 13:00 and the guest re-asks; a dateless ("Add later") guest asks which day; a dated guest asks for early check-in
+- **expected:** (1) EN and ES replies contain 10:30 and the check-out day, no escalation (the booking beats the listing, and the check-time backstop doesn't fire when the booking has both times). (2) after the edit the reply has 13:00 / 1 PM and not 10:30 (read fresh per message). (3) dateless guest: the provisional end date is never stated. (4) early check-in → escalated to the host, no promise.
+- **why:** before 2026-12-03 the AI never saw the booking: reproduced twice on rev 00055 — "Check-out time is before 11:00 AM… I don't have your specific reservation details".
+- **last_tested:** 2026-12-03, rev `alfred-backend-staging-00056-2d7`, 2 of 2 runs PASS (EN "by 10:30 AM on Tuesday, December 8", after the edit "by 1:00 PM", ES "martes 8 de diciembre … 10:30 AM", dateless guest → "I don't have your specific reservation dates" + host check, early check-in → `host_approval_required_early_checkin`). G7 + G8 replayed PASS on the same rev.
+- **status:** passing
+
 ---
 
 ## H. Push notifications (web only)
@@ -1613,6 +1623,7 @@ sections above, then delete the row.
 | 2026-10-12 | (uncommitted) | Waitlist privacy notice | Notice linked from form fine print + footer, page serves with all sections, its version equals backend `NOTICE_VERSION`, page sets no cookies (asserted in L1 section A, passing); after the backend deploy, a new signup row has `notice_version` = that constant (SQL check via MCP: done 2026-10-12 on staging rev 00050, rows a and c carry `2026-10-12-draft`) | L1 (extend) |
 | 2026-10-15 | (uncommitted) | Merge speed: freeform merge at thinking MINIMAL + edits-only grounding critique at LOW (`gemini_merge_resolve.py`) | B1 reaches Conflict_Pending/Trained with `merge-step` request latency well under the old ~61 s (38 s measured on staging rev 00051); a fabricated claim planted in freeform output is removed and real values survive (in-module `_GROUNDING_CRITIQUE_TEST` + offline `_GROUNDING_EDITS_TEST`, harness in `_Context/merge_speed_harness/`) | B1 (extend) |
 | 2026-10-15 | e884e24, 6eabc23, ce2a1ac | Scraper per-phase TIMING logs + structuring ‖ photo phase 1 in parallel (`scraper/main.py`) | B1 passes; scrape stage median ~25 s (was ~45 s); `TIMING scrape_total` line present in scraper logs; key-fact recall unchanged (122/126 baseline vs parallel, Bungalow x10 each) | B1 (extend) |
+| 2026-12-03 | (uncommitted) | Brain reads the guest booking (local dates/times + today) in both Gemini passes; check-time backstop skipped when the booking has both times | G9 (automated). Still by hand: C12 web-search reply under the timeout with the stay block in the 2nd-pass prompt; L2 check-time fallback for a dateless guest; Telegram/WhatsApp guest asks check-out | G9, C12, L2 |
 
 > **PROMOTED 2026-10-01 — the queue was cleared before the `staging → main` merge of 2026-10-01.** All 42 rows were grouped by flow: Train Now E2E (scraper JSON rewrite, UNIVERSAL_FIELDS, photo triage, official-name fallback, model swaps) → **B1** (now automated); worker rewrite / stuck-run recovery / dropped connection / polling backstop / offline retry → **R1**; completion popups, wait-dialog and stacked-popup fixes → **R2**; scrape failsafe ×3 → **R3**; ghost-property recovery → **R4**; Submit Resolutions on prod → **R5**; audio silence → **R6**; Generate Link guards → **R7**; retrain trigger → **R8**; Dev/User split + walkthrough Parts A/B/C, replay toggle, Step 0, seen-state → **R9** (+ **D6**); Sentry → **R10**; WhatsApp prod go-live → **O1–O6** (already prod-verified). Exempt, dropped: training-tips tiers, popup/panel copy, guide.html screenshots (QUEUE item). Statuses in **R** are honest — `partial`/`pending` where no clean end-to-end pass is on record.
 

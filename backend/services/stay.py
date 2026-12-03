@@ -120,6 +120,19 @@ def describe(
     }
 
 
+def prompt_block(desc: dict, now: datetime | None = None) -> str:
+    """describe()'s result as the lines Alfred reads (local dates, weekday, times;
+    a missing time is left out). Provisional = "" — those dates are a guess."""
+    if desc.get("provisional"):
+        return ""
+    today = (now or datetime.now(timezone.utc)).astimezone(ZoneInfo(desc["timezone"])).date()
+    day = lambda iso: f"{date.fromisoformat(iso):%a %Y-%m-%d}"  # noqa: E731
+    cin, cout = desc["check_in_time"], desc["check_out_time"]
+    return (f"Today (local): {today:%a %Y-%m-%d}\n"
+            f"Check-in: {day(desc['check_in_date'])}{f' from {cin}' if cin else ''}\n"
+            f"Check-out: {day(desc['check_out_date'])}{f' by {cout}' if cout else ''}")
+
+
 # ── What we already know about the listing ───────────────────────────────────
 
 _LISTING_TIME = re.compile(r"(\d{1,2})(?::(\d{2}))?\s*(?:([ap])\.?\s*m\b\.?)?", re.I)
@@ -337,6 +350,18 @@ def _STAY_TEST() -> None:
     assert resolve_zone({"location": {"country": "Atlantis"}}, "Europe/Berlin") == ("Europe/Berlin", "browser")
     assert resolve_zone({}, "Not/AZone") == (None, None) and resolve_zone({}, None) == (None, None)
     assert resolve_zone({"location": {"country": "Mexico"}}, "Europe/Berlin")[1] == "country"
+    # prompt_block: local dates + weekday + times; whole days leave the time out; provisional = "".
+    mx_now = datetime(2026, 12, 3, 5, 0, tzinfo=timezone.utc)  # still 2 Dec in Mexico City
+    ci, co = to_instants("2026-12-05", "2026-12-08", "America/Mexico_City", mx_now,
+                         check_in_time="15:00", check_out_time="10:30")
+    blk = prompt_block(describe(ci.isoformat(), co.isoformat(), "America/Mexico_City", mx_now), mx_now)
+    assert blk == ("Today (local): Wed 2026-12-02\nCheck-in: Sat 2026-12-05 from 15:00\n"
+                   "Check-out: Tue 2026-12-08 by 10:30"), blk
+    ci, co = to_instants("2026-12-05", "2026-12-08", "America/Mexico_City", mx_now)
+    blk = prompt_block(describe(ci.isoformat(), co.isoformat(), "America/Mexico_City", mx_now), mx_now)
+    assert blk.endswith("Check-in: Sat 2026-12-05\nCheck-out: Tue 2026-12-08"), blk
+    assert prompt_block(describe(ci.isoformat(), co.isoformat(), None)) == ""
+    assert prompt_block(describe("garbage", None, "America/Mexico_City")) == ""
     print("_STAY_TEST: PASS")
 
 

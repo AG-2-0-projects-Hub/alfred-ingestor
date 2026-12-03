@@ -554,7 +554,7 @@ def get_guest_by_booking_id(booking_id: str) -> dict | None:
     result = (
         client.table("guests")
         .select("id, name, booking_id, property_id, preferred_language, "
-                "telegram_chat_id, whatsapp_wa_id, check_out")
+                "telegram_chat_id, whatsapp_wa_id, check_in, check_out, stay_timezone")
         .eq("booking_id", booking_id)
         .maybe_single()
         .execute()
