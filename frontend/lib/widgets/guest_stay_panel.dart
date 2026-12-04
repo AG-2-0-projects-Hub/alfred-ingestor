@@ -9,50 +9,53 @@ const _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-/// '2026-11-12' -> '12 Nov' (with the year when it isn't the current one).
-String _day(String iso) {
+/// '2026-11-12' -> '12 Nov' ('Thu 12 Nov' with [weekday]; the year is added
+/// when it isn't the current one).
+String _day(String iso, {bool weekday = false}) {
   final d = DateTime.tryParse(iso);
   if (d == null) return iso;
   final y = d.year == DateTime.now().year ? '' : ' ${d.year}';
-  return '${d.day} ${_months[d.month - 1]}$y';
+  final w = weekday ? '${_weekdays[d.weekday - 1]} ' : '';
+  return '$w${d.day} ${_months[d.month - 1]}$y';
 }
 
-String _dayTime(String date, String? time) =>
-    time == null ? _day(date) : '${_day(date)} $time';
+String _dayTime(String date, String? time, {bool weekday = false}) {
+  final d = _day(date, weekday: weekday);
+  return time == null ? d : '$d $time';
+}
 
-/// The "Stay" block of the host's live-chat side panel / sheet: the guest's
-/// check-in/out as a one-line summary, with an inline editor. One widget for
-/// both chat screens. Everything shown comes from GET /api/guests/{id}/stay
-/// (local dates and times in the listing's zone, computed by the server).
+/// The guest's stay as ONE line of the live-chat header (both chat screens):
+/// "📅 Thu 10 Dec 14:00 → Sat 12 Dec 11:00 · Chat closes 13 Dec 11:00  Edit".
+/// Amber when no dates are set yet, red once the stay has ended. "Edit" /
+/// "Set dates" opens a small dialog with the date/time fields. Wraps on narrow
+/// widths. Everything shown comes from GET /api/guests/{id}/stay (local dates
+/// and times in the listing's zone, computed by the server).
 class GuestStayPanel extends StatefulWidget {
   final String bookingId;
   final String propertyId;
-  const GuestStayPanel(
-      {super.key, required this.bookingId, required this.propertyId});
+  final bool compact; // phone width: no weekdays
+  const GuestStayPanel({
+    super.key,
+    required this.bookingId,
+    required this.propertyId,
+    this.compact = false,
+  });
 
   @override
   State<GuestStayPanel> createState() => _GuestStayPanelState();
 }
 
 class _GuestStayPanelState extends State<GuestStayPanel> {
-  final _c = GuestStayController();
   Map<String, dynamic>? _stay;
   Map<String, dynamic>? _defaults; // only fetched when the stay has no zone yet
   bool _loading = true;
-  bool _editing = false;
-  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
     _load();
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -67,113 +70,60 @@ class _GuestStayPanelState extends State<GuestStayPanel> {
     }
   }
 
-  void _snack(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: context.palette.danger),
-    );
-  }
-
-  Future<void> _startEdit() async {
+  Future<void> _edit() async {
     final s = _stay!;
+    final c = GuestStayController();
+    String? error;
     if (s['provisional'] == true) {
       // No confirmed dates yet: empty dates, times + zone from the listing.
-      _c.load();
       try {
         _defaults ??= await GuestStayApi.defaults(widget.propertyId);
-        _c.fillTimes(_defaults!);
+        c.fillTimes(_defaults!);
       } on ApiException catch (e) {
-        if (mounted) _snack(e.userMessage);
+        error = e.userMessage;
       } catch (_) {
-        if (mounted) _snack("Couldn't load the listing's times.");
+        error = "Couldn't load the listing's times.";
       }
     } else {
-      _c.load(
+      c.load(
         inDate: s['check_in_date'] as String?,
         inTime: s['check_in_time'] as String?,
         outDate: s['check_out_date'] as String?,
         outTime: s['check_out_time'] as String?,
       );
     }
-    if (mounted) setState(() => _editing = true);
-  }
-
-  Future<void> _save() async {
-    if (_saving || !_c.complete) return;
-    final tz = (_stay!['timezone'] ?? _defaults?['timezone']) as String?;
-    if (tz == null) {
-      _snack("Couldn't work out the time zone for this listing.");
+    if (!mounted) {
+      c.dispose();
       return;
     }
-    setState(() => _saving = true);
-    try {
-      await GuestStayApi.save(widget.bookingId, _c.toBody(tz));
-      if (!mounted) return;
-      setState(() => _editing = false);
-      await _load();
-    } on ApiException catch (e) {
-      if (mounted) _snack(e.userMessage);
-    } catch (_) {
-      if (mounted) _snack('Something went wrong. Please try again.');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _StayEditDialog(
+        controller: c,
+        timezone: (s['timezone'] ?? _defaults?['timezone']) as String?,
+        bookingId: widget.bookingId,
+        initialError: error,
+      ),
+    );
+    c.dispose();
+    if (saved == true && mounted) await _load();
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final small = GoogleFonts.inter(fontSize: 11, color: p.textMuted);
     if (_loading && _stay == null) return const SizedBox.shrink();
     if (_stay == null) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-        child: Row(children: [
-          Text('Stay dates unavailable',
-              style: GoogleFonts.inter(fontSize: 11, color: p.textMuted)),
-          TextButton(onPressed: _load, child: const Text('Retry')),
-        ]),
-      );
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        Text('Stay dates unavailable', style: small),
+        _linkButton('Retry', _load),
+      ]);
     }
     final s = _stay!;
     final provisional = s['provisional'] == true;
     final ended = s['ended'] == true;
-
-    // Tinted only while showing a state; the editor is always neutral.
-    final tinted = !_editing;
-    final Color bg = tinted && ended
-        ? p.dangerContainer
-        : tinted && provisional
-            ? p.warningContainer
-            : p.surface;
-    final Color edge = tinted && ended
-        ? p.danger.withValues(alpha: 0.4)
-        : tinted && provisional
-            ? p.warning.withValues(alpha: 0.35)
-            : p.border;
-    final Color titleColor =
-        ended ? p.danger : (provisional ? p.warning : p.textPrimary);
-
-    final title = ended
-        ? 'Stay ended'
-        : provisional
-            ? 'Stay — dates not set'
-            : 'Stay';
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: edge),
-      ),
-      child: _editing ? _editor() : _summary(s, title, titleColor),
-    );
-  }
-
-  Widget _summary(Map<String, dynamic> s, String title, Color titleColor) {
-    final p = context.palette;
-    final provisional = s['provisional'] == true;
-    final ended = s['ended'] == true;
+    final wd = !widget.compact;
     final verb = ended ? 'closed' : 'closes';
 
     String closes;
@@ -189,115 +139,55 @@ class _GuestStayPanelState extends State<GuestStayPanel> {
       closes = 'Chat $verb end of ${_day(s['closes_date'] as String)}';
     }
 
+    final Color color =
+        ended ? p.danger : (provisional ? p.warning : p.textSecondary);
+    final String main = provisional
+        ? 'Dates not set'
+        : '${ended ? 'Stay ended · ' : ''}'
+            '${_dayTime(s['check_in_date'] as String, s['check_in_time'] as String?, weekday: wd)} → '
+            '${_dayTime(s['check_out_date'] as String, s['check_out_time'] as String?, weekday: wd)}';
+
     final tip = ended
         ? "Alfred has stopped answering. You'll get an alert if the guest writes."
         : provisional
             ? null
             : 'Alfred answers until 24 h after check-out.';
 
-    final body = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    Widget line = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      runSpacing: 2,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(title,
-                  style: GoogleFonts.plusJakartaSans(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                      color: titleColor)),
-            ),
-            if (!provisional) _smallButton('Edit', _startEdit),
-          ],
-        ),
-        if (!provisional) ...[
-          const SizedBox(height: 4),
-          Text(
-            '${_dayTime(s['check_in_date'] as String, s['check_in_time'] as String?)} → '
-            '${_dayTime(s['check_out_date'] as String, s['check_out_time'] as String?)}',
+        Icon(Icons.event_outlined, size: 13, color: color),
+        Text(main,
             style: GoogleFonts.inter(
-                fontSize: 13, fontWeight: FontWeight.w500, color: p.textPrimary),
-          ),
-        ],
-        if (closes.isNotEmpty) ...[
-          const SizedBox(height: 3),
-          Text(closes,
-              style: GoogleFonts.inter(fontSize: 11, color: p.textMuted)),
-        ],
-        if (provisional) ...[
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton(
-              onPressed: _startEdit,
-              style: FilledButton.styleFrom(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  textStyle: GoogleFonts.inter(
-                      fontWeight: FontWeight.w600, fontSize: 13)),
-              child: const Text('Set dates'),
-            ),
-          ),
-        ],
-      ],
-    );
-    return tip == null
-        ? body
-        : Tooltip(
-            message: tip,
-            waitDuration: const Duration(milliseconds: 500),
-            child: body);
-  }
-
-  Widget _editor() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Stay',
-            style: GoogleFonts.plusJakartaSans(
-                fontWeight: FontWeight.w600,
                 fontSize: 12,
-                color: context.palette.textPrimary)),
-        const SizedBox(height: 8),
-        GuestStayFields(controller: _c, compact: true),
-        const SizedBox(height: 10),
-        ListenableBuilder(
-          listenable: _c,
-          builder: (_, __) => Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: _saving ? null : () => setState(() => _editing = false),
-                child: const Text('Cancel'),
-              ),
-              const SizedBox(width: 6),
-              Tooltip(
-                message: "Applies from the guest's next message.",
-                waitDuration: const Duration(milliseconds: 500),
-                child: FilledButton(
-                  onPressed: (_saving || !_c.complete) ? null : _save,
-                  style: FilledButton.styleFrom(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      textStyle: GoogleFonts.inter(
-                          fontWeight: FontWeight.w600, fontSize: 13)),
-                  child: _saving
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white))
-                      : const Text('Save dates'),
-                ),
-              ),
-            ],
-          ),
-        ),
+                fontWeight: provisional || ended ? FontWeight.w600 : FontWeight.w500,
+                color: color)),
+        if (closes.isNotEmpty) Text('· $closes', style: small),
+        _linkButton(provisional ? 'Set dates' : 'Edit', _edit),
       ],
+    );
+    if (tip != null) {
+      line = Tooltip(
+          message: tip,
+          waitDuration: const Duration(milliseconds: 500),
+          child: line);
+    }
+    if (!provisional && !ended) return line;
+    // Tinted only for the two states that need the host's eye.
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: ended ? p.dangerContainer : p.warningContainer,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: line,
     );
   }
 
-  Widget _smallButton(String label, VoidCallback onTap) => TextButton(
+  Widget _linkButton(String label, VoidCallback onTap) => TextButton(
         onPressed: onTap,
         style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
@@ -307,4 +197,102 @@ class _GuestStayPanelState extends State<GuestStayPanel> {
                 GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12)),
         child: Text(label),
       );
+}
+
+/// The small "Stay" editor dialog: check-in/out date + time fields, Cancel /
+/// Save dates. A failed save is shown as a red line in the dialog. Pops true
+/// once saved.
+class _StayEditDialog extends StatefulWidget {
+  final GuestStayController controller;
+  final String? timezone;
+  final String bookingId;
+  final String? initialError;
+  const _StayEditDialog({
+    required this.controller,
+    required this.timezone,
+    required this.bookingId,
+    this.initialError,
+  });
+
+  @override
+  State<_StayEditDialog> createState() => _StayEditDialogState();
+}
+
+class _StayEditDialogState extends State<_StayEditDialog> {
+  bool _saving = false;
+  late String? _error = widget.initialError;
+
+  Future<void> _save() async {
+    final c = widget.controller;
+    if (_saving || !c.complete) return;
+    final tz = widget.timezone;
+    if (tz == null) {
+      setState(() => _error = "Couldn't work out the time zone for this listing.");
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await GuestStayApi.save(widget.bookingId, c.toBody(tz));
+      if (mounted) Navigator.of(context).pop(true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.userMessage);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Something went wrong. Please try again.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final c = widget.controller;
+    return AlertDialog(
+      backgroundColor: p.surface,
+      title: Text('Stay',
+          style: GoogleFonts.plusJakartaSans(
+              fontWeight: FontWeight.w600, fontSize: 16, color: p.textPrimary)),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380, minWidth: 280),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GuestStayFields(controller: c),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(_error!,
+                  style: GoogleFonts.inter(fontSize: 12, color: p.danger)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        ListenableBuilder(
+          listenable: c,
+          builder: (_, __) => Tooltip(
+            message: "Applies from the guest's next message.",
+            waitDuration: const Duration(milliseconds: 500),
+            child: FilledButton(
+              onPressed: (_saving || !c.complete) ? null : _save,
+              child: _saving
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white))
+                  : const Text('Save dates'),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

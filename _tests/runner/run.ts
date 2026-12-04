@@ -28,6 +28,7 @@ import { runP10 } from './scenarios/p10.ts';
 import { runP11 } from './scenarios/p11.ts';
 import { runP12 } from './scenarios/p12.ts';
 import { runP13 } from './scenarios/p13.ts';
+import { runP14 } from './scenarios/p14.ts';
 import { runQ1 } from './scenarios/q1.ts';
 import { runL1 } from './scenarios/l1.ts';
 
@@ -141,6 +142,8 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runP12,
     // Layer 2 — New Guest Link takes dates + times; the live chat's Stay block (UI + REST ground truth)
     runP13,
+    // Layer 2 — live chat layout: reply box visible in every mode at desktop + phone, Stay in the header, range calendar
+    runP14,
     // Layer 2 — first-login onboarding
     runQ1,
     // Layer 2 — landing waitlist form (static page + Supabase function, staging)

@@ -102,7 +102,7 @@ export async function runP11(): Promise<ScenarioResult> {
     await page.waitForTimeout(8_000);
   };
   const threadExpectation =
-    'A "Live Chat" screen. The left column shows a conversation containing a red-outlined guest message about a fire in the kitchen and a red Alfred reply labeled EMERGENCY. The right panel shows an "Intervene" mode toggle that is active and a purple "Mark Issue as Resolved" button.';
+    'A live chat screen titled with the property name "Beautiful House with Cascade Pool".The left column shows a conversation containing a red-outlined guest message about a fire in the kitchen and a red Alfred reply labeled EMERGENCY. The right panel shows an "Intervene" mode toggle that is active and a purple "Mark Issue as Resolved" button.';
 
   try {
     // Fixture A: a real emergency, so the conversation really is in `intervene`.
@@ -139,7 +139,7 @@ export async function runP11(): Promise<ScenarioResult> {
     await judge(
       owner,
       'owner-quiet',
-      'A "Live Chat" screen. The left column under "Conversation" shows one grey Alfred message, a welcome greeting that starts with "Bienvenido". There is no red message. The right panel shows the "Autopilot" mode toggle active and the text "Alfred is handling this conversation." The right panel also has a "Guest Chat Link" box.',
+      'A live chat screen titled with the property name "Beautiful House with Cascade Pool".The left column under "Conversation" shows one grey Alfred message, a welcome greeting that starts with "Bienvenido". There is no red message. The right panel shows the "Autopilot" mode toggle active and the text "Alfred is handling this conversation." The right panel also has a "Guest Chat Link" box.',
     );
 
     // 5. The guest lookup fails once (connection drops / backend error): honest message, retry recovers.

@@ -32,6 +32,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
   String? _conversationId;
   String? _guestChatUrl;
   String _guestName = 'the guest';
+  String? _propertyName;
   bool _copiedLink = false;
   bool _loading = true;
   bool _noAccess = false;
@@ -88,7 +89,10 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
         final gn = guest?['name'] as String?;
         if (gn != null && gn.isNotEmpty) _guestName = gn;
       });
-      if (guest != null) _watchConversation();
+      if (guest != null) {
+        _watchConversation();
+        _loadPropertyName();
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -97,6 +101,21 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
         });
       }
     }
+  }
+
+  // Header title only; "Live Chat" stays if this fails.
+  Future<void> _loadPropertyName() async {
+    try {
+      final row = await Supabase.instance.client
+          .from('properties')
+          .select('name')
+          .eq('id', widget.propertyId)
+          .maybeSingle();
+      final n = row?['name'] as String?;
+      if (mounted && n != null && n.isNotEmpty) {
+        setState(() => _propertyName = n);
+      }
+    } catch (_) {}
   }
 
   // Shown instead of the live-chat layout while loading, when the viewer can't
@@ -356,6 +375,8 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading || _noAccess || _loadFailed) return _buildBlocked();
+    final p = context.palette;
+    final narrow = MediaQuery.of(context).size.width < 600;
     return Scaffold(
       backgroundColor: Colors.transparent,
       extendBodyBehindAppBar: true,
@@ -365,26 +386,40 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
             child: AppBar(
-              backgroundColor: context.palette.glassTint,
+              backgroundColor: p.glassTint,
               surfaceTintColor: Colors.transparent,
               elevation: 0,
               title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Live Chat',
+                    _propertyName ?? 'Live Chat',
                     style: GoogleFonts.plusJakartaSans(
                         fontWeight: FontWeight.w300,
                         fontSize: 18,
-                        color: context.palette.primary),
+                        color: p.primary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    widget.bookingId,
-                    style: GoogleFonts.inter(
-                        fontSize: 11, color: context.palette.textMuted),
+                    '$_guestName · ${widget.bookingId}',
+                    style: GoogleFonts.inter(fontSize: 11, color: p.textMuted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
+              actions: [
+                // On a phone the guest links move into a bottom sheet so the
+                // conversation can take the full width.
+                if (narrow && _guestChatUrl != null)
+                  IconButton(
+                    icon: const Icon(Icons.link_rounded),
+                    tooltip: 'Guest links',
+                    onPressed: _showGuestLinkSheet,
+                    color: p.textMuted,
+                  ),
+              ],
             ),
           ),
         ),
@@ -393,105 +428,152 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
         intensity: 0.45,
         child: Padding(
           padding: const EdgeInsets.only(top: kToolbarHeight),
-          child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // ── Left: conversation ───────────────────────────────────────────
-          Expanded(
-            flex: 3,
-            child: Column(
-              children: [
-                Container(
-                  width: double.infinity,
-                  color: context.palette.surfaceAlt,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Text(
-                    'Conversation',
-                    style: GoogleFonts.plusJakartaSans(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                        color: context.palette.textSecondary),
-                    textAlign: TextAlign.center,
-                  ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // The guest's stay: one header line, wraps on a phone.
+              Container(
+                color: p.glassTint,
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                alignment: Alignment.centerLeft,
+                child: GuestStayPanel(
+                  bookingId: widget.bookingId,
+                  propertyId: widget.propertyId,
+                  compact: narrow,
                 ),
-                const Divider(height: 1),
-                Expanded(
-                  child: _messages.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.chat_bubble_outline_rounded,
-                                  size: 40,
-                                  color: context.palette.border),
-                              const SizedBox(height: 12),
-                              Text(
-                                'No messages yet.',
-                                style: GoogleFonts.inter(
-                                    color: context.palette.textMuted, fontSize: 13),
-                              ),
-                            ],
-                          ),
-                        )
-                      : Builder(builder: (_) {
-                          final states = _computeEscalationWindow();
-                          final isEmergency =
-                              _escalationReason?.startsWith('emergency_') ==
-                                  true;
-                          return ListView.builder(
-                            controller: _scrollController,
-                            padding: const EdgeInsets.all(16),
-                            itemCount: _messages.length,
-                            itemBuilder: (_, i) => _buildBubble(
-                              _messages[i],
-                              escalationState: states[i],
-                              isEmergency: isEmergency,
-                            ),
-                          );
-                        }),
-                ),
-              ],
-            ),
+              ),
+              const Divider(height: 1),
+              Expanded(child: narrow ? _buildNarrowBody() : _buildWideBody()),
+            ],
           ),
-          const VerticalDivider(width: 1, thickness: 1),
-          // ── Right: host control panel ────────────────────────────────────
-          SizedBox(
-            width: 320,
+        ),
+      ),
+    );
+  }
+
+  /// Phone: conversation full width; mode + resolve above it, reply box below.
+  Widget _buildNarrowBody() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 12),
+        _buildModeToggle(),
+        if (_mode == 'intervene') _buildResolveButton(),
+        if (_mode == 'autopilot' && _escalationReason != null)
+          _buildUnresolvedBanner(),
+        const Divider(height: 1),
+        Expanded(child: _buildMessagesList()),
+        if (_mode == 'intervene') _buildHostInput(),
+      ],
+    );
+  }
+
+  /// Desktop: conversation + reply box on the left, a scrolling control panel
+  /// on the right (nothing in it can push the reply box off-screen).
+  Widget _buildWideBody() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          flex: 3,
+          child: Column(
+            children: [
+              Container(
+                width: double.infinity,
+                color: context.palette.surfaceAlt,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Text(
+                  'Conversation',
+                  style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                      color: context.palette.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(child: _buildMessagesList()),
+              if (_mode == 'intervene') _buildHostInput(),
+            ],
+          ),
+        ),
+        const VerticalDivider(width: 1, thickness: 1),
+        SizedBox(
+          width: 320,
+          child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildGuestLinkSection(),
-                GuestStayPanel(
-                    bookingId: widget.bookingId, propertyId: widget.propertyId),
                 _buildModeToggle(),
                 if (_mode == 'intervene') _buildResolveButton(),
                 if (_mode == 'autopilot' && _escalationReason != null)
                   _buildUnresolvedBanner(),
-                const Divider(height: 1),
-                Expanded(
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Text(
-                        _mode == 'autopilot'
-                            ? 'Alfred is handling this conversation.\n\nSwitch to Intervene to reply manually.'
-                            : 'You are in control.\nType below to reply to the guest.',
-                        style: GoogleFonts.inter(
-                          color: context.palette.textSecondary,
-                          fontSize: 13,
-                          height: 1.6,
-                        ),
-                        textAlign: TextAlign.center,
+                if (_mode == 'autopilot')
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                    child: Text(
+                      'Alfred is handling this conversation. Switch to Intervene to reply.',
+                      style: GoogleFonts.inter(
+                        color: context.palette.textSecondary,
+                        fontSize: 12,
+                        height: 1.5,
                       ),
+                      textAlign: TextAlign.center,
                     ),
                   ),
-                ),
-                if (_mode == 'intervene') _buildHostInput(),
               ],
             ),
           ),
-        ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMessagesList() {
+    if (_messages.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.chat_bubble_outline_rounded,
+                size: 40, color: context.palette.border),
+            const SizedBox(height: 12),
+            Text(
+              'No messages yet.',
+              style: GoogleFonts.inter(
+                  color: context.palette.textMuted, fontSize: 13),
+            ),
+          ],
+        ),
+      );
+    }
+    final states = _computeEscalationWindow();
+    final isEmergency = _escalationReason?.startsWith('emergency_') == true;
+    return ListView.builder(
+      controller: _scrollController,
+      padding: const EdgeInsets.all(16),
+      itemCount: _messages.length,
+      itemBuilder: (_, i) => _buildBubble(
+        _messages[i],
+        escalationState: states[i],
+        isEmergency: isEmergency,
       ),
+    );
+  }
+
+  void _showGuestLinkSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: context.palette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      isScrollControlled: true,
+      builder: (_) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(top: 8, bottom: 16),
+          child: _buildGuestLinkSection(),
         ),
       ),
     );

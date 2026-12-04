@@ -200,7 +200,7 @@ class GuestStayFields extends StatelessWidget {
       invalid: dateInvalid || pairError && label == 'Check-out',
       formatter: RegExp(r'[0-9-]'),
       maxLen: 10,
-      onPick: () => _pickDate(context, date),
+      onPick: () => _pickRange(context),
     );
     final timeField = Tooltip(
       message: _timeTip,
@@ -276,20 +276,43 @@ class GuestStayFields extends StatelessWidget {
     );
   }
 
-  Future<void> _pickDate(
-      BuildContext context, TextEditingController ctrl) async {
+  /// One calendar for both dates, like a flight search: tap check-in, then
+  /// check-out, the days between are highlighted. Opened from either date
+  /// field, fills both. Closing it without a full range changes nothing.
+  Future<void> _pickRange(BuildContext context) async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final first = DateTime(now.year - 1);
+    final last = now.add(const Duration(days: 366));
+    final din = GuestStayController.parseDate(controller.checkInDate.text);
+    final dout = GuestStayController.parseDate(controller.checkOutDate.text);
+    bool inRange(DateTime d) => !d.isBefore(first) && !d.isAfter(last);
+    final picked = await showDateRangePicker(
       context: context,
-      initialDate: GuestStayController.parseDate(ctrl.text) ??
-          (ctrl == controller.checkOutDate
-              ? GuestStayController.parseDate(controller.checkInDate.text)
-              : null) ??
-          now,
-      firstDate: DateTime(now.year - 1),
-      lastDate: now.add(const Duration(days: 366)),
+      firstDate: first,
+      lastDate: last,
+      initialDateRange: (din != null &&
+              dout != null &&
+              !dout.isBefore(din) &&
+              inRange(din) &&
+              inRange(dout))
+          ? DateTimeRange(start: din, end: dout)
+          : null,
+      helpText: 'Select check-in and check-out',
+      saveText: 'Done',
+      // Full screen on a phone; a dialog-sized window on a desktop.
+      builder: (ctx, child) => MediaQuery.of(ctx).size.width < 600
+          ? child!
+          : Center(
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(maxWidth: 420, maxHeight: 600),
+                child: child,
+              ),
+            ),
     );
-    if (picked != null) ctrl.text = GuestStayController.formatDate(picked);
+    if (picked == null) return;
+    controller.checkInDate.text = GuestStayController.formatDate(picked.start);
+    controller.checkOutDate.text = GuestStayController.formatDate(picked.end);
   }
 
   Future<void> _pickTime(

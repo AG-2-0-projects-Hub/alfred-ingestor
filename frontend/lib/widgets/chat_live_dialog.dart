@@ -938,126 +938,141 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
         : (_escalationReason != null ? 'Needs Attention' : 'Autopilot');
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: _wtHighlight(
-              key: _wtHeaderKey,
-              active: _wtStep == 0,
-              child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  widget.propertyName.isEmpty ? 'Live Chat' : widget.propertyName,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w300,
-                    color: palette.primary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Row(
+          Row(
+            children: [
+              Expanded(
+                child: _wtHighlight(
+                  key: _wtHeaderKey,
+                  active: _wtStep == 0,
+                  child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.person_outline_rounded,
-                        size: 12, color: palette.textMuted),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        _guestName,
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: palette.textSecondary,
+                    Text(
+                      widget.propertyName.isEmpty ? 'Live Chat' : widget.propertyName,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w300,
+                        color: palette.primary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.person_outline_rounded,
+                            size: 12, color: palette.textMuted),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            _guestName,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: palette.textSecondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        '· ${widget.bookingId}',
-                        style: GoogleFonts.inter(
-                            fontSize: 11, color: palette.textMuted),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            '· ${widget.bookingId}',
+                            style: GoogleFonts.inter(
+                                fontSize: 11, color: palette.textMuted),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
-                ),
-              ],
-              ),
-            ),
-          ),
-          _wtHighlight(
-            key: _wtPillKey,
-            active: _wtStep == 2 || _wtStep == 3,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: modeColor.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: modeColor.withValues(alpha: 0.45)),
-              ),
-              child: Text(
-                modeLabel,
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: modeColor,
-                  letterSpacing: 0.2,
+                  ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 4),
-          // On mobile the guest-link panel moves out of view (the conversation
-          // takes the full width), so expose it from the app bar instead.
-          if (isMobile && _guestChatUrl != null)
-            IconButton(
-              icon: const Icon(Icons.link_rounded),
-              tooltip: 'Guest links',
-              onPressed: _showGuestLinkSheet,
-              color: palette.textMuted,
-            ),
-          PopupMenuButton<String>(
-            tooltip: 'More',
-            icon: Icon(Icons.more_vert_rounded, color: palette.textMuted),
-            color: palette.surface,
-            onSelected: (v) {
-              if (v == 'archive') _archiveConversation();
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem<String>(
-                value: 'archive',
-                child: Row(
-                  children: [
-                    Icon(Icons.archive_outlined,
-                        size: 16, color: palette.textSecondary),
-                    const SizedBox(width: 8),
-                    const Text('Archive conversation'),
-                  ],
+              // Phone: the Mode toggle right below already shows the mode, so the
+              // pill gives its room to the property/guest name.
+              if (!isMobile) _wtHighlight(
+                key: _wtPillKey,
+                active: _wtStep == 2 || _wtStep == 3,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: modeColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: modeColor.withValues(alpha: 0.45)),
+                  ),
+                  child: Text(
+                    modeLabel,
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: modeColor,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
                 ),
+              ),
+              const SizedBox(width: 4),
+              // On mobile the guest-link panel moves out of view (the conversation
+              // takes the full width), so expose it from the app bar instead.
+              if (isMobile && _guestChatUrl != null)
+                IconButton(
+                  icon: const Icon(Icons.link_rounded),
+                  tooltip: 'Guest links',
+                  onPressed: _showGuestLinkSheet,
+                  color: palette.textMuted,
+                ),
+              PopupMenuButton<String>(
+                tooltip: 'More',
+                icon: Icon(Icons.more_vert_rounded, color: palette.textMuted),
+                color: palette.surface,
+                onSelected: (v) {
+                  if (v == 'archive') _archiveConversation();
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem<String>(
+                    value: 'archive',
+                    child: Row(
+                      children: [
+                        Icon(Icons.archive_outlined,
+                            size: 16, color: palette.textSecondary),
+                        const SizedBox(width: 8),
+                        const Text('Archive conversation'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              IconButton(
+                icon: const Icon(Icons.close_rounded),
+                tooltip: 'Close',
+                onPressed: () {
+                  // Previously only the tip panel's own close icon called
+                  // _wtFinish() — dismissing via this main close button (the more
+                  // obvious one) left the walkthrough unmarked, so it re-ran on
+                  // the next guest link generated.
+                  if (_wtStep != null) _wtFinish();
+                  Navigator.of(context).pop();
+                },
+                color: palette.textMuted,
               ),
             ],
           ),
-          IconButton(
-            icon: const Icon(Icons.close_rounded),
-            tooltip: 'Close',
-            onPressed: () {
-              // Previously only the tip panel's own close icon called
-              // _wtFinish() — dismissing via this main close button (the more
-              // obvious one) left the walkthrough unmarked, so it re-ran on
-              // the next guest link generated.
-              if (_wtStep != null) _wtFinish();
-              Navigator.of(context).pop();
-            },
-            color: palette.textMuted,
+          // Third header line: the guest's stay (wraps on narrow widths).
+          const SizedBox(height: 2),
+          GuestStayPanel(
+            bookingId: widget.bookingId,
+            propertyId: widget.propertyId,
+            compact: isMobile,
           ),
         ],
       ),
@@ -1077,14 +1092,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
       builder: (_) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.only(top: 8, bottom: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildGuestLinkSection(),
-              GuestStayPanel(
-                  bookingId: widget.bookingId, propertyId: widget.propertyId),
-            ],
-          ),
+          child: _buildGuestLinkSection(),
         ),
       ),
     );
@@ -1169,51 +1177,47 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
               ),
               const Divider(height: 1),
               Expanded(child: _buildMessagesList()),
+              // The reply box lives under the conversation, never in the side
+              // panel, so nothing in the panel can push it off-screen.
+              if (_mode == 'intervene') _buildHostInput(),
             ],
           ),
         ),
         const VerticalDivider(width: 1, thickness: 1),
         SizedBox(
           width: 320,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _wtHighlight(
-                key: _wtLinksKey,
-                active: _wtStep == 1,
-                child: _buildGuestLinkSection(),
-              ),
-              GuestStayPanel(
-                  bookingId: widget.bookingId, propertyId: widget.propertyId),
-              _wtHighlight(
-                key: _wtModeKey,
-                active: _wtStep == 2 || _wtStep == 3,
-                child: _buildModeToggle(),
-              ),
-              if (_mode == 'intervene' && _isEscalated) _buildResolveButton(),
-              if (_mode == 'autopilot' && _escalationReason != null)
-                _buildUnresolvedBanner(),
-              const Divider(height: 1),
-              Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _wtHighlight(
+                  key: _wtLinksKey,
+                  active: _wtStep == 1,
+                  child: _buildGuestLinkSection(),
+                ),
+                _wtHighlight(
+                  key: _wtModeKey,
+                  active: _wtStep == 2 || _wtStep == 3,
+                  child: _buildModeToggle(),
+                ),
+                if (_mode == 'intervene' && _isEscalated) _buildResolveButton(),
+                if (_mode == 'autopilot' && _escalationReason != null)
+                  _buildUnresolvedBanner(),
+                if (_mode == 'autopilot')
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                     child: Text(
-                      _mode == 'autopilot'
-                          ? 'Alfred is handling this conversation.\n\nSwitch to Intervene to reply manually.'
-                          : 'You are in control.\nType below to reply to the guest.',
+                      'Alfred is handling this conversation. Switch to Intervene to reply.',
                       style: GoogleFonts.inter(
                         color: context.palette.textSecondary,
-                        fontSize: 13,
-                        height: 1.6,
+                        fontSize: 12,
+                        height: 1.5,
                       ),
                       textAlign: TextAlign.center,
                     ),
                   ),
-                ),
-              ),
-              if (_mode == 'intervene') _buildHostInput(),
-            ],
+              ],
+            ),
           ),
         ),
       ],
