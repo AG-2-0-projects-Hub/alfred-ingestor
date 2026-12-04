@@ -3,6 +3,12 @@ _Discoveries logged here during sessions. Global candidates flagged for promotio
 
 ---
 
+## 2026-12-04 — Adding one box to a fixed-height side panel hid the host's reply box; a UI change is checked in every mode at desktop and phone width
+**Context:** item C's Stay box (`1b7a37d`) went into the Live Chat's right-hand panel, a fixed-height `Column` that also held the links, mode toggle and (in Intervene mode) the reply box.
+**Discovery:** with the Stay box added, Intervene mode showed no reply box at all on desktop: the host could not answer the guest. The `/chat-live` page has no narrow layout, so on a phone a 320 px panel crushed the chat. P13 screenshotted the Stay box but never Intervene mode or a phone width, so the vision judge never saw either. The founder found both in a live check.
+**Impact:** every UI change now gets an FMEA line "every mode x desktop/phone: is the primary action reachable?" and screenshots of each mode at 1280 px and ~400 px. Prefer layouts that cannot overflow (the chat input under the conversation, scrollable side panels). Memory `feedback_ux_check_every_state`.
+**Global Candidate:** Yes. Applies to any UI in any project.
+
 ## 2026-11-12 — Host Telegram connect codes live 10 minutes and are single-use, and one Telegram chat belongs to ONE role (one host, or a guest), never both
 
 **Context:** the founder's real-account check of item C; "Connect Telegram" on their own account answered "This connection link has expired or was already used".
