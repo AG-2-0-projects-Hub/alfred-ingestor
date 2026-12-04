@@ -1394,3 +1394,11 @@ WSL-only tool, since that overstates the restriction and undersells why push spe
 **Global Candidate:** No — specific to this layout.
 
 ---
+
+## 2026-12-04 — gcloud billing commands hang without --quiet; bq needs gcloud on PATH; billing export can't split features
+**Context:** Proposing a GCP spend cap for the launch sprint (ROADMAP A8) from real spend data.
+**Discovery:** `gcloud billing budgets list` hung over 120 s from `wsl bash -lc` (an interactive prompt, likely the API-enable question); with `timeout 40 ... --quiet </dev/null` it returns. `bq ls` fails with "'gcloud' not found" unless `/home/santoskoy/google-cloud-sdk/bin` is on PATH, even when called by absolute path. No billing export existed, so no real spend figures were readable from the CLI. The founder also rejected a cap built from estimates: measure first. A billing export only splits by service/SKU, not by feature (training vs guest chat share one project), so per-feature cost needs our own token logging (A6).
+**Impact:** Run gcloud billing/budget commands with `--quiet </dev/null` and a `timeout`; prefix bq with `PATH=/home/santoskoy/google-cloud-sdk/bin:$PATH`. Cost questions: billing export for totals, per-call token logging for per-feature cost; never present an estimate as the basis for a money decision.
+**Global Candidate:** Yes — the gcloud/bq invocation applies to every project on this machine.
+
+---

@@ -14,6 +14,25 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
+- [ ] 🔴 **Host escalation alerts don't say which guest** (founder, 2026-12-04, live on staging): the Telegram
+      alert prints a literal `Guest: "…"`, so 3 alerts for one property can't be told apart. Root cause read
+      from code: `_build_host_alert_text` / `_build_host_alert_email_html` never receive the guest's name.
+      Fix: pass `guests.name` (+ stay dates, e.g. "Juanito · 10-12 Dec") into both builders; fallback
+      "Guest" only when no name. Beta-blocking (B-phase).
+      touches: `backend/routers/messages.py`
+- [ ] 🔴 **Host Live Chat is unusable on mobile** (founder screenshot 2026-12-04): `/chat-live` keeps the
+      two-column desktop layout on a phone, so the conversation column is ~90 px wide and messages wrap
+      one character per line. Fix: below a breakpoint, one column (conversation first, Stay/Mode/Resolve
+      in a sheet or tab). In progress in the parallel session (2026-12-04, plan in
+      `_Context/CONTINUATION_PROMPT_2026-12-04.md`); close this line when that ships.
+      touches: `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/widgets/chat_live_dialog.dart`
+- [ ] 🟠 **Host alerts + reply on WhatsApp, same features as Telegram** (founder, 2026-12-04: few Mexican
+      hosts use Telegram). Needs: approved Meta utility template for the alert (host is usually outside
+      the 24 h window, so free-form text isn't allowed), quick-reply buttons for Mark Resolved / Take over,
+      replies from the host routed to the guest, host opt-in + number capture in settings. Per-message
+      template cost applies. Decide before beta onboarding (C10) whether it ships for beta or Telegram +
+      email stays the beta channel.
+      touches: `backend/routers/messages.py`, `backend/routers/whatsapp*`
 - [ ] 🟡 `/host-panel?property=...` has the same gap D just closed for `/chat-live`: logged out it shows the
       sign-in screen but after signing in lands on the dashboard, not the panel (found 2026-10-14, read from
       code, not reproduced). Fix is the same `AuthScreen(returnTo: ...)` pattern in `main.dart`.
