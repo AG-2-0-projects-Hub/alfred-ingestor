@@ -1425,6 +1425,17 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **last_tested:** 2026-12-04 — PASS (238 s) on a LOCAL release build served by `local-serve.ts` against staging backend `00057-gwq`; every screenshot also eyeballed.
 - **status:** passing
 
+### P15. Phone alerts (web push): the Profile switch, the push worker, one alert per device, sign-out
+- **id:** web-push-01
+- **touches:** `frontend/web/push_sw.js`, `frontend/web/manifest.json`, `frontend/web/icons/`, `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/screens/dashboard_screen.dart`, `frontend/lib/screens/reset_password_screen.dart`, `frontend/lib/widgets/inactivity_wrapper.dart`, `frontend/lib/main.dart`, `backend/routers/push.py`, `backend/services/push_client.py`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/p15.ts`; only `pushManager.subscribe`/`getSubscription` are stubbed, headless Chromium has no push service; pushes reach the real worker over CDP)
+- **setup:** QA host signed in, notifications granted
+- **action:** switch on → "Send a test alert" → off → on with the real backend answering `test_sent: false` → retry → deliver pushes (normal, same guest again, broken payload) and tap one → an escalation arrives on the open dashboard with phone alerts off, then on → blocked tab → unsupported tab → app start by the same host, then with another host's subscription on this browser → turn on again → Logout → sign in over another host's subscription
+- **host_expected:** ON only on `test_sent: true`, and subscribe carries endpoint + both keys + token; OFF unsubscribes this device only; `test_sent: false` → "Couldn't turn on phone alerts", unsubscribed on both sides; one notification per guest, replaced on repeat; a broken payload still shows "A guest needs you"; tapping opens that guest's chat; no in-tab alert while phone alerts are on; blocked/unsupported are greyed with the reason; a subscription left by another host is dropped on app start and on sign-in (switch reads Off), the same host's stays on; Logout unsubscribes
+- **not covered:** a real push through FCM to a real phone with Chrome closed (hand test); the 1-hour inactivity sign-out keeps alerts ON by founder decision (2026-12-07) and is not automated
+- **last_tested:** 2026-12-07 — PASS, no stub: local release build (`lib/local-serve.ts`) against the deployed staging backend rev `00060-xd7` (real public-key, subscribe with test_sent=false, unsubscribe). Real phone delivery = founder's Android hand test.
+- **status:** passing
+
 ---
 
 ## Q. First-login onboarding
@@ -1630,6 +1641,7 @@ sections above, then delete the row.
 
 | Date | Commit(s) | Flow | What to assert | Group with |
 |---|---|---|---|---|
+| 2026-12-07 | (uncommitted) | Phone alerts (web push), backend: `/api/push/*` + third channel in the host escalation alert | A real escalation reaches a subscribed phone with guest name · property + reason only; expired device row is removed; a push failure never affects Telegram/email. Offline: `_tests/web_push.py` 63/63 (incl. only known push services accepted). Needs step B (switch) for the live check | Host escalation alert names the guest |
 | 2026-12-07 | (uncommitted) | Email sent through Brevo (alerts, alert opt-in, waitlist) | A real escalation reaches the host's inbox; a refused send is logged and never breaks the guest reply. Founder received the real staging alert; P9 + P10 + L1 PASS (their test addresses skip the actual send) | host alerts |
 | 2026-12-07 | (uncommitted) | Host escalation alert names the guest | Telegram, email body and subject start with guest name + property; stay dates only when set; "Guest" without a name; all three triggers. Offline check: `backend/venv/bin/python _tests/host_alert.py` (16/16). P9 + P11 replayed on staging: PASS | host alerts |
 | 2026-10-08 | (uncommitted) | Landing page shell + waitlist success card | Page declares doctype, utf-8 charset, viewport and renders in standards mode with no charset header (asserted in L1 section A); after a successful signup the "Pide tu lugar." heading and lead are hidden, and "Usar otro correo" restores them | L1 (extend) |

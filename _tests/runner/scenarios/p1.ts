@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import { env } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP, DASHBOARD } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, scrollPastPhoneAlerts, VP, DASHBOARD } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P1 — tgh-connect-01
@@ -92,6 +92,7 @@ export async function runP1(): Promise<ScenarioResult> {
     const profileY = DASHBOARD.settingsIconY;
     await page.mouse.click(vp.width * profileX, vp.height * profileY);
     await page.waitForTimeout(1200);
+    await scrollPastPhoneAlerts(page);
 
     const profileShot = await page.screenshot({ fullPage: true });
     artifacts.profileScreenshot = profileShot.toString('base64');

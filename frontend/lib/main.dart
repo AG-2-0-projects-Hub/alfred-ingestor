@@ -11,6 +11,7 @@ import 'screens/host_panel_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/chat_live_screen.dart';
 import 'screens/reset_password_screen.dart';
+import 'services/push_notification_service.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 import 'widgets/inactivity_wrapper.dart';
@@ -241,6 +242,11 @@ class _IngestorAppState extends State<IngestorApp> {
         await _tearDownConfirmationSession();
         return;
       }
+      // Covers app start (initialSession) and sign-in. Not awaited: signing in
+      // never waits on it.
+      if (data.session != null) {
+        unawaited(PushNotificationService.dropOtherHostsPush());
+      }
       if (mounted) setState(() {});
     });
   }
@@ -253,6 +259,7 @@ class _IngestorAppState extends State<IngestorApp> {
   Future<void> _tearDownConfirmationSession() async {
     if (_tearingDown) return;
     _tearingDown = true;
+    await PushNotificationService.disablePushForSignOut();
     await Supabase.instance.client.auth.signOut();
     if (mounted) setState(() => _confirmedNeedsSignIn = true);
   }

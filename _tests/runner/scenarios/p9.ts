@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { env } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP, DASHBOARD } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, scrollPastPhoneAlerts, VP, DASHBOARD } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P9 — host-esc-email-01
@@ -102,10 +102,10 @@ export async function runP9(): Promise<ScenarioResult> {
   // a little differently from the empty one — hence separate sets.
   const FIELD = [0.5, 0.736] as const; // empty state
   const SEND_BUTTON = [0.5, 0.787] as const; // empty state
-  const RESEND = [0.378, 0.778] as const; // pending state
-  const CANCEL = [0.421, 0.778] as const; // pending state
-  const EMAIL_HOW_TO = [0.614, 0.708] as const; // connected state
-  const DISCONNECT = [0.386, 0.778] as const; // connected state
+  const RESEND = [0.378, 0.877] as const; // pending state
+  const CANCEL = [0.421, 0.877] as const; // pending state
+  const EMAIL_HOW_TO = [0.614, 0.806] as const; // connected state
+  const DISCONNECT = [0.386, 0.877] as const; // connected state
 
   try {
     await resetEscalationEmail(token);
@@ -115,6 +115,7 @@ export async function runP9(): Promise<ScenarioResult> {
     await loginAs(page);
     await at([DASHBOARD.settingsIconX - 0.036, DASHBOARD.settingsIconY]); // Profile
     await page.waitForTimeout(1500);
+    await scrollPastPhoneAlerts(page);
 
     await judge(
       'empty',
@@ -162,6 +163,7 @@ export async function runP9(): Promise<ScenarioResult> {
       cancelled.notification_email == null && cancelled.escalation_email_enabled === false &&
         cancelled.escalation_email_confirm_expires_at == null,
     );
+    await scrollPastPhoneAlerts(page);
     await judge(
       'cancelled',
       `The "Email alerts" section shows an email text field (it may still hold the address "${ADDRESS}" so a typo can be corrected) and a button labeled "Send escalation alerts via email". A short red message at the bottom of the screen may be visible.`,

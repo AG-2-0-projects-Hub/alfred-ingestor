@@ -307,6 +307,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         }
       }
       if (PushNotificationService.permissionState != 'granted') continue;
+      // Phone alerts on: this device already gets one from the push worker.
+      if (await PushNotificationService.isPushOn()) continue;
 
       final propertyId = row['property_id'] as String? ?? '';
       final bookingId = row['booking_id'] as String? ?? '';
@@ -661,6 +663,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _logout() async {
+    await PushNotificationService.disablePushForSignOut();
     await Supabase.instance.client.auth.signOut();
     if (mounted) {
       Navigator.of(context).pushAndRemoveUntil(

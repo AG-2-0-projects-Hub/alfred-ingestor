@@ -59,6 +59,10 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       mark, `landing/site/logo/mayordommo-mark-*.svg`). iPhone: only after "Add to Home Screen" (iOS 16.4+);
       founder tests on Android only for now. Native Android/iOS apps are a later, separate project.
       touches: `backend/routers/messages.py`, `frontend/web/*`, `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`
+- [ ] ⚪ Offline test `_tests/whatsapp_channel.py` seems to reach the real Sentry (one run printed "Sentry is
+      attempting to send 2 pending events"; seen 2026-12-07 by the web push step-A session, not investigated).
+      Likely fix: blank `SENTRY_DSN` in offline tests.
+      touches: `_tests/whatsapp_channel.py`
 - [ ] 🟡 `/host-panel?property=...` has the same gap D just closed for `/chat-live`: logged out it shows the
       sign-in screen but after signing in lands on the dashboard, not the panel (found 2026-10-14, read from
       code, not reproduced). Fix is the same `AuthScreen(returnTo: ...)` pattern in `main.dart`.

@@ -109,6 +109,19 @@ export async function openAddPropertyFromDashboard(page: Page): Promise<void> {
   await page.waitForTimeout(2_000);
 }
 
+// Profile dialog: "Phone alerts" (2026-12-07) sits above Telegram and Email. Scroll past it so the
+// click points below are back where they were measured. 146 px = that section's height in headless
+// Chromium, where notifications always read as blocked. Goes to the top first, so it can be repeated
+// after the dialog has scrolled itself (it does after Connect Telegram and an email-alert request).
+export async function scrollPastPhoneAlerts(page: Page): Promise<void> {
+  const vp = page.viewportSize() ?? VP;
+  await page.mouse.move(vp.width / 2, vp.height / 2);
+  await page.mouse.wheel(0, -5000);
+  await page.waitForTimeout(500);
+  await page.mouse.wheel(0, 146);
+  await page.waitForTimeout(800);
+}
+
 // Saves a full-page screenshot to the reports dir and returns its path.
 export async function saveScreenshot(page: Page, label: string): Promise<string> {
   await mkdir(REPORTS_DIR, { recursive: true });

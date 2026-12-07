@@ -870,6 +870,46 @@ def get_host_id_by_unsub_token(token: str) -> str | None:
     return (result.data or {}).get("id") if result else None
 
 
+# ── Phone alerts (web push): backend-only table, one row per host device ─────
+
+def upsert_push_subscription(
+    host_id: str, endpoint: str, p256dh: str, auth: str, user_agent: str | None,
+) -> None:
+    """Keyed on endpoint: subscribing again, or another host signing in on the
+    same device, takes over the row — one device never gets two alerts."""
+    get_client().table("push_subscriptions").upsert({
+        "host_id": host_id, "endpoint": endpoint, "p256dh": p256dh,
+        "auth": auth, "user_agent": user_agent,
+    }, on_conflict="endpoint").execute()
+
+
+def delete_host_push_subscription(host_id: str, endpoint: str) -> None:
+    """The host switched a device off — only ever their own row."""
+    (get_client().table("push_subscriptions").delete()
+     .eq("endpoint", endpoint).eq("host_id", host_id).execute())
+
+
+def list_push_subscriptions(host_id: str) -> list[dict]:
+    result = (
+        get_client().table("push_subscriptions")
+        .select("endpoint, p256dh, auth")
+        .eq("host_id", host_id)
+        .execute()
+    )
+    return result.data or []
+
+
+def delete_push_subscription(endpoint: str) -> None:
+    """The push service says this device is gone."""
+    get_client().table("push_subscriptions").delete().eq("endpoint", endpoint).execute()
+
+
+def mark_push_success(endpoint: str) -> None:
+    get_client().table("push_subscriptions").update(
+        {"last_success_at": _now()}
+    ).eq("endpoint", endpoint).execute()
+
+
 def _conversation_display_names(
     client, property_id: str, booking_id: str,
 ) -> tuple[str | None, str | None]:

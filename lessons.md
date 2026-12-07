@@ -3,6 +3,24 @@ _Discoveries logged here during sessions. Global candidates flagged for promotio
 
 ---
 
+## 2026-12-07 — A decision that changes an approved FMEA row reopens that row before building
+**Context:** web push (FIX_VERIFY). The approved FMEA row 17 said "host signs out on a shared device → that device stops getting alerts". Mid-build the founder decided the 1-hour inactivity sign-out keeps alerts on.
+**Discovery:** the step session built the decision and only flagged the side effect afterwards (another host signing in on the same browser would get the first host's alerts). The FMEA had listed "sign-out" as one state; it really was five paths (logout, inactivity, delete account, reset password, confirmation link), and only enumerating them shows the gap.
+**Impact:** in the FMEA, split a "state" into every real path that reaches it; when a later decision changes an approved row, re-run that row (who else is affected, on which device) and get it approved before code. Main-orchestrator handoffs say so.
+**Global Candidate:** Yes. Applies to any FMEA-gated change.
+
+## 2026-12-07 — Testing web notifications: Playwright's default headless always says "denied"; use `channel: 'chromium'` and push over CDP
+**Context:** testing the "Phone alerts" switch and `frontend/web/push_sw.js` (P15) without a real phone.
+**Discovery:** the default headless shell reports `Notification.permission === 'denied'` even with `permissions: ['notifications']`. `chromium.launch({channel: 'chromium'})` grants it, registers the real worker, and `ServiceWorker.deliverPushMessage` (CDP) reaches its `push` handler. There is no push service, so only `pushManager.subscribe`/`getSubscription` need stubbing. Also: a section added to a dialog shifts older pixel-coordinate scenarios (P1/P8/P9); scrolling by its exact height puts every point back.
+**Impact:** notification tests run in full Chromium; a "blocked" screen in an old scenario's screenshot is expected there, not a bug.
+**Global Candidate:** Yes. Applies to any web app tested with Playwright.
+
+## 2026-12-07 — A URL allowlist checked with `urllib.parse` can be bypassed: `requests` reads a backslash differently
+**Context:** web push `subscribe` must accept only real push services, because the backend POSTs to the saved address (`backend/routers/push.py`).
+**Discovery:** for `https://evil.com\.push.apple.com/x`, `urlsplit().hostname` is `evil.com\.push.apple.com` (passes an "ends with .push.apple.com" check) while `requests` sends it to `evil.com`. `urlsplit` also silently drops tabs and newlines. Confirmed by running both in the backend venv.
+**Impact:** any allowlist on a user-supplied URL also requires printable ASCII with no backslash and a netloc of only `host` or `host:443`, and its tests include the backslash and tab cases, not just lookalike domains.
+**Global Candidate:** Yes. Applies to any Python service that fetches or posts to a user-supplied URL.
+
 ## 2026-12-07 — SendGrid was a 60-day trial that silently ended; when picking a provider, compare free tiers and name the expiry
 **Context:** host alert emails (and waitlist mail) stopped on 2026-12-04; SendGrid answered 401 "Maximum credits exceeded". The founder had picked SendGrid with Claude after Gmail and Resend, and the free options were never compared nor the trial limit flagged.
 **Discovery:** SendGrid's free plan is a 60-day trial, then paid (~US$20/month). Brevo's free plan is 300 emails/day with no time limit and took minutes to switch to (`POST https://api.brevo.com/v3/smtp/email`, header `api-key`, 201 on success; `email_client.py` swap only). Brevo gotchas: a Gmail sender shows as `@*.brevosend.com` until a domain is authenticated; API keys expire after 90 days unused; Brevo can switch on unknown-IP blocking by itself (Cloud Run has no fixed IP, keep it off); a key restricted to "Transactional email" is enough.

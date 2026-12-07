@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/push_notification_service.dart';
 import '../theme/app_theme.dart';
 import 'auth_screen.dart';
 import 'dashboard_screen.dart';
@@ -125,6 +126,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   /// left alive with no way to set a password for it) and returns to sign-in.
   Future<void> _cancel() async {
     if (_isLoading) return;
+    await PushNotificationService.disablePushForSignOut();
     await Supabase.instance.client.auth.signOut();
     if (mounted) {
       Navigator.of(context).pushReplacement(

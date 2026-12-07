@@ -13,8 +13,9 @@ from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from services import (
-    burst_buffer, email_client, guardrails, learning_triage, stay, supabase_client,
-    gemini_messenger, task_queue, telegram_client, welcome, whatsapp_client,
+    burst_buffer, email_client, guardrails, learning_triage, push_client, stay,
+    supabase_client, gemini_messenger, task_queue, telegram_client, welcome,
+    whatsapp_client,
 )
 from routers.guest_auth import _resolve_identity  # host/property name from master_json
 
@@ -164,6 +165,22 @@ def _build_host_alert_email_html(
     return "\n".join(parts)
 
 
+def _build_host_push_payload(
+    guest_name: str, property_name: str | None, escalation_reason: str | None,
+    host_chat_url: str, conversation_id: str, icon: str = "🔔",
+) -> dict:
+    """The phone alert. It shows on a lock screen, so it says who and why only —
+    never the guest's message or Alfred's draft (they are not even passed in)."""
+    reason = (escalation_reason or "").replace("_", " ")
+    return {
+        "kind": "escalation",
+        "title": f"{icon} {guest_name} · {property_name or 'Your property'}"[:120],
+        "body": f"Reason: {reason}"[:120] if reason else "",
+        "url": host_chat_url,
+        "tag": conversation_id,  # the same guest again replaces, never stacks
+    }
+
+
 async def _notify_host_escalation(
     guest: dict | None,
     conversation_id: str, owner_id: str | None, property_name: str | None,
@@ -171,9 +188,9 @@ async def _notify_host_escalation(
     escalation_reason: str | None, icon: str, buttons: list[tuple[str, str]],
 ) -> None:
     """Best-effort host alert across every channel the host has configured.
-    Telegram and email are independent — both fire if both are set up, and
-    one channel's failure never suppresses the other or breaks the guest
-    reply (see FIX_VERIFY_PROTOCOL FMEA, host-escalation-email plan)."""
+    Telegram, email and phone push are independent — each fires if set up, and
+    one channel's failure never suppresses another or breaks the guest reply
+    (see FIX_VERIFY_PROTOCOL FMEA, host-escalation-email plan)."""
     if not owner_id:
         return
     guest_name, stay_dates = _alert_guest(guest)
@@ -220,6 +237,15 @@ async def _notify_host_escalation(
     except Exception as exc:
         log.warning("email host alert failed for conversation=%s: %s",
                     conversation_id, exc)
+
+    try:
+        await push_client.send_to_host(owner_id, _build_host_push_payload(
+            guest_name, property_name, escalation_reason, host_chat_url,
+            conversation_id, icon=icon,
+        ))
+    except Exception as exc:
+        log.warning("push host alert failed for conversation=%s: %s",
+                    conversation_id, type(exc).__name__)
 
 
 class WebMediaItem(BaseModel):
@@ -750,11 +776,9 @@ async def process_guest_message(
         # the host name so the caller can send it in the right order.
         property_name, host_name = _resolve_identity(property_data)
 
-        # Best-effort alert to the host — Telegram and/or email, whichever
-        # they've configured. A bridge for beta hosts without the tab open
-        # (real push notifications are a separate project). Never blocks or
-        # breaks the guest-facing reply on any failure (see FIX_VERIFY_PROTOCOL
-        # FMEA for this change).
+        # Best-effort alert to the host — Telegram, email and/or phone push,
+        # whichever they've configured. Never blocks or breaks the guest-facing
+        # reply on any failure (see FIX_VERIFY_PROTOCOL FMEA for this change).
         owner_id = (property_data or {}).get("owner_id")
         frontend_url = os.environ.get("FRONTEND_URL", "").split(",")[0] \
             .strip().rstrip("/")

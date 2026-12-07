@@ -45,6 +45,8 @@ class _InactivityWrapperState extends State<InactivityWrapper> {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    // Phone alerts deliberately stay on (founder, 2026-12-07): the host didn't ask
+    // to sign out, and an idle tab must not silently stop guest alerts.
     await Supabase.instance.client.auth.signOut();
     if (!mounted) return;
     messenger.showSnackBar(

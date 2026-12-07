@@ -8,6 +8,9 @@ index at `_global_lessons/lessons_index.md`.
 
 | Date | Hook | Tags |
 |---|---|---|
+| 2026-12-07 | FMEA: split a state into every real path (5 sign-out paths, not "sign-out"); a later decision that changes an approved row reopens it before code | fmea, fix-verify, process, orchestrator, global-candidate |
+| 2026-12-07 | Playwright's default headless always reports notifications "denied"; `channel: 'chromium'` + CDP `ServiceWorker.deliverPushMessage` tests a push worker for real (stub only `pushManager`) | playwright, web-push, notifications, service-worker, qa, global-candidate |
+| 2026-12-07 | A URL allowlist checked with `urllib.parse` is bypassable: `https://evil.com\.push.apple.com` passes a suffix check but `requests` sends it to evil.com; also require no backslash/whitespace and a bare host[:443] | security, ssrf, url, allowlist, python, requests, web-push, global-candidate |
 | 2026-12-07 | SendGrid's free plan was a 60-day trial that silently ended (alert emails 401); Brevo free = 300/day, no expiry, swapped in minutes; when choosing a service compare free tiers + name the trial/expiry; Brevo gotchas (brevosend sender, 90-day unused key expiry, auto IP blocking) | email, sendgrid, brevo, provider-choice, free-tier, cost, global-candidate |
 | 2026-12-04 | Adding a box to a fixed-height side panel hid the Intervene reply box (host couldn't answer) and `/chat-live` has no phone layout; check every mode at 1280 px AND ~400 px, input under the chat, panels scroll | ui, ux, layout, flutter, mobile, playwright, qa, global-candidate |
 | 2026-11-12 | Host Telegram connect codes live 10 min and are single-use ("expired or already used"); one chat = one host (last connected wins) and a host-linked chat acts as the host, not a guest: use a second Telegram for guest-side tests | telegram, host-link, expiry, testing, profile |
