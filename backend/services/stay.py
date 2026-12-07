@@ -133,6 +133,21 @@ def prompt_block(desc: dict, now: datetime | None = None) -> str:
             f"Check-out: {day(desc['check_out_date'])}{f' by {cout}' if cout else ''}")
 
 
+def short_range(desc: dict) -> str:
+    """describe()'s result as '10–12 Dec' / '30 Dec – 2 Jan', for the host alert.
+    Provisional = "" — those dates are a guess."""
+    if desc.get("provisional"):
+        return ""
+    a = date.fromisoformat(desc["check_in_date"])
+    b = date.fromisoformat(desc["check_out_date"])
+    end = f"{b.day} {b:%b}"
+    if a == b:
+        return end
+    if (a.year, a.month) == (b.year, b.month):
+        return f"{a.day}–{end}"
+    return f"{a.day} {a:%b} – {end}"
+
+
 # ── What we already know about the listing ───────────────────────────────────
 
 _LISTING_TIME = re.compile(r"(\d{1,2})(?::(\d{2}))?\s*(?:([ap])\.?\s*m\b\.?)?", re.I)

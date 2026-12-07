@@ -97,19 +97,40 @@ def _escape_html(text: str) -> str:
     return (text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def _alert_guest(guest: dict | None) -> tuple[str, str]:
+    """(name, stay dates) so a host can tell one guest's alert from another's.
+    Never raises: it runs on the guest's reply path."""
+    guest = guest or {}
+    name = " ".join((guest.get("name") or "").split())[:60] or "Guest"
+    try:
+        dates = stay.short_range(stay.describe(
+            guest.get("check_in"), guest.get("check_out"), guest.get("stay_timezone"),
+        ))
+    except Exception as exc:
+        log.warning("host alert: unreadable stay for booking=%s: %s",
+                    guest.get("booking_id"), exc)
+        dates = ""
+    return name, dates
+
+
 def _build_host_alert_text(
+    guest_name: str, stay_dates: str,
     property_name: str | None, escalation_reason: str | None,
     guest_message: str, draft_reply: str, host_chat_url: str,
     icon: str = "🔔",
 ) -> str:
     """Compose the HTML text of a Telegram escalation alert. Guest/AI content is
     freeform and untrusted by Telegram's HTML parser (an unescaped `<`/`>`/`&`
-    would 400 the send) — everything interpolated here is escaped."""
-    lines = [f"{icon} <b>{_escape_html(property_name or 'Your property')}</b>"]
+    would 400 the send) — everything interpolated here is escaped.
+    The guest's name leads so it shows in a lock-screen preview."""
+    lines = [f"{icon} <b>{_escape_html(guest_name)} · "
+             f"{_escape_html(property_name or 'Your property')}</b>"]
+    if stay_dates:
+        lines.append(f"Stay: {stay_dates}")
     if escalation_reason:
         lines.append(f"Reason: {_escape_html(escalation_reason.replace('_', ' '))}")
     lines.append("")
-    lines.append(f"Guest: “{_escape_html(guest_message)}”")
+    lines.append(f"“{_escape_html(guest_message)}”")
     if draft_reply:
         lines.append("")
         lines.append(f"Alfred's draft: “{_escape_html(draft_reply)}”")
@@ -119,15 +140,19 @@ def _build_host_alert_text(
 
 
 def _build_host_alert_email_html(
+    guest_name: str, stay_dates: str,
     property_name: str | None, escalation_reason: str | None,
     guest_message: str, draft_reply: str, host_chat_url: str, unsub_url: str,
 ) -> str:
     """Compose the HTML body of a host escalation email. Guest/AI content is
     freeform and untrusted — everything interpolated here is escaped."""
-    parts = [f"<p><b>{_escape_html(property_name or 'Your property')}</b></p>"]
+    parts = [f"<p><b>{_escape_html(guest_name)} · "
+             f"{_escape_html(property_name or 'Your property')}</b></p>"]
+    if stay_dates:
+        parts.append(f"<p>Stay: {stay_dates}</p>")
     if escalation_reason:
         parts.append(f"<p>Reason: {_escape_html(escalation_reason.replace('_', ' '))}</p>")
-    parts.append(f"<p>Guest: “{_escape_html(guest_message)}”</p>")
+    parts.append(f"<p>“{_escape_html(guest_message)}”</p>")
     if draft_reply:
         parts.append(f"<p>Alfred's draft: “{_escape_html(draft_reply)}”</p>")
     parts.append(f'<p><a href="{host_chat_url}">Open full conversation</a></p>')
@@ -140,6 +165,7 @@ def _build_host_alert_email_html(
 
 
 async def _notify_host_escalation(
+    guest: dict | None,
     conversation_id: str, owner_id: str | None, property_name: str | None,
     guest_message: str, draft_reply: str, host_chat_url: str,
     escalation_reason: str | None, icon: str, buttons: list[tuple[str, str]],
@@ -150,6 +176,7 @@ async def _notify_host_escalation(
     reply (see FIX_VERIFY_PROTOCOL FMEA, host-escalation-email plan)."""
     if not owner_id:
         return
+    guest_name, stay_dates = _alert_guest(guest)
 
     try:
         host_chat_id = await asyncio.to_thread(
@@ -157,8 +184,8 @@ async def _notify_host_escalation(
         )
         if host_chat_id:
             alert_text = _build_host_alert_text(
-                property_name, escalation_reason, guest_message, draft_reply,
-                host_chat_url, icon=icon,
+                guest_name, stay_dates, property_name, escalation_reason,
+                guest_message, draft_reply, host_chat_url, icon=icon,
             )
             sent_message_id = await telegram_client.send_alert(
                 host_chat_id, alert_text, buttons,
@@ -182,11 +209,13 @@ async def _notify_host_escalation(
             backend_url = os.environ.get("BACKEND_URL", "").strip().rstrip("/")
             unsub_url = f"{backend_url}/api/host/escalation-email/unsubscribe?token={token}"
             html = _build_host_alert_email_html(
-                property_name, escalation_reason, guest_message, draft_reply,
-                host_chat_url, unsub_url,
+                guest_name, stay_dates, property_name, escalation_reason,
+                guest_message, draft_reply, host_chat_url, unsub_url,
             )
             await email_client.send_email(
-                email, f"{icon} Alfred needs you — {property_name or 'your property'}", html,
+                email,
+                f"{icon} Alfred needs you — {guest_name} · {property_name or 'your property'}",
+                html,
             )
     except Exception as exc:
         log.warning("email host alert failed for conversation=%s: %s",
@@ -283,7 +312,7 @@ async def _reply_stay_ended(
     frontend_url = os.environ.get("FRONTEND_URL", "").split(",")[0] \
         .strip().rstrip("/")
     await _notify_host_escalation(
-        conversation["id"], (property_data or {}).get("owner_id"),
+        guest, conversation["id"], (property_data or {}).get("owner_id"),
         property_name or (property_data or {}).get("name"),
         text, "",
         f"{frontend_url}/chat-live?booking={booking_id}"
@@ -475,7 +504,7 @@ async def process_guest_message(
             f"&property={property_data['id']}"
         )
         await _notify_host_escalation(
-            conversation["id"], owner_id,
+            guest, conversation["id"], owner_id,
             property_name or (property_data or {}).get("name"),
             followup_text, "", host_chat_url, None, "💬",
             [("✅ Mark Resolved", f"resolved_{booking_id}")],
@@ -734,7 +763,7 @@ async def process_guest_message(
             f"&property={property_data['id']}"
         )
         await _notify_host_escalation(
-            conversation["id"], owner_id,
+            guest, conversation["id"], owner_id,
             property_name or (property_data or {}).get("name"),
             message, reply, host_chat_url, escalation_reason, "🔔",
             [("✅ Mark Resolved", f"resolved_{booking_id}")],
