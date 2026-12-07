@@ -3,6 +3,12 @@ _Discoveries logged here during sessions. Global candidates flagged for promotio
 
 ---
 
+## 2026-12-07 — SendGrid was a 60-day trial that silently ended; when picking a provider, compare free tiers and name the expiry
+**Context:** host alert emails (and waitlist mail) stopped on 2026-12-04; SendGrid answered 401 "Maximum credits exceeded". The founder had picked SendGrid with Claude after Gmail and Resend, and the free options were never compared nor the trial limit flagged.
+**Discovery:** SendGrid's free plan is a 60-day trial, then paid (~US$20/month). Brevo's free plan is 300 emails/day with no time limit and took minutes to switch to (`POST https://api.brevo.com/v3/smtp/email`, header `api-key`, 201 on success; `email_client.py` swap only). Brevo gotchas: a Gmail sender shows as `@*.brevosend.com` until a domain is authenticated; API keys expire after 90 days unused; Brevo can switch on unknown-IP blocking by itself (Cloud Run has no fixed IP, keep it off); a key restricted to "Transactional email" is enough.
+**Impact:** for any paid-or-free external service: compare 2-3 free tiers in one line each, and state the trial/expiry and the monthly price after it, before the founder picks. Put a reminder in QUEUE for any known expiry.
+**Global Candidate:** Yes. Applies to any third-party service choice.
+
 ## 2026-12-04 — Adding one box to a fixed-height side panel hid the host's reply box; a UI change is checked in every mode at desktop and phone width
 **Context:** item C's Stay box (`1b7a37d`) went into the Live Chat's right-hand panel, a fixed-height `Column` that also held the links, mode toggle and (in Intervene mode) the reply box.
 **Discovery:** with the Stay box added, Intervene mode showed no reply box at all on desktop: the host could not answer the guest. The `/chat-live` page has no narrow layout, so on a phone a 320 px panel crushed the chat. P13 screenshotted the Stay box but never Intervene mode or a phone width, so the vision judge never saw either. The founder found both in a live check.

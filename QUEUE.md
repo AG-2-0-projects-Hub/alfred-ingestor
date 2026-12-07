@@ -14,25 +14,51 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
-- [ ] 🔴 **Host escalation alerts don't say which guest** (founder, 2026-12-04, live on staging): the Telegram
-      alert prints a literal `Guest: "…"`, so 3 alerts for one property can't be told apart. Root cause read
-      from code: `_build_host_alert_text` / `_build_host_alert_email_html` never receive the guest's name.
-      Fix: pass `guests.name` (+ stay dates, e.g. "Juanito · 10-12 Dec") into both builders; fallback
-      "Guest" only when no name. Beta-blocking (B-phase).
-      touches: `backend/routers/messages.py`
-- [ ] 🔴 **Host Live Chat is unusable on mobile** (founder screenshot 2026-12-04): `/chat-live` keeps the
-      two-column desktop layout on a phone, so the conversation column is ~90 px wide and messages wrap
-      one character per line. Fix: below a breakpoint, one column (conversation first, Stay/Mode/Resolve
-      in a sheet or tab). In progress in the parallel session (2026-12-04, plan in
-      `_Context/CONTINUATION_PROMPT_2026-12-04.md`); close this line when that ships.
+- [ ] 🔴 **Email moved to Brevo: staging works, prod still down** (SendGrid's 60-day trial ended; founder
+      received a real Brevo alert on 2026-12-07). Left: (1) set `BREVO_API_KEY` on prod `alfred-backend` BEFORE
+      the staging→main merge, on the founder's go (key file `brevo_key.txt` on their Desktop; delete after);
+      (2) privacy notice still names SendGrid (`landing/site/aviso-de-privacidad.html` + `NOTICE_VERSION`), fix
+      before the landing goes live; (3) a Gmail sender shows as @*.brevosend.com until a domain is authenticated;
+      (4) the key expires after 90 days unused (and on its expiry date, if one was set), and Brevo may switch on
+      IP blocking by itself; (5) a failed alert email is still only a log line.
+      touches: `backend/services/email_client.py`
+- [x] ~~🔴 **Host escalation alerts don't say which guest** (founder, 2026-12-04)~~ — DONE 2026-12-07
+      (staging backend): name + property lead the Telegram alert, email and subject, plus stay dates;
+      guarded by `_tests/host_alert.py`. Real email delivery not verified (see the SendGrid item).
+- [x] ~~🔴 **Host Live Chat is unusable on mobile** (founder screenshot 2026-12-04)~~ — DONE 2026-12-04
+      (`9792133`, staging): phone layout for `/chat-live`, reply box under the conversation, Stay in the
+      header, range calendar; guarded by P14.
+- [ ] 🟡 **Unconfirmed: an open live chat may not follow a mode change made elsewhere** (seen 2026-12-04
+      while building P14): flipping `conversations.mode` over REST did not update an already-open
+      `/chat-live` page within 2.5 s (the page's own toggle works). Check whether a Telegram "take over" /
+      resolve reaches an open dashboard chat; if not, look at the realtime subscription on `conversations`.
       touches: `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/widgets/chat_live_dialog.dart`
+- [ ] 🟡 **Rotate the Vercel staging bypass token** (2026-12-04): it was printed once, unmasked, in a
+      Claude tool output during P14 development (not in chat or any file). Rotate in Vercel, then update
+      the runner's env.
+      touches: `_tests/runner/lib/env.ts`
 - [ ] 🟠 **Host alerts + reply on WhatsApp, same features as Telegram** (founder, 2026-12-04: few Mexican
       hosts use Telegram). Needs: approved Meta utility template for the alert (host is usually outside
       the 24 h window, so free-form text isn't allowed), quick-reply buttons for Mark Resolved / Take over,
       replies from the host routed to the guest, host opt-in + number capture in settings. Per-message
       template cost applies. Decide before beta onboarding (C10) whether it ships for beta or Telegram +
       email stays the beta channel.
+      **Deferred (founder, 2026-12-07):** email alerts work (Brevo), so alerts in the installed app (next
+      item) come first. Read from code that day: `whatsapp_client.py` has no template or
+      button sending, and `routers/whatsapp.py` does not handle button replies. Mirror the host side of
+      `routers/telegram.py` (connect, picker, switch, reply, Mark Resolved); plan + approval before code.
+      Agreed end result: connect in Profile; alert with name · property, dates, reason, guest message,
+      draft, Mark Resolved + Reply buttons; host's typed reply goes to the guest; works alongside
+      Telegram + email. Rough estimate: two sessions (one without the guest switcher).
       touches: `backend/routers/messages.py`, `backend/routers/whatsapp*`
+- [ ] 🎯 **Host alerts on the phone from the installed app (web push), ASAP** (founder, 2026-12-07). Today
+      the dashboard only shows a browser notification while the tab is open
+      (`services/push_notification_service.dart`). Needed: a push service worker, a subscriptions table,
+      VAPID keys on Cloud Run, the backend sending a push from `_notify_host_escalation`, an "Enable phone
+      alerts" switch in Profile, real PNG icons in `web/manifest.json` (founder: use the landing's doorway
+      mark, `landing/site/logo/mayordommo-mark-*.svg`). iPhone: only after "Add to Home Screen" (iOS 16.4+);
+      founder tests on Android only for now. Native Android/iOS apps are a later, separate project.
+      touches: `backend/routers/messages.py`, `frontend/web/*`, `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`
 - [ ] 🟡 `/host-panel?property=...` has the same gap D just closed for `/chat-live`: logged out it shows the
       sign-in screen but after signing in lands on the dashboard, not the panel (found 2026-10-14, read from
       code, not reproduced). Fix is the same `AuthScreen(returnTo: ...)` pattern in `main.dart`.
