@@ -35,7 +35,7 @@ _HOMES = {"1", "2-5", "6+"}
 _CONFIRM_TTL = timedelta(days=7)
 _RESEND_COOLDOWN = timedelta(minutes=10)   # per address, before a new link is mailed
 _MAX_NEW_PER_MINUTE = 30                   # new signups, whole list
-# The SendGrid free plan (100/day) is shared with the host escalation alerts: a
+# The Brevo free plan (300/day) is shared with the host escalation alerts: a
 # flood of fake signups must never use it all up.
 _MAX_EMAILS_PER_DAY = 40
 # RFC 2606 reserved TLD: can never receive mail, so the links are handed back in
