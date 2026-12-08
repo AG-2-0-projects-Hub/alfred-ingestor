@@ -1,4 +1,5 @@
 import asyncio
+import functools
 import hashlib
 import logging
 import os
@@ -23,6 +24,7 @@ router = APIRouter()
 log = logging.getLogger(__name__)
 
 GEMINI_TIMEOUT_S = 45
+DANGER_TIMEOUT_S = 20  # a guest in danger gets the fixed safety line sooner
 
 
 async def _require_host(authorization: str | None) -> str:
@@ -320,22 +322,30 @@ def _just_said(history: list[dict], line: str) -> bool:
     return False
 
 
-async def _send_safety_line(
-    guest: dict, conversation_id: str, property_data: dict | None,
-    history: list[dict], language: str, channel: str,
-) -> None:
-    """The guest reports a danger: "call for help" goes out at once, whatever
-    state the chat is in and without waiting for the model. Not repeated within
-    ten minutes. Best-effort: never stops the turn."""
+def _fixed_line(
+    property_data: dict | None, language: str, gas: bool, conversation_id: str,
+) -> str:
     try:
-        line = emergency.safety_line(
+        return emergency.safety_line(
             language,
             emergency.local_numbers((property_data or {}).get("master_json")),
+            gas,
         )
     except Exception as exc:  # odd property data must not cost the guest the line
         log.warning("safety line: local numbers unreadable for conv=%s: %s",
                     conversation_id, exc)
-        line = emergency.safety_line(language, [])
+        return emergency.safety_line(language, [], gas)
+
+
+async def _send_safety_line(
+    guest: dict, conversation_id: str, property_data: dict | None,
+    history: list[dict], language: str, gas: bool, channel: str,
+) -> None:
+    """The guest reports a danger and Alfred is not going to answer (chat with
+    the host, rate limit, stay over, untrained home, or a failure): the fixed
+    safety line goes out instead. Not repeated within ten minutes. Best-effort:
+    never stops the turn."""
+    line = _fixed_line(property_data, language, gas, conversation_id)
     if _just_said(history, line):
         return
     try:
@@ -441,10 +451,36 @@ async def _reply_stay_ended(
     }
 
 
+async def _say_owed(owed: list) -> None:
+    """Send the safety line a danger turn still owes the guest, once."""
+    if owed:
+        send_line, _hand_over = owed.pop()
+        await send_line()
+
+
 async def process_guest_message(
     booking_id: str, message: str, channel: str = "web",
     media: dict | list[dict] | None = None,
     already_stored: bool = False,
+) -> dict:
+    """_guest_turn, plus the last safety net: if the turn crashes on a danger
+    message before any branch has taken care of it, the guest still gets the
+    safety line and the host is still told."""
+    owed: list = []
+    try:
+        return await _guest_turn(
+            booking_id, message, channel, media, already_stored, owed)
+    except Exception:
+        if owed:
+            send_line, hand_over = owed.pop()
+            await send_line()
+            await hand_over()
+        raise
+
+
+async def _guest_turn(
+    booking_id: str, message: str, channel: str,
+    media: dict | list[dict] | None, already_stored: bool, owed: list,
 ) -> dict:
     """Channel-agnostic guest pipeline shared by the web chat and the Telegram
     bot. `channel` ('web' | 'telegram') is the channel this message arrived on;
@@ -508,6 +544,20 @@ async def process_guest_message(
     if already_stored:
         while history and history[-1].get("sender_type") == "guest":
             history.pop()
+
+    # Danger (gas, fire, medical, intruder). When Alfred answers, its own reply
+    # carries the safety advice. Every path where it will not answer sends the
+    # fixed line instead (_say_owed). services/emergency
+    danger = emergency.detect(message)
+    gas = emergency.gas_only(message)
+    if danger:
+        owed.append((
+            functools.partial(
+                _send_safety_line, guest, conversation["id"], property_data,
+                history, danger, gas, channel),
+            functools.partial(
+                _escalate_emergency, guest, conversation, property_data, message),
+        ))
 
     # Dedupe guard: a client retry (web) or a Telegram webhook re-delivery can
     # replay the same message. Skip the insert if it's identical to the most
@@ -588,15 +638,8 @@ async def process_guest_message(
             supabase_client.set_active_channel, conversation["id"], channel
         )
 
-    # Danger (gas, fire, medical, intruder): tell the guest to call for help
-    # before anything below can stay silent, slow down or fail. services/emergency
-    danger = emergency.detect(message)
-    if danger:
-        await _send_safety_line(
-            guest, conversation["id"], property_data, history, danger, channel
-        )
-
     if conversation.get("mode") == "intervene":
+        await _say_owed(owed)
         await asyncio.to_thread(
             supabase_client.update_conversation,
             conversation["id"],
@@ -667,6 +710,7 @@ async def process_guest_message(
     if hourly > guardrails.RATE_LIMIT_PER_HOUR or daily > guardrails.RATE_LIMIT_PER_DAY:
         log.warning("rate limit tripped for booking=%s (hour=%s day=%s)",
                     booking_id, hourly, daily)
+        await _say_owed(owed)
         notice = guardrails.rate_limit_reply(guest.get("preferred_language"))
         last_ai = next(
             (m for m in reversed(history) if m.get("sender_type") == "ai"), None
@@ -693,6 +737,7 @@ async def process_guest_message(
     # follow-up) and AFTER the rate limit (a guest hammering an ended chat can't
     # flood the host with alerts).
     if stay.is_over(guest.get("check_out"), now):
+        await _say_owed(owed)
         return await _reply_stay_ended(
             guest, conversation, property_data, message, channel,
             media_kind, image_count,
@@ -709,6 +754,7 @@ async def process_guest_message(
         # or shared before Merge ran. The guest's message is already stored
         # above — reply instead of leaving them with silence and a 404 they
         # never see.
+        await _say_owed(owed)
         notice = guardrails.not_yet_trained_reply(guest.get("preferred_language"))
         await asyncio.to_thread(
             supabase_client.insert_message, conversation["id"], "ai", notice
@@ -746,6 +792,8 @@ async def process_guest_message(
         stay_desc, guest_stay = {}, ""
 
     phase = "first_pass"
+    limit = DANGER_TIMEOUT_S if danger else GEMINI_TIMEOUT_S
+    started = time.monotonic()
     try:
         first_result = await asyncio.wait_for(
             gemini_messenger.first_pass(
@@ -757,7 +805,7 @@ async def process_guest_message(
                 media=media_parts or None,
                 guest_stay=guest_stay,
             ),
-            timeout=GEMINI_TIMEOUT_S,
+            timeout=limit,
         )
 
         if first_result.get("requires_web_search") and first_result.get("search_query"):
@@ -771,15 +819,17 @@ async def process_guest_message(
                     search_query=first_result["search_query"],
                     guest_stay=guest_stay,
                 ),
-                timeout=GEMINI_TIMEOUT_S,
+                # For a danger the 20 s cover both passes together.
+                timeout=limit - (time.monotonic() - started) if danger else limit,
             )
         else:
             reply = first_result["reply_to_guest"]
     except asyncio.TimeoutError:
         log.warning(
             "Gemini %s exceeded %ss for booking=%s; returning 504 so the client gets a CORS-friendly error",
-            phase, GEMINI_TIMEOUT_S, booking_id,
+            phase, limit, booking_id,
         )
+        await _say_owed(owed)
         await asyncio.to_thread(
             supabase_client.update_conversation,
             conversation["id"],
@@ -790,12 +840,13 @@ async def process_guest_message(
         raise HTTPException(
             status_code=504,
             detail={"code": "gemini_timeout", "retry": True,
-                    "message": f"Alfred took longer than {GEMINI_TIMEOUT_S}s to respond."},
+                    "message": f"Alfred took longer than {limit}s to respond."},
         )
     except Exception:
         # Any other model failure leaves the guest without an answer: for a
-        # danger the host is still told.
+        # danger they get the safety line and the host is still told.
         if danger:
+            await _say_owed(owed)
             await _escalate_emergency(guest, conversation, property_data, message)
         raise
 
@@ -859,6 +910,13 @@ async def process_guest_message(
         await asyncio.to_thread(
             supabase_client.update_guest_language, booking_id, detected_language
         )
+
+    # A danger reply that never mentions 911 (or says nothing) gets the fixed
+    # line added to it: one message, so it reads in order on every channel.
+    if danger and "911" not in (reply or ""):
+        log.warning("danger reply without 911 for conv=%s", conversation["id"])
+        line = _fixed_line(property_data, danger, gas, conversation["id"])
+        reply = f"{reply}\n\n{line}" if reply else line
 
     await asyncio.to_thread(
         supabase_client.insert_message,

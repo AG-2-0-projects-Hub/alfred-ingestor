@@ -5,8 +5,10 @@ backstop used by routers/messages.process_guest_message (web, Telegram, WhatsApp
 
   detect()              a deliberately narrow English / Spanish check for a danger
                         that is happening now
-  safety_line()         the fixed "call for help" line, with the home's own local
-                        numbers when its data has any (never invented or looked up)
+  gas_only()            gas and nothing worse (stove check first)
+  safety_line()         the fixed line for when Alfred will not answer, with the
+                        home's own local numbers when its data has any (never
+                        invented or looked up)
   without_host_phone()  the host's private number never reaches the model
 
 Known limits (accepted for the beta): voice notes, photos and other languages are
@@ -26,11 +28,19 @@ def _plain(text: str) -> str:
 # A miss still has the model's own SAFETY rules; a false hit hands a calm chat to
 # the host as an emergency. So each phrase describes something happening.
 
+# Gas is listed apart: on its own it gets the calmer, stove-first line.
+_EN_GAS = re.compile("|".join((
+    r"\bsmell(s|ing|ed)?\s+(a\s+)?((very|really|little|bit|slight(ly)?|faint(ly)?)\s+)*(strong(ly)?\s+)?(of\s+|like\s+)?gas\b(?!\s*(station|grill|stove))",
+    r"\b(gas\s+(leak|leaking|smell)|(leaks|leaking)\s+gas)\b(?!\s*(detector|alarm|sensor))",
+)))
+
 _EN = re.compile("|".join((
-    r"\bsmell(s|ing|ed)?\s+(a\s+)?((very|really)\s+)?(strong(ly)?\s+)?(of\s+|like\s+)?gas\b(?!\s*(station|grill|stove))",
-    r"\bgas\s+(leak|leaking|smell)\b(?!\s*(detector|alarm|sensor))",
     r"\b(on fire|caught fire|catching fire)\b",
-    r"\b(there's|theres|there is|we have|it's|started)\s+a\s+fire\b(?!\s*(pit|place|extinguisher|alarm|escape))",
+    r"\b(there's|theres|there is|we have|it's|started)\s+a\s+((small|little|grease|electrical)\s+)?fire\b"
+    r"(?!\s*(pit|place|extinguisher|alarm|escape))(?!\s+in\s+the\s+(fire\s*place|fire\s*pit|chimney|grill|bbq))",
+    r"\b(small|little|grease|electrical)\s+fire\s+(just\s+)?(started|broke out)\b|\ba\s+fire\s+(just\s+)?(started|broke out)\b",
+    r"\bflames?\s+(are\s+)?(coming\s+)?(in|inside|from|out of)\s+(of\s+)?(the\s+|my\s+)?(oven|pan|stove|microwave|toaster|outlet|kitchen|wall)\b",
+    r"\b(is|are)\s+in\s+flames\b",
     r"\bfire\s*!",
     r"\bsmoke\s+(is\s+)?(coming|everywhere|filling|pouring)\b",
     r"\b(full of|filled with)\s+smoke\b",
@@ -47,13 +57,23 @@ _EN = re.compile("|".join((
     r"\bintruder\b(?!\s*alarm)",
 )))
 
-_ES = re.compile("|".join((
-    r"\bhuele\s+((muy|mucho|bastante|fuerte)\s+)*a\s+gas\b",
+_ES_GAS = re.compile("|".join((
+    r"\bhuele\s+((muy|mucho|bastante|fuerte|un|poco|poquito|como|algo|ligeramente)\s+)*a\s+gas\b",
     r"\bolor\s+(muy\s+)?(fuerte\s+)?a\s+gas\b",
     r"(?<!detector de )\bfuga\s+de\s+gas\b|\b(fugando|escapando)\s+(el\s+)?gas\b",
+    r"\bse\s+(esta\s+)?(saliendo|sale|escapa|fuga)\s+(el\s+)?gas\b",
+)))
+
+_ES = re.compile("|".join((
     r"(?<!de )(?<!contra )\bincendio\b|\bse\s+(esta\s+)?(quemando|incendiando)\b",
     r"\bhay\s+(mucho\s+)?(fuego|humo)\b(?!\s+(en\s+)?(el\s+|la\s+)?(asador|chimenea))",
+    r"\b(hay|tenemos|se\s+(prendio|inicio|hizo))\s+(en\s+)?(un\s+)?((pequeno|chico)\s+)?fuego\b"
+    r"(?!\s+(pequeno\s+|chico\s+)?(en\s+)?(el\s+|la\s+)?(asador|chimenea|fogata|playa))",
+    # "ya / no se prendio la estufa" is about lighting it, not a fire.
+    r"(?<!ya )(?<!no )(?<!si )\bse\s+(me\s+)?(prendio|esta\s+prendiendo|incendio)\s+(el|la)\s+(aceite|sarten|grasa|estufa|cortina|horno|cocina|enchufe|contacto|cable)\b",
+    r"\b(esta|estan)\s+en\s+llamas\b|\bllamas\s+(en|dentro\s+del?|saliendo\s+del?)\s+(el\s+|la\s+)?(horno|sarten|cocina|enchufe|pared|microondas)\b",
     r"\b(sale|saliendo)\s+(mucho\s+)?humo\b|\bhuele\s+(mucho\s+)?a\s+(quemado|humo)\b|\bfuego\s*!",
+    r"\b(llen[oa]|se\s+(esta\s+)?(lleno|llenando))\s+de\s+humo\b",
     r"\bno\s+(puedo|puede|podemos)\s+respirar\b|\bno\s+(esta\s+respirando|respira)\b|\b(le|me)\s+cuesta\s+respirar\b",
     r"\binconsciente\b|\bse\s+desmayo\b|\bno\s+(despierta|reacciona)\b",
     r"\bsangr(a|ando)\s+(mucho|bastante)\b|\bmucha\s+sangre\b",
@@ -71,16 +91,28 @@ _HYPOTHETICAL = re.compile(r"\b(in case|what if|if there|so i know|por si|en cas
 _CLAUSE = re.compile(r"[.,;?\n]| pero | but ")
 
 
-def detect(message: str) -> str | None:
-    """'es' or 'en' (the language that matched) when the guest reports a danger."""
+def _matches(message: str):
+    """(language, is it gas) for every danger phrase the message holds."""
     for clause in _CLAUSE.split(_plain(message)):
         if _HYPOTHETICAL.search(clause):
             continue
-        if _ES.search(clause):
-            return "es"
-        if _EN.search(clause):
-            return "en"
-    return None
+        for language, gas, other in (("es", _ES_GAS, _ES), ("en", _EN_GAS, _EN)):
+            if gas.search(clause):
+                yield language, True
+            if other.search(clause):
+                yield language, False
+
+
+def detect(message: str) -> str | None:
+    """'es' or 'en' (the language that matched) when the guest reports a danger."""
+    return next((language for language, _ in _matches(message)), None)
+
+
+def gas_only(message: str) -> bool:
+    """A gas smell and nothing worse: with fire, fainting or anything else on
+    top, the guest gets the general danger line instead."""
+    found = [gas for _, gas in _matches(message)]
+    return bool(found) and all(found)
 
 
 # ── Phone numbers inside the home's data ──────────────────────────────────────
@@ -168,17 +200,27 @@ def local_numbers(master_json: dict | None) -> list[tuple[str, str, str]]:
     return found[:3]
 
 
-def safety_line(language: str, numbers: list[tuple[str, str, str]]) -> str:
-    """Claims nothing about who has been told, so it is true in every chat state."""
+def safety_line(language: str, numbers: list[tuple[str, str, str]], gas: bool = False) -> str:
+    """Claims nothing about who has been told, so it is true in every chat state.
+    911 is recommended, never ordered (founder's wording, 2026-12-08)."""
     es = language == "es"
     local = ", ".join(f"{spanish if es else english} {number}" for english, spanish, number in numbers)
+    extra = (f" Números locales: {local}." if es else f" Local numbers: {local}.") if local else ""
+    if gas and es:
+        return ("Si huele a gas, primero revisa la estufa: si hay un quemador abierto sin flama, ciérralo. "
+                "Abre puertas y ventanas. No prendas ni apagues luces o aparatos, y no uses cerillos ni "
+                "encendedores. Si el olor es fuerte o no se quita, o alguien se siente mareado o mal, "
+                f"te recomendamos salir de la casa y llamar al 911 desde afuera.{extra}")
+    if gas:
+        return ("If you smell gas, check the stove first: if a burner is on with no flame, turn it off. "
+                "Open windows and doors. Don't switch lights or appliances on or off, and don't use flames "
+                "or lighters. If the smell is strong or doesn't go away, or anyone feels dizzy or sick, "
+                f"we recommend leaving the house and calling 911 from outside.{extra}")
     if es:
-        extra = f" Números locales: {local}." if local else ""
-        return ("Si alguien está en peligro, llama ya a emergencias (911 en México)."
-                f"{extra} No esperes una respuesta aquí.")
-    extra = f" Local numbers: {local}." if local else ""
-    return ("If anyone is in danger, call the emergency number now (911 in Mexico)."
-            f"{extra} Do not wait for a reply here.")
+        return ("Si alguien está herido o en peligro, te recomendamos llamar al 911."
+                f"{extra} No esperes una respuesta en este chat.")
+    return ("If anyone is hurt or in danger, we recommend calling 911."
+            f"{extra} Don't wait for a reply in this chat.")
 
 
 def without_host_phone(value, master_json: dict | None):
