@@ -112,7 +112,7 @@ class _GuestStayPanelState extends State<GuestStayPanel> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final small = GoogleFonts.inter(fontSize: 11, color: p.textMuted);
+    final small = GoogleFonts.manrope(fontSize: 11, color: p.textMuted);
     if (_loading && _stay == null) return const SizedBox.shrink();
     if (_stay == null) {
       return Row(mainAxisSize: MainAxisSize.min, children: [
@@ -160,7 +160,7 @@ class _GuestStayPanelState extends State<GuestStayPanel> {
       children: [
         Icon(Icons.event_outlined, size: 13, color: color),
         Text(main,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
                 fontSize: 12,
                 fontWeight: provisional || ended ? FontWeight.w600 : FontWeight.w500,
                 color: color)),
@@ -194,7 +194,7 @@ class _GuestStayPanelState extends State<GuestStayPanel> {
             minimumSize: const Size(0, 24),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             textStyle:
-                GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12)),
+                GoogleFonts.manrope(fontWeight: FontWeight.w600, fontSize: 12)),
         child: Text(label),
       );
 }
@@ -253,7 +253,7 @@ class _StayEditDialogState extends State<_StayEditDialog> {
     return AlertDialog(
       backgroundColor: p.surface,
       title: Text('Stay',
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.manrope(
               fontWeight: FontWeight.w600, fontSize: 16, color: p.textPrimary)),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380, minWidth: 280),
@@ -265,7 +265,7 @@ class _StayEditDialogState extends State<_StayEditDialog> {
             if (_error != null) ...[
               const SizedBox(height: 8),
               Text(_error!,
-                  style: GoogleFonts.inter(fontSize: 12, color: p.danger)),
+                  style: GoogleFonts.manrope(fontSize: 12, color: p.danger)),
             ],
           ],
         ),
@@ -283,11 +283,11 @@ class _StayEditDialogState extends State<_StayEditDialog> {
             child: FilledButton(
               onPressed: (_saving || !c.complete) ? null : _save,
               child: _saving
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 14,
                       height: 14,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white))
+                          strokeWidth: 2, color: context.palette.textMuted))
                   : const Text('Save dates'),
             ),
           ),

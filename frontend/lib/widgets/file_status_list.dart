@@ -59,7 +59,7 @@ class _FileStatusRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   filename,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 13, color: palette.textPrimary),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -86,7 +86,7 @@ class _FileStatusRow extends StatelessWidget {
               padding: const EdgeInsets.only(left: 28, top: 4),
               child: Text(
                 message,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                     fontSize: 11,
                     // 'processing' with a message is a benign "Retrying
                     // (attempt N)…" note (backend auto-retry, still working —
@@ -164,7 +164,7 @@ class _StatusLabel extends StatelessWidget {
       _ => (status, palette.textMuted),
     };
     return Text(label,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.manrope(
             fontSize: 12, color: color, fontWeight: FontWeight.w500));
   }
 }

@@ -77,7 +77,7 @@ class _HostSettingsDialogState extends State<HostSettingsDialog> {
                   const SizedBox(width: 8),
                   Text(
                     'Settings',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.manrope(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       color: palette.textPrimary,
@@ -103,7 +103,7 @@ class _HostSettingsDialogState extends State<HostSettingsDialog> {
                         waitDuration: const Duration(milliseconds: 300),
                         child: Text(
                           '+ Show walkthrough again',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.manrope(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                             color: palette.textPrimary,

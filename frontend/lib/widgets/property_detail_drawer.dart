@@ -617,7 +617,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
         setState(() => _property['welcome_also_english'] = previous);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Failed to update welcome setting: $e', style: barInkStyle),
+              content: Text('Failed to update welcome setting: $e', style: context.onFillStyle),
               backgroundColor: context.palette.danger),
         );
       }
@@ -756,7 +756,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
           ),
           FilledButton(
             style:
-                FilledButton.styleFrom(backgroundColor: context.palette.danger),
+                FilledButton.styleFrom(backgroundColor: context.palette.danger, foregroundColor: context.palette.onFill),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(confirmLabel),
           ),
@@ -797,7 +797,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                         child: Text(
                           'Nothing here yet. Accepted learning entries live here — '
                           'you can review or remove them anytime.',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.manrope(
                               fontSize: 12, color: context.palette.textMuted),
                         ),
                       )
@@ -813,8 +813,8 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                             margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: Colors.green.shade50,
-                              border: Border.all(color: Colors.green.shade200),
+                              color: context.palette.successContainer,
+                              border: Border.all(color: context.palette.success.withValues(alpha: 0.5)),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Column(
@@ -826,24 +826,24 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 8, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color: Colors.green.shade100,
+                                        color: context.palette.successContainer,
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                       child: Text(
                                         category,
-                                        style: GoogleFonts.inter(
+                                        style: GoogleFonts.manrope(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w600,
-                                          color: Colors.green.shade700,
+                                          color: context.palette.success,
                                         ),
                                       ),
                                     ),
                                     const Spacer(),
                                     if (deleting) ...[
                                       Text('Removing…',
-                                          style: GoogleFonts.inter(
+                                          style: GoogleFonts.manrope(
                                               fontSize: 12,
-                                              color: Colors.red.shade600)),
+                                              color: context.palette.danger)),
                                       TextButton.icon(
                                         onPressed: () => _undoVaultDelete(key,
                                             onChange: safeRefresh),
@@ -855,7 +855,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 8, vertical: 2),
                                           textStyle:
-                                              GoogleFonts.inter(fontSize: 12),
+                                              GoogleFonts.manrope(fontSize: 12),
                                         ),
                                       ),
                                     ] else
@@ -863,7 +863,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                                         tooltip: 'Delete',
                                         visualDensity: VisualDensity.compact,
                                         icon: Icon(Icons.delete_outline_rounded,
-                                            size: 18, color: Colors.red.shade600),
+                                            size: 18, color: context.palette.danger),
                                         onPressed: () async {
                                           if (await _confirmDelete(
                                             'Delete this entry?',
@@ -886,13 +886,13 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text('Q: ${entry['problem_summary'] ?? ''}',
-                                          style: GoogleFonts.inter(
+                                          style: GoogleFonts.manrope(
                                               fontSize: 12,
                                               color: context.palette.textPrimary,
                                               height: 1.4)),
                                       const SizedBox(height: 4),
                                       Text('A: ${entry['solution_summary'] ?? ''}',
-                                          style: GoogleFonts.inter(
+                                          style: GoogleFonts.manrope(
                                               fontSize: 12,
                                               color: context.palette.textSecondary,
                                               height: 1.4)),
@@ -995,16 +995,8 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [context.palette.primaryDark, context.palette.primary, context.palette.accent],
-          stops: const [0.0, 0.55, 1.0],
+          colors: [context.palette.primaryDark, AppTheme.heroArtEnd],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: context.palette.primary.withValues(alpha: 0.25),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       padding: const EdgeInsets.fromLTRB(20, 20, 8, 20),
       child: Row(
@@ -1027,7 +1019,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
               children: [
                 Text(
                   name,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.manrope(
                     color: Colors.white,
                     fontSize: 16,
                     fontWeight: FontWeight.w500,
@@ -1037,7 +1029,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                 if (status.isNotEmpty)
                   Text(
                     status,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                       color: Colors.white.withValues(alpha: 0.85),
                       fontSize: 11,
                     ),
@@ -1169,7 +1161,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
               count == 0
                   ? 'No files yet'
                   : '$count ${count == 1 ? 'file' : 'files'} on record',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w500,
                 color: context.palette.textPrimary,
@@ -1196,7 +1188,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 foregroundColor: context.palette.primary,
                 side: BorderSide(color: context.palette.primaryContainer, width: 1.5),
-                textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                textStyle: GoogleFonts.manrope(fontSize: 12, fontWeight: FontWeight.w600),
               ),
               child: const Text('Manage'),
             ),
@@ -1227,7 +1219,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
               waitDuration: const Duration(milliseconds: 300),
               child: Text(
                 '+ English welcome',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                   color: palette.textPrimary,
@@ -1379,11 +1371,11 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
               // current link collapse into one sentence, not two separate
               // lines as before.
               Text('$_scrapeLinkIssueReason: $currentUrl',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  style: TextStyle(fontSize: 12, color: context.palette.textMuted)),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Verify the new link loads correctly in your browser, then paste it below.',
-                style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: Colors.grey),
+                style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: context.palette.textMuted),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -1517,9 +1509,9 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
         // File list
         Expanded(
           child: fingerprints.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text('No files ingested yet.',
-                      style: TextStyle(color: Colors.grey)))
+                      style: TextStyle(color: context.palette.textMuted)))
               : ListView(
                   padding: const EdgeInsets.all(20),
                   children: fingerprints.entries.map((e) {
@@ -1577,7 +1569,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
               )
             else
               Text('No master JSON yet.',
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                  style: TextStyle(color: context.palette.textMuted, fontSize: 13)),
 
             const SizedBox(height: 24),
             const Divider(),
@@ -1606,7 +1598,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
           if (_knowledgeError != null) ...[
             const SizedBox(height: 6),
             Text(_knowledgeError!,
-                style: const TextStyle(color: Colors.red, fontSize: 12)),
+                style: TextStyle(color: context.palette.danger, fontSize: 12)),
           ],
           const SizedBox(height: 12),
           Row(
@@ -1622,11 +1614,11 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
               FilledButton(
                 onPressed: _addingKnowledge ? null : _addKnowledge,
                 child: _addingKnowledge
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2.5, color: Colors.white))
+                            strokeWidth: 2.5, color: context.palette.textMuted))
                     : const Text('Add Knowledge'),
               ),
             ],
@@ -1638,20 +1630,20 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.green.shade50,
-                border: Border.all(color: Colors.green.shade300),
+                color: context.palette.successContainer,
+                border: Border.all(color: context.palette.success.withValues(alpha: 0.5)),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
                 children: [
                   Icon(Icons.check_circle_outline,
-                      color: Colors.green.shade600, size: 18),
+                      color: context.palette.success, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Knowledge added — master JSON updated successfully.',
                       style: TextStyle(
-                          fontSize: 12, color: Colors.green.shade800),
+                          fontSize: 12, color: context.palette.success),
                     ),
                   ),
                 ],
@@ -1701,7 +1693,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                         style: TextButton.styleFrom(
                           foregroundColor: context.palette.textSecondary,
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          textStyle: GoogleFonts.inter(
+                          textStyle: GoogleFonts.manrope(
                               fontSize: 12, fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -1711,7 +1703,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                 const SizedBox(height: 4),
                 Text(
                   'Q&A entries captured automatically when issues are resolved.',
-                  style: GoogleFonts.inter(fontSize: 11, color: context.palette.textMuted),
+                  style: GoogleFonts.manrope(fontSize: 11, color: context.palette.textMuted),
                 ),
                 const SizedBox(height: 12),
                 if (_loadingLearned)
@@ -1726,7 +1718,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                     _vaultLearned.isEmpty
                         ? 'No automated learning entries yet. Resolve an escalation to generate one.'
                         : 'All caught up — nothing waiting for review. Open the Vault to see what Alfred has learned.',
-                    style: GoogleFonts.inter(fontSize: 12, color: context.palette.textMuted),
+                    style: GoogleFonts.manrope(fontSize: 12, color: context.palette.textMuted),
                   )
                 else
                   ..._pendingLearned.map((e) {
@@ -1735,8 +1727,8 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                     final reviewed = entry['reviewed'] == true;
                     final inGrace = _acceptGrace.contains(_learnedKey(entry, index));
                     final isEditing = _editingLearnedIndex == index;
-                    final bg = reviewed ? Colors.green.shade50 : Colors.orange.shade50;
-                    final borderColor = reviewed ? Colors.green.shade300 : Colors.orange.shade300;
+                    final bg = reviewed ? context.palette.successContainer : context.palette.warningContainer;
+                    final borderColor = reviewed ? context.palette.success.withValues(alpha: 0.5) : context.palette.warning.withValues(alpha: 0.5);
                     final category = entry['category'] as String? ?? 'other';
 
                     return Container(
@@ -1755,21 +1747,21 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: reviewed ? Colors.green.shade100 : Colors.orange.shade100,
+                                  color: reviewed ? context.palette.successContainer : context.palette.warningContainer,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
                                   category,
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.manrope(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w600,
-                                    color: reviewed ? Colors.green.shade700 : Colors.orange.shade700,
+                                    color: reviewed ? context.palette.success : context.palette.warning,
                                   ),
                                 ),
                               ),
                               const Spacer(),
                               if (reviewed)
-                                Icon(Icons.check_circle_rounded, size: 14, color: Colors.green.shade600),
+                                Icon(Icons.check_circle_rounded, size: 14, color: context.palette.success),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -1781,7 +1773,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                                 border: OutlineInputBorder(),
                                 isDense: true,
                               ),
-                              style: GoogleFonts.inter(fontSize: 12),
+                              style: GoogleFonts.manrope(fontSize: 12),
                               maxLines: 2,
                             ),
                             const SizedBox(height: 8),
@@ -1792,7 +1784,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                                 border: OutlineInputBorder(),
                                 isDense: true,
                               ),
-                              style: GoogleFonts.inter(fontSize: 12),
+                              style: GoogleFonts.manrope(fontSize: 12),
                               maxLines: 2,
                             ),
                             const SizedBox(height: 8),
@@ -1812,26 +1804,26 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                           ] else ...[
                             Text(
                               'Q: ${entry['problem_summary'] ?? ''}',
-                              style: GoogleFonts.inter(fontSize: 12, color: context.palette.textPrimary, height: 1.4),
+                              style: GoogleFonts.manrope(fontSize: 12, color: context.palette.textPrimary, height: 1.4),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'A: ${entry['solution_summary'] ?? ''}',
-                              style: GoogleFonts.inter(fontSize: 12, color: context.palette.textSecondary, height: 1.4),
+                              style: GoogleFonts.manrope(fontSize: 12, color: context.palette.textSecondary, height: 1.4),
                             ),
                             const SizedBox(height: 10),
                             if (inGrace)
                               Row(
                                 children: [
                                   Icon(Icons.check_circle_rounded,
-                                      size: 15, color: Colors.green.shade600),
+                                      size: 15, color: context.palette.success),
                                   const SizedBox(width: 6),
                                   Text(
                                     'Saved to Vault',
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.manrope(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: Colors.green.shade700,
+                                      color: context.palette.success,
                                     ),
                                   ),
                                   const Spacer(),
@@ -1843,7 +1835,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                                       foregroundColor: context.palette.textSecondary,
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 8, vertical: 2),
-                                      textStyle: GoogleFonts.inter(fontSize: 12),
+                                      textStyle: GoogleFonts.manrope(fontSize: 12),
                                     ),
                                   ),
                                 ],
@@ -1856,10 +1848,10 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                                     icon: Icon(Icons.check_rounded, size: 14),
                                     label: const Text('Accept'),
                                     style: OutlinedButton.styleFrom(
-                                      foregroundColor: Colors.green.shade700,
-                                      side: BorderSide(color: Colors.green.shade400),
+                                      foregroundColor: context.palette.success,
+                                      side: BorderSide(color: context.palette.success.withValues(alpha: 0.5)),
                                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                      textStyle: GoogleFonts.inter(fontSize: 12),
+                                      textStyle: GoogleFonts.manrope(fontSize: 12),
                                     ),
                                   ),
                                   const SizedBox(width: 6),
@@ -1875,7 +1867,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                                       foregroundColor: context.palette.textSecondary,
                                       side: BorderSide(color: context.palette.border),
                                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                      textStyle: GoogleFonts.inter(fontSize: 12),
+                                      textStyle: GoogleFonts.manrope(fontSize: 12),
                                     ),
                                   ),
                                   const SizedBox(width: 6),
@@ -1884,10 +1876,10 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                                     icon: Icon(Icons.delete_outline_rounded, size: 14),
                                     label: const Text('Discard'),
                                     style: OutlinedButton.styleFrom(
-                                      foregroundColor: Colors.red.shade700,
-                                      side: BorderSide(color: Colors.red.shade300),
+                                      foregroundColor: context.palette.danger,
+                                      side: BorderSide(color: context.palette.danger.withValues(alpha: 0.5)),
                                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                      textStyle: GoogleFonts.inter(fontSize: 12),
+                                      textStyle: GoogleFonts.manrope(fontSize: 12),
                                     ),
                                   ),
                                 ],
@@ -1925,7 +1917,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
           const SizedBox(height: 4),
           Text(
             'Ask Alfred anything about this property\'s knowledge base.',
-            style: GoogleFonts.inter(fontSize: 11, color: context.palette.textMuted),
+            style: GoogleFonts.manrope(fontSize: 11, color: context.palette.textMuted),
           ),
           const SizedBox(height: 12),
 
@@ -1960,7 +1952,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                                 ),
                               ),
                               child: Text(q,
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.manrope(
                                     fontSize: 12,
                                     color: context.palette.onPrimaryContainer,
                                   )),
@@ -1980,7 +1972,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                                         color: context.palette.accent)),
                                 const SizedBox(width: 6),
                                 Text('Alfred is thinking…',
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.manrope(
                                         fontSize: 11,
                                         color: context.palette.textMuted,
                                         fontStyle: FontStyle.italic)),
@@ -1999,7 +1991,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                                 ),
                               ),
                               child: Text(a,
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.manrope(
                                       fontSize: 12,
                                       color: context.palette.textPrimary)),
                             ),
@@ -2019,7 +2011,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                   controller: _kbChatController,
                   decoration: InputDecoration(
                     hintText: 'e.g. How many guests can stay?',
-                    hintStyle: GoogleFonts.inter(
+                    hintStyle: GoogleFonts.manrope(
                         fontSize: 12, color: context.palette.textMuted),
                     filled: true,
                     fillColor: context.palette.surfaceAlt,
@@ -2040,7 +2032,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                         horizontal: 16, vertical: 10),
                     isDense: true,
                   ),
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 13, color: context.palette.textPrimary),
                   onSubmitted: (_) => _queryKnowledgeBase(),
                   textInputAction: TextInputAction.send,
@@ -2096,13 +2088,13 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
       context: context,
       builder: (_) => AlertDialog(
         title: Row(children: [
-          Icon(Icons.warning_amber_rounded, color: Colors.red.shade700),
+          Icon(Icons.warning_amber_rounded, color: context.palette.danger),
           const SizedBox(width: 8),
           const Text('Delete Property'),
         ]),
         content: RichText(
           text: TextSpan(
-            style: const TextStyle(fontSize: 14, color: Colors.black87),
+            style: TextStyle(fontSize: 14, color: context.palette.textPrimary),
             children: [
               const TextSpan(text: 'Are you sure you want to delete '),
               TextSpan(
@@ -2121,7 +2113,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
               child: const Text('Cancel')),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            style: FilledButton.styleFrom(backgroundColor: context.palette.danger, foregroundColor: context.palette.onFill),
             child: const Text('Delete Forever'),
           ),
         ],
@@ -2151,8 +2143,8 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
         final msg = e is ApiException ? e.userMessage : '$e';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Delete failed: $msg', style: barInkStyle),
-              backgroundColor: Colors.red),
+              content: Text('Delete failed: $msg', style: context.onFillStyle),
+              backgroundColor: context.palette.danger),
         );
       }
     }
@@ -2163,9 +2155,9 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
     final conflictReport = masterJson?['conflict_report'] as List<dynamic>?;
 
     if (conflictReport == null || conflictReport.isEmpty) {
-      return const Center(
+      return Center(
         child: Text('No conflicts to resolve.',
-            style: TextStyle(color: Colors.grey)),
+            style: TextStyle(color: context.palette.textMuted)),
       );
     }
 
@@ -2206,7 +2198,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: FilledButton.icon(
+            child: OutlinedButton.icon(
               onPressed: () {
                 Navigator.of(context).pop();
                 // The same themed conversation-list dialog as "Chat History",
@@ -2235,12 +2227,12 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [context.palette.accent, context.palette.primary],
+          colors: [context.palette.primaryDark, AppTheme.heroArtEnd],
         ),
       ),
       child: Center(
         child: Icon(Icons.home_outlined,
-            size: 48, color: Colors.white.withValues(alpha: 0.7)),
+            size: 48, color: AppTheme.onHeroArt.withValues(alpha: 0.7)),
       ),
     );
   }

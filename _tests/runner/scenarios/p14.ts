@@ -245,7 +245,7 @@ export async function runP14(): Promise<ScenarioResult> {
       'A date-range calendar window titled "Select check-in and check-out", sized like a dialog in the middle of the screen (NOT covering the whole screen), showing a month where two dates and the day between them are highlighted together as one band, with a "Done" button at the top.');
     await pickRange(page, nextMonth(20), nextMonth(23));
     await judge(page, 'range-filled',
-      'The "Stay" dialog with both Check-in and Check-out date fields filled in (YYYY-MM-DD), no red error text, and an enabled purple "Save dates" button.');
+      'The "Stay" dialog with both Check-in and Check-out date fields filled in (YYYY-MM-DD), no red error text, and an enabled gold "Save dates" button.');
     await tap(page, 'Save dates');
     await sleep(2_000);
     const row = (await rest(`guests?booking_id=eq.${SET}&select=check_in,check_out`))[0];
@@ -275,7 +275,7 @@ export async function runP14(): Promise<ScenarioResult> {
     await page.waitForTimeout(1_500);
     await pickRange(page, nextMonth(14), nextMonth(16));
     await judge(page, 'new-link-range',
-      'A "New Guest Link" dialog with Guest name "QA-P14-popup", both Check-in and Check-out dates filled in, no red error, and an enabled purple "Generate Link" button.');
+      'A "New Guest Link" dialog with Guest name "QA-P14-popup", both Check-in and Check-out dates filled in, no red error, and an enabled gold "Generate Link" button.');
     await tap(page, 'Generate Link');
     await sleep(2_000);
     const pop = (await rest(`guests?name=eq.QA-P14-popup&order=created_at.desc&limit=1&select=booking_id,check_in,check_out`))[0];

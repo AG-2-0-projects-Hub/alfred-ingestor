@@ -143,7 +143,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                   ? "Couldn't load this conversation."
                   : "You don't have access to this conversation.",
               textAlign: TextAlign.center,
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.manrope(
                   fontWeight: FontWeight.w600, fontSize: 16, color: p.textPrimary),
             ),
             const SizedBox(height: 8),
@@ -152,7 +152,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                   ? 'Check your connection and try again.'
                   : "Are you signed in as this property's host?",
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(fontSize: 13, color: p.textSecondary),
+              style: GoogleFonts.manrope(fontSize: 13, color: p.textSecondary),
             ),
             const SizedBox(height: 20),
             if (failed)
@@ -307,7 +307,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: const Text('Issue resolved. Alfred is back on autopilot.', style: barInkStyle),
+              content: Text('Issue resolved. Alfred is back on autopilot.', style: context.onFillStyle),
               backgroundColor: context.palette.success,
             ),
           );
@@ -396,8 +396,8 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                 children: [
                   Text(
                     _propertyName ?? 'Live Chat',
-                    style: GoogleFonts.plusJakartaSans(
-                        fontWeight: FontWeight.w300,
+                    style: GoogleFonts.marcellus(
+                        fontWeight: FontWeight.w400,
                         fontSize: 18,
                         color: p.primary),
                     maxLines: 1,
@@ -405,7 +405,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                   ),
                   Text(
                     '$_guestName · ${widget.bookingId}',
-                    style: GoogleFonts.inter(fontSize: 11, color: p.textMuted),
+                    style: GoogleFonts.manrope(fontSize: 11, color: p.textMuted),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -486,7 +486,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Text(
                   'Conversation',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.manrope(
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
                       color: context.palette.textSecondary),
@@ -516,7 +516,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                     child: Text(
                       'Alfred is handling this conversation. Switch to Intervene to reply.',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.manrope(
                         color: context.palette.textSecondary,
                         fontSize: 12,
                         height: 1.5,
@@ -546,7 +546,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
             const SizedBox(height: 12),
             Text(
               'No messages yet.',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                   color: context.palette.textMuted, fontSize: 13),
             ),
           ],
@@ -596,7 +596,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
             children: [
               Text(
                 'Guest Chat Link',
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.manrope(
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
                     color: context.palette.textPrimary),
@@ -612,7 +612,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                 ),
                 child: Text(
                   _guestChatUrl!,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 11, color: context.palette.textSecondary),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -651,7 +651,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                     const SizedBox(width: 4),
                     Text(
                       'Link copied to clipboard.',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.manrope(
                           fontSize: 11, color: context.palette.success),
                     ),
                   ],
@@ -674,7 +674,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
         children: [
           Text(
             'Mode',
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.manrope(
                 fontWeight: FontWeight.w600,
                 fontSize: 12,
                 color: context.palette.textPrimary),
@@ -745,7 +745,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
           child: Text(
             label,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
               color: active ? activeColor : context.palette.textMuted,
               fontWeight: active ? FontWeight.w600 : FontWeight.w500,
               fontSize: 13,
@@ -796,22 +796,20 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: SizedBox(
         width: double.infinity,
-        child: ElevatedButton.icon(
+        child: OutlinedButton.icon(
           onPressed: _isResolving ? null : _resolveIssue,
           icon: _isResolving
-              ? const SizedBox(
+              ? SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: context.palette.textMuted,
                   ),
                 )
               : Icon(Icons.check_circle_outline_rounded, size: 18),
           label: Text(_isResolving ? 'Resolving…' : 'Mark Issue as Resolved'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: context.palette.primary,
-            foregroundColor: Colors.white,
+          style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
@@ -826,14 +824,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: context.palette.warningContainer,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: context.palette.warning.withValues(alpha: 0.5),
-          width: 1,
-        ),
-      ),
+      decoration: context.palette.alert(emergency: false),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -844,7 +835,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
               const SizedBox(width: 6),
               Text(
                 'Open issue',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: context.palette.warning,
@@ -856,8 +847,8 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
           Text(
             _escalationReason ??
                 'Unresolved escalation. Alfred is active but this was not formally resolved.',
-            style:
-                GoogleFonts.inter(fontSize: 11, color: context.palette.warning),
+            style: GoogleFonts.manrope(
+                fontSize: 11, color: context.palette.textPrimary),
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
           ),
@@ -870,7 +861,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                 foregroundColor: context.palette.warning,
                 side: BorderSide(color: context.palette.warning),
                 padding: const EdgeInsets.symmetric(vertical: 6),
-                textStyle: GoogleFonts.inter(
+                textStyle: GoogleFonts.manrope(
                     fontSize: 12, fontWeight: FontWeight.w600),
               ),
               child: _isResolving
@@ -904,7 +895,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
         child: Center(
           child: MessageText(
             text,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
               fontSize: 11,
               color: context.palette.textMuted,
               fontStyle: FontStyle.italic,
@@ -960,20 +951,25 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
     Color textColor = context.palette.textPrimary;
     BorderRadius radius;
     Border? border;
+    List<BoxShadow>? glow;
+    // Alfred's own and the host's own messages are solid; only they set it.
+    var solid = false;
 
     if (isGuest) {
       if (isResolved) {
         bgColor = context.palette.successContainer;
         border = Border.all(color: context.palette.success, width: 1.5);
       } else if (isActive && isEmergency) {
-        bgColor = context.palette.dangerContainer;
+        bgColor = context.palette.emergencyFill;
         border = Border.all(color: context.palette.danger, width: 1.5);
+        glow = context.palette.glowEmergency;
       } else if (isActive) {
-        bgColor = context.palette.warningContainer;
-        border = Border.all(color: context.palette.warning, width: 1.5);
+        bgColor = context.palette.needsYouFill;
+        border = Border.all(color: context.palette.hand, width: 1.5);
+        glow = context.palette.glowNeedsYou;
       } else {
-        bgColor = context.palette.primaryContainer;
-        border = null;
+        bgColor = context.palette.surface;
+        border = Border.all(color: context.palette.border);
       }
       radius = const BorderRadius.only(
         topLeft: Radius.circular(14),
@@ -982,8 +978,9 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
         bottomRight: Radius.circular(3),
       );
     } else if (isHost) {
-      bgColor = context.palette.surface;
-      border = Border.all(color: context.palette.border);
+      bgColor = context.palette.textPrimary;
+      textColor = context.palette.background;
+      solid = true;
       radius = const BorderRadius.only(
         topLeft: Radius.circular(3),
         topRight: Radius.circular(14),
@@ -995,15 +992,19 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
       border = Border.all(color: context.palette.success, width: 1.5);
       radius = BorderRadius.circular(12);
     } else if (isEscalated && isEmergency) {
-      bgColor = context.palette.dangerContainer;
+      bgColor = context.palette.emergencyFill;
       border = Border.all(color: context.palette.danger, width: 1.5);
+      glow = context.palette.glowEmergency;
       radius = BorderRadius.circular(12);
     } else if (isEscalated) {
-      bgColor = context.palette.warningContainer;
-      border = Border.all(color: context.palette.warning, width: 1.5);
+      bgColor = context.palette.needsYouFill;
+      border = Border.all(color: context.palette.hand, width: 1.5);
+      glow = context.palette.glowNeedsYou;
       radius = BorderRadius.circular(12);
     } else {
-      bgColor = context.palette.surfaceAlt;
+      bgColor = context.palette.brand;
+      textColor = context.palette.onFill;
+      solid = true;
       radius = const BorderRadius.only(
         topLeft: Radius.circular(3),
         topRight: Radius.circular(14),
@@ -1024,7 +1025,8 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                         ? 'Alfred — needs attention'
                         : 'Alfred';
 
-    final senderColor = isGuest
+    final quiet = solid ? textColor.withValues(alpha: 0.8) : null;
+    final senderColor = quiet ?? (isGuest
         ? (isResolved
             ? context.palette.success
             : isActive && isEmergency
@@ -1040,7 +1042,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                     ? context.palette.danger
                     : isEscalated
                         ? context.palette.warning
-                        : context.palette.textMuted;
+                        : context.palette.textMuted);
 
     final isSending = msg['status'] == 'sending';
     final failed = msg['_error'] != null;
@@ -1057,13 +1059,14 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
             color: bgColor,
             borderRadius: radius,
             border: border,
+            boxShadow: glow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 senderLabel,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                   color: senderColor,
@@ -1073,14 +1076,14 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
               const SizedBox(height: 3),
               MessageText(
                 msg['content'] as String,
-                style: GoogleFonts.inter(fontSize: 13, color: textColor, height: 1.5),
+                style: GoogleFonts.manrope(fontSize: 13, color: textColor, height: 1.5),
               ),
               if (!isGuest && !isHost && usedLearned) ...[
                 const SizedBox(height: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: context.palette.accentContainer,
+                    color: context.palette.surface,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                         color: context.palette.accent.withValues(alpha: 0.4)),
@@ -1092,7 +1095,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                       const SizedBox(width: 4),
                       Text(
                         'Resolved via automated learning',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.manrope(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
                           color: context.palette.accent,
@@ -1106,9 +1109,9 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
               const SizedBox(height: 4),
               Text(
                 isSending ? 'Sending…' : (ts != null ? relativeTime(ts) : ''),
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 10,
-                  color: context.palette.textMuted,
+                  color: quiet ?? context.palette.textMuted,
                 ),
               ),
             ],
@@ -1142,7 +1145,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
               controller: _hostController,
               decoration: InputDecoration(
                 hintText: 'Reply to guest…',
-                hintStyle: GoogleFonts.inter(
+                hintStyle: GoogleFonts.manrope(
                     fontSize: 13, color: context.palette.textMuted),
                 filled: true,
                 fillColor: context.palette.surfaceAlt,
@@ -1164,7 +1167,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                   vertical: 10,
                 ),
               ),
-              style: GoogleFonts.inter(fontSize: 13),
+              style: GoogleFonts.manrope(fontSize: 13),
               onSubmitted: (_) => _sendHostMessage(),
               textInputAction: TextInputAction.send,
             ),
@@ -1174,8 +1177,8 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
             onPressed: _isSending ? null : _sendHostMessage,
             icon: Icon(Icons.send_rounded, size: 18),
             style: IconButton.styleFrom(
-              backgroundColor: context.palette.primary,
-              foregroundColor: Colors.white,
+              backgroundColor: context.palette.brand,
+              foregroundColor: context.palette.onFill,
               disabledBackgroundColor: context.palette.border,
               disabledForegroundColor: context.palette.textMuted,
             ),
@@ -1254,7 +1257,7 @@ class _AudioBubbleState extends State<_AudioBubble> {
             const SizedBox(width: 6),
             Text(
               'Voice message',
-              style: GoogleFonts.inter(fontSize: 13, color: context.palette.textPrimary),
+              style: GoogleFonts.manrope(fontSize: 13, color: context.palette.textPrimary),
             ),
           ],
         ),

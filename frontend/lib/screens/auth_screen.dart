@@ -170,14 +170,14 @@ class _AuthScreenState extends State<AuthScreen> {
     } on AuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message, style: barInkStyle), backgroundColor: context.palette.danger),
+          SnackBar(content: Text(e.message, style: context.onFillStyle), backgroundColor: context.palette.danger),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: const Text('Something went wrong. Please try again.', style: barInkStyle),
+              content: Text('Something went wrong. Please try again.', style: context.onFillStyle),
               backgroundColor: context.palette.danger),
         );
       }
@@ -207,7 +207,7 @@ class _AuthScreenState extends State<AuthScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: const Text('Could not resend. Please try again.', style: barInkStyle),
+              content: Text('Could not resend. Please try again.', style: context.onFillStyle),
               backgroundColor: context.palette.danger),
         );
       }
@@ -243,14 +243,14 @@ class _AuthScreenState extends State<AuthScreen> {
     } on AuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message, style: barInkStyle), backgroundColor: context.palette.danger),
+          SnackBar(content: Text(e.message, style: context.onFillStyle), backgroundColor: context.palette.danger),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: const Text('Something went wrong. Please try again.', style: barInkStyle),
+              content: Text('Something went wrong. Please try again.', style: context.onFillStyle),
               backgroundColor: context.palette.danger),
         );
       }
@@ -325,11 +325,7 @@ class _AuthScreenState extends State<AuthScreen> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF1F0E3D), // deepest obsidian-amethyst
-            Color(0xFF3D1C6B), // deep amethyst
-            Color(0xFF6E38A7), // ethereal amethyst
-          ],
+          colors: AppTheme.nightArt,
           stops: [0.0, 0.55, 1.0],
         ),
       ),
@@ -349,19 +345,17 @@ class _AuthScreenState extends State<AuthScreen> {
                 const Spacer(),
                 Text(
                   'Give yourself\nthe gift of time.',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.marcellus(
                     fontSize: AppTheme.responsiveFontSize(context, 42),
-                    fontWeight: FontWeight.w300,
                     color: Colors.white,
                     height: 1.2,
-                    letterSpacing: -0.5,
                   ),
                 ),
                 const SizedBox(height: 20),
                 Text(
                   'Alfred answers every guest message,\n'
                   '24/7 — while you live your life.',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                     fontSize: 17,
                     color: Colors.white.withValues(alpha: 0.82),
                     height: 1.6,
@@ -401,7 +395,7 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(width: 12),
         Text(
           label,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.manrope(
             fontSize: 14,
             color: Colors.white.withValues(alpha: 0.9),
             fontWeight: FontWeight.w500,
@@ -434,9 +428,9 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(width: 10),
         Text(
           'Alfred',
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.marcellus(
             fontSize: large ? 28 : 22,
-            fontWeight: FontWeight.w300,
+            fontWeight: FontWeight.w400,
             color: color,
           ),
         ),
@@ -455,9 +449,9 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(height: 20),
         Text(
           'Confirm your email',
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.marcellus(
             fontSize: 26,
-            fontWeight: FontWeight.w300,
+            fontWeight: FontWeight.w400,
             color: context.palette.textPrimary,
           ),
         ),
@@ -465,7 +459,7 @@ class _AuthScreenState extends State<AuthScreen> {
         Text(
           'We sent a confirmation link to $_awaitingConfirmationFor.\n'
           'Open it to activate your account, then sign in.',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.manrope(
             fontSize: 14,
             height: 1.5,
             color: context.palette.textSecondary,
@@ -483,7 +477,7 @@ class _AuthScreenState extends State<AuthScreen> {
             }),
             child: Text(
               'Back to sign in',
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.manrope(
                   fontSize: 15, fontWeight: FontWeight.w500),
             ),
           ),
@@ -494,7 +488,7 @@ class _AuthScreenState extends State<AuthScreen> {
             onPressed: _isResendingConfirmation ? null : _resendConfirmation,
             child: Text(
               _isResendingConfirmation ? 'Resending…' : 'Resend email',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: context.palette.primary,
@@ -516,9 +510,9 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(height: 20),
         Text(
           'Email already registered',
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.marcellus(
             fontSize: 26,
-            fontWeight: FontWeight.w300,
+            fontWeight: FontWeight.w400,
             color: context.palette.textPrimary,
           ),
         ),
@@ -526,7 +520,7 @@ class _AuthScreenState extends State<AuthScreen> {
         Text(
           'Your email is already registered. If you forgot your password, '
           'you can reset it below.',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.manrope(
             fontSize: 14,
             height: 1.5,
             color: context.palette.textSecondary,
@@ -542,7 +536,7 @@ class _AuthScreenState extends State<AuthScreen> {
             }),
             child: Text(
               'Reset password',
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.manrope(
                   fontSize: 15, fontWeight: FontWeight.w500),
             ),
           ),
@@ -558,7 +552,7 @@ class _AuthScreenState extends State<AuthScreen> {
             }),
             child: Text(
               'Back to sign in',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: context.palette.primary,
@@ -581,9 +575,9 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(height: 20),
         Text(
           'Check your email',
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.marcellus(
             fontSize: 26,
-            fontWeight: FontWeight.w300,
+            fontWeight: FontWeight.w400,
             color: context.palette.textPrimary,
           ),
         ),
@@ -591,7 +585,7 @@ class _AuthScreenState extends State<AuthScreen> {
         Text(
           'We sent a password reset link to $_resetSentTo.\n'
           'Open it to choose a new password.',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.manrope(
             fontSize: 14,
             height: 1.5,
             color: context.palette.textSecondary,
@@ -607,7 +601,7 @@ class _AuthScreenState extends State<AuthScreen> {
             }),
             child: Text(
               'Back to sign in',
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.manrope(
                   fontSize: 15, fontWeight: FontWeight.w500),
             ),
           ),
@@ -618,7 +612,7 @@ class _AuthScreenState extends State<AuthScreen> {
             onPressed: _isSendingReset ? null : _sendPasswordReset,
             child: Text(
               _isSendingReset ? 'Resending…' : 'Resend email',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: context.palette.primary,
@@ -638,16 +632,16 @@ class _AuthScreenState extends State<AuthScreen> {
       children: [
         Text(
           'Reset your password',
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.marcellus(
             fontSize: 26,
-            fontWeight: FontWeight.w300,
+            fontWeight: FontWeight.w400,
             color: context.palette.textPrimary,
           ),
         ),
         const SizedBox(height: 6),
         Text(
           "Enter your email and we'll send you a reset link",
-          style: GoogleFonts.inter(
+          style: GoogleFonts.manrope(
             fontSize: 14,
             color: context.palette.textSecondary,
           ),
@@ -668,7 +662,7 @@ class _AuthScreenState extends State<AuthScreen> {
           const SizedBox(height: 12),
           Text(
             _fieldError!,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
                 fontSize: 13, color: context.palette.danger),
           ),
         ],
@@ -678,17 +672,17 @@ class _AuthScreenState extends State<AuthScreen> {
           child: FilledButton(
             onPressed: _isSendingReset ? null : _sendPasswordReset,
             child: _isSendingReset
-                ? const SizedBox(
+                ? SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.5,
-                      color: Colors.white,
+                      color: context.palette.textMuted,
                     ),
                   )
                 : Text(
                     'Send reset link',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.manrope(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
                     ),
@@ -711,7 +705,7 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             child: Text(
               'Back to sign in',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: context.palette.primary,
@@ -749,7 +743,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 Expanded(
                   child: Text(
                     'Sign in to open this conversation.',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                         fontSize: 13, color: context.palette.textPrimary),
                   ),
                 ),
@@ -773,7 +767,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 Expanded(
                   child: Text(
                     'Email confirmed. Sign in to continue.',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                         fontSize: 13, color: context.palette.textPrimary),
                   ),
                 ),
@@ -797,7 +791,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 Expanded(
                   child: Text(
                     'That reset link is invalid or has expired.',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                         fontSize: 13, color: context.palette.textPrimary),
                   ),
                 ),
@@ -810,7 +804,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   child: Text(
                     'Send a new one',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: context.palette.primary),
@@ -823,9 +817,9 @@ class _AuthScreenState extends State<AuthScreen> {
         ],
         Text(
           _isLogin ? 'Welcome back' : 'Create your account',
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.marcellus(
             fontSize: 26,
-            fontWeight: FontWeight.w300,
+            fontWeight: FontWeight.w400,
             color: context.palette.textPrimary,
           ),
         ),
@@ -834,7 +828,7 @@ class _AuthScreenState extends State<AuthScreen> {
           _isLogin
               ? 'Sign in to manage your properties'
               : 'Start giving yourself time back',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.manrope(
             fontSize: 14,
             color: context.palette.textSecondary,
           ),
@@ -907,7 +901,7 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
               child: Text(
                 'Forgot password?',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: context.palette.primary,
@@ -939,7 +933,7 @@ class _AuthScreenState extends State<AuthScreen> {
           const SizedBox(height: 12),
           Text(
             _fieldError!,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
                 fontSize: 13, color: context.palette.danger),
           ),
         ],
@@ -950,17 +944,17 @@ class _AuthScreenState extends State<AuthScreen> {
           child: FilledButton(
             onPressed: _isLoading ? null : _submit,
             child: _isLoading
-                ? const SizedBox(
+                ? SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.5,
-                      color: Colors.white,
+                      color: context.palette.textMuted,
                     ),
                   )
                 : Text(
                     _isLogin ? 'Sign In' : 'Sign Up',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.manrope(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
                     ),
@@ -976,7 +970,7 @@ class _AuthScreenState extends State<AuthScreen> {
               _isLogin
                   ? "Don't have an account?"
                   : 'Already have an account?',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                   fontSize: 13, color: context.palette.textSecondary),
             ),
             TextButton(
@@ -994,7 +988,7 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
               child: Text(
                 _isLogin ? 'Sign up' : 'Sign in',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: context.palette.primary,

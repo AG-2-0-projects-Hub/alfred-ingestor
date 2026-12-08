@@ -75,16 +75,16 @@ class WelcomeWalkthroughDialog extends StatelessWidget {
                 height: 64,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: [palette.primary, palette.accent]),
+                  color: palette.brand,
                 ),
-                child: const Icon(Icons.waving_hand_rounded, size: 32, color: Colors.white),
+                child: Icon(Icons.waving_hand_rounded, size: 32, color: palette.onFill),
               ),
               const SizedBox(height: 16),
               Text(
                 'Welcome to Alfred',
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.marcellus(
                   fontSize: 20,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w400,
                   color: palette.textPrimary,
                 ),
               ),
@@ -92,7 +92,7 @@ class WelcomeWalkthroughDialog extends StatelessWidget {
               Text(
                 "Here's how to get your first property up and answering guests.",
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 13,
                   color: palette.textSecondary,
                   height: 1.4,
@@ -153,7 +153,7 @@ class _StepRow extends StatelessWidget {
             children: [
               Text(
                 step.title,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: palette.textPrimary,
@@ -162,7 +162,7 @@ class _StepRow extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 step.body,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 12,
                   color: palette.textSecondary,
                   height: 1.4,

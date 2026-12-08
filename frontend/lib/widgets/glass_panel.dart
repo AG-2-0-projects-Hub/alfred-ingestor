@@ -1,9 +1,11 @@
+import 'dart:math';
 import 'dart:ui';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 /// A reusable glassmorphic surface: clipped, backdrop-blurred, tinted with a
-/// subtle inner highlight gradient. Use [hoverable] to enable a subtle hover
+/// fading white gradient and edged with a rim light. Use [hoverable] to enable a subtle hover
 /// lift + tint bump on web.
 class GlassPanel extends StatefulWidget {
   final Widget child;
@@ -48,27 +50,33 @@ class _GlassPanelState extends State<GlassPanel> {
     final hoverTint = widget.tint == null
         ? palette.glassTintStrong
         : Color.alphaBlend(Colors.white.withValues(alpha: 0.1), widget.tint!);
-    final borderColor = _hovered
-        ? palette.glassBorderStrong
-        : (widget.border ?? palette.glassBorder);
+    // A caller's own border (or a custom clip shape) replaces the rim light.
+    final rim = widget.border == null && widget.clipper == null;
+    final borderColor = rim
+        ? Colors.transparent
+        : (_hovered ? palette.glassBorderStrong : widget.border ?? palette.glassBorder);
 
     final panel = AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       curve: AppTheme.standardEasing,
       padding: widget.padding,
       decoration: BoxDecoration(
-        color: _hovered && widget.hoverable ? hoverTint : tint,
-        gradient: AppTheme.glassInnerHighlight,
+        // Gradient only: Flutter ignores `color` when a gradient is set.
+        gradient: palette
+            .glassFill(_hovered && widget.hoverable ? hoverTint : tint),
         borderRadius: BorderRadius.circular(widget.radius),
         border: Border.all(color: borderColor, width: 1),
       ),
       child: widget.child,
     );
+    final edged = rim
+        ? GlassRim(radius: widget.radius, child: panel)
+        : panel;
 
     final backdropChild = BackdropFilter(
       filter: ImageFilter.blur(
           sigmaX: widget.blurSigma, sigmaY: widget.blurSigma),
-      child: panel,
+      child: edged,
     );
     final blurred = widget.clipper != null
         ? ClipPath(clipper: widget.clipper, child: backdropChild)
@@ -123,4 +131,91 @@ class _GlassPanelState extends State<GlassPanel> {
       child: tappable,
     );
   }
+}
+
+/// The 1px rim light: bright at the bottom-left and top-right corners, faint
+/// along the edges between.
+class GlassRim extends StatelessWidget {
+  final double radius;
+  final Widget child;
+  // Off keeps the tree shape, so toggling it never rebuilds the child's state.
+  final bool show;
+  const GlassRim(
+      {super.key, required this.radius, required this.child, this.show = true});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        foregroundPainter: show
+            ? _RimPainter(
+                context.palette.rimLight, context.palette.rimEdge, radius)
+            : null,
+        child: CustomPaint(
+          foregroundPainter: _GrainPainter(radius),
+          child: child,
+        ),
+      );
+}
+
+/// Frosted grain: one tile of grey noise, made once, laid over the glass at 10%.
+final ui.Image _grain = () {
+  const side = 128;
+  final recorder = PictureRecorder();
+  final canvas = Canvas(recorder);
+  final random = Random(7);
+  for (var y = 0; y < side; y++) {
+    for (var x = 0; x < side; x++) {
+      final v = random.nextInt(256);
+      canvas.drawRect(Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1),
+          Paint()..color = Color.fromARGB(255, v, v, v));
+    }
+  }
+  return recorder.endRecording().toImageSync(side, side);
+}();
+
+class _GrainPainter extends CustomPainter {
+  final double radius;
+  const _GrainPainter(this.radius);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
+      Paint()
+        ..blendMode = BlendMode.softLight
+        ..color = const Color(0x1A000000)
+        ..shader = ImageShader(_grain, TileMode.repeated, TileMode.repeated,
+            Matrix4.identity().storage),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GrainPainter old) => old.radius != radius;
+}
+
+class _RimPainter extends CustomPainter {
+  final Color light;
+  final Color edge;
+  final double radius;
+  const _RimPainter(this.light, this.edge, this.radius);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect.deflate(0.5), Radius.circular(radius)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = LinearGradient(
+          begin: Alignment.bottomLeft,
+          end: Alignment.topRight,
+          colors: [light, edge, edge, light],
+          stops: const [0, 0.26, 0.74, 1],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RimPainter old) =>
+      old.light != light || old.edge != edge || old.radius != radius;
 }

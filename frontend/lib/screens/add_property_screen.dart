@@ -16,6 +16,7 @@ import '../widgets/voice_recorder.dart';
 import '../widgets/file_status_list.dart';
 import '../widgets/conflict_questionnaire.dart';
 import '../widgets/add_property_walkthrough_panel.dart';
+import '../widgets/walkthrough_highlight.dart';
 import '../widgets/training_wait_dialog.dart';
 import '../widgets/training_result_dialogs.dart';
 
@@ -391,27 +392,9 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     required WalkthroughScreen screen,
     required Widget child,
   }) {
-    final active = _walkthroughScreen == screen;
-    return AnimatedContainer(
+    return WalkthroughHighlight(
       key: _keyFor(screen),
-      duration: const Duration(milliseconds: 250),
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: active ? context.palette.primary : Colors.transparent,
-          width: 2,
-        ),
-        boxShadow: active
-            ? [
-                BoxShadow(
-                  color: context.palette.primary.withValues(alpha: 0.25),
-                  blurRadius: 16,
-                  spreadRadius: 1,
-                ),
-              ]
-            : null,
-      ),
+      active: _walkthroughScreen == screen,
       child: child,
     );
   }
@@ -691,13 +674,13 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg, style: barInkStyle),
+      content: Text(msg, style: context.onFillStyle),
       backgroundColor: context.palette.danger,
       duration: const Duration(seconds: 8),
       action: onRetry == null
           ? null
           : SnackBarAction(
-              label: 'Retry', textColor: barInk, onPressed: onRetry),
+              label: 'Retry', textColor: context.palette.onFill, onPressed: onRetry),
     ));
   }
 
@@ -707,7 +690,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg, style: barInkStyle),
+      content: Text(msg, style: context.onFillStyle),
       backgroundColor: context.palette.accent,
       duration: const Duration(seconds: 8),
     ));
@@ -747,33 +730,24 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
                   height: 64,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [context.palette.primary, context.palette.accent],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: context.palette.primary.withValues(alpha: 0.35),
-                        blurRadius: 20,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
+                    color: context.palette.brand,
                   ),
-                  child: const Icon(Icons.check_rounded,
-                      color: Colors.white, size: 34),
+                  child: Icon(Icons.check_rounded,
+                      color: context.palette.onFill, size: 34),
                 ),
                 const SizedBox(height: 18),
                 Text(
                   propertyName.isNotEmpty ? propertyName : 'Files Ingested',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.marcellus(
                       fontSize: 20,
-                      fontWeight: FontWeight.w300,
+                      fontWeight: FontWeight.w400,
                       color: context.palette.textPrimary),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 10),
                 Text(
                   'Files ingested successfully.',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 15,
                       height: 1.5,
                       color: context.palette.textPrimary),
@@ -782,7 +756,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
                 const SizedBox(height: 10),
                 Text(
                   'Next, run Merge to build Alfred’s master knowledge base. If conflicts are detected between your listing and uploaded documents, you’ll be asked to resolve them before training.',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 13,
                       color: context.palette.textSecondary,
                       height: 1.5),
@@ -852,7 +826,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(kAlfredTrainingTipsClosing,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                   fontSize: 11,
                   fontStyle: FontStyle.italic,
                   color: context.palette.textSecondary)),
@@ -884,7 +858,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
               Icon(icon, size: 16, color: color),
               const SizedBox(width: 8),
               Text(label,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 12, fontWeight: FontWeight.w600, color: color)),
             ],
           ),
@@ -893,7 +867,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 3),
               child: Text('•  $tip',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 12,
                       color: context.palette.textSecondary,
                       height: 1.4)),
@@ -949,13 +923,13 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(headline,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.manrope(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: palette.textPrimary)),
                   const SizedBox(height: 2),
                   Text(subtext,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.manrope(
                           fontSize: 12, color: palette.textSecondary)),
                   const SizedBox(height: 10),
                   SizedBox(
@@ -975,7 +949,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
                                   strokeWidth: 2, color: palette.warning),
                             )
                           : Text(_isStalled ? 'Resume Training' : 'Retry',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.manrope(
                                   fontSize: 12, fontWeight: FontWeight.w600)),
                     ),
                   ),
@@ -1037,7 +1011,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     return Row(
       children: [
         Text('Status:',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
                 fontWeight: FontWeight.w600,
                 fontSize: 14,
                 color: context.palette.textPrimary)),
@@ -1049,7 +1023,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(label,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: fg)),
@@ -1116,9 +1090,9 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
       p: TextStyle(color: palette.textPrimary, fontSize: 13, height: 1.6),
       strong: TextStyle(color: cs.primary, fontWeight: FontWeight.w700),
       em: TextStyle(color: palette.textPrimary, fontStyle: FontStyle.italic),
-      h1: GoogleFonts.plusJakartaSans(fontSize: 20, fontWeight: FontWeight.w300, color: palette.textPrimary),
-      h2: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w500, color: palette.textPrimary),
-      h3: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w500, color: palette.textPrimary),
+      h1: GoogleFonts.marcellus(fontSize: 20, fontWeight: FontWeight.w400, color: palette.textPrimary),
+      h2: GoogleFonts.marcellus(fontSize: 17, fontWeight: FontWeight.w400, color: palette.textPrimary),
+      h3: GoogleFonts.manrope(fontSize: 15, fontWeight: FontWeight.w500, color: palette.textPrimary),
       code: TextStyle(
         color: cs.secondary,
         fontFamily: 'monospace',
@@ -1178,8 +1152,8 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
               elevation: 0,
               surfaceTintColor: Colors.transparent,
               title: Text('Add Property',
-                  style: GoogleFonts.plusJakartaSans(
-                      fontWeight: FontWeight.w300,
+                  style: GoogleFonts.marcellus(
+                      fontWeight: FontWeight.w400,
                       fontSize: 18,
                       color: context.palette.primary)),
               leading: BackButton(
@@ -1333,7 +1307,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
                     onPressed: canIngest ? _startIngest : null,
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      textStyle: GoogleFonts.plusJakartaSans(
+                      textStyle: GoogleFonts.manrope(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
                           letterSpacing: 1.2),
@@ -1342,11 +1316,11 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
                         ? Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const SizedBox(
+                              SizedBox(
                                   width: 18,
                                   height: 18,
                                   child: CircularProgressIndicator(
-                                      strokeWidth: 2.5, color: Colors.white)),
+                                      strokeWidth: 2.5, color: context.palette.textMuted)),
                               const SizedBox(width: 12),
                               // Non-dev never sees "Ingesting" — Train Now is a
                               // single continuous step from their side.
@@ -1394,9 +1368,9 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
                   ],
                   if (_officialPropertyName != null) ...[
                     Text(_officialPropertyName!,
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.marcellus(
                             fontSize: 24,
-                            fontWeight: FontWeight.w300,
+                            fontWeight: FontWeight.w400,
                             color: context.palette.textPrimary)),
                     const SizedBox(height: 4),
                   ],
@@ -1434,18 +1408,17 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
                       _propertyStatus == 'Ingested' &&
                       (_ingestedMarkdown?.isNotEmpty ?? false)) ...[
                     const SizedBox(height: 16),
-                    FilledButton(
+                    OutlinedButton(
                       onPressed: _isMerging ? null : _runMerge,
-                      style: FilledButton.styleFrom(
+                      style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 18),
-                        backgroundColor: context.palette.primary,
-                        textStyle: GoogleFonts.plusJakartaSans(
+                        textStyle: GoogleFonts.manrope(
                             fontSize: 15,
                             fontWeight: FontWeight.w500,
                             letterSpacing: 1.2),
                       ),
                       child: _isMerging
-                          ? const Row(
+                          ? Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 SizedBox(
@@ -1453,7 +1426,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
                                     height: 18,
                                     child: CircularProgressIndicator(
                                         strokeWidth: 2.5,
-                                        color: Colors.white)),
+                                        color: context.palette.textMuted)),
                                 SizedBox(width: 12),
                                 Text('Merging...'),
                               ],

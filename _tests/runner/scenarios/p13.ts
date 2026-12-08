@@ -131,7 +131,7 @@ export async function runP13(): Promise<ScenarioResult> {
     // ── A. The very first link (walkthrough): dates pre-filled, Generate works ──
     let page = await openDialog(false);
     await judge(page, 'walkthrough-dialog',
-      'A "New Guest Link" dialog with a Guest name field containing "Test walkthrough", then "Check-in" and "Check-out" rows that each have a date filled in (like 2026-11-12) and a Time field (15:00 and 11:00), a faded "Add later" button, and a highlighted purple "Generate Link" button. A small tip panel on the right says "Generate a guest link".');
+      'A "New Guest Link" dialog with a Guest name field containing "Test walkthrough", then "Check-in" and "Check-out" rows that each have a date filled in (like 2026-11-12) and a Time field (15:00 and 11:00), a faded "Add later" button, and a highlighted gold "Generate Link" button. A small tip panel on the right says "Generate a guest link".');
     await page.mouse.click(DLG.generate.x, DLG.generate.y);
     const wt = await guestNamed('Test walkthrough');
     need('walkthrough guest created', !!wt);
@@ -157,7 +157,7 @@ export async function runP13(): Promise<ScenarioResult> {
     await type(page, DLG.outDate, localDay(12));
     await type(page, DLG.outTime, '15:30');
     await judge(page, 'valid-dialog',
-      'A "New Guest Link" dialog with Guest name "QA-P13-dates", both a Check-in and a Check-out date filled in, a Time next to each, NO red error text anywhere, and an enabled (solid purple) "Generate Link" button.');
+      'A "New Guest Link" dialog with Guest name "QA-P13-dates", both a Check-in and a Check-out date filled in, a Time next to each, NO red error text anywhere, and an enabled (solid gold) "Generate Link" button.');
     await page.mouse.click(DLG.generate.x, DLG.generate.y);
     const typed = await guestNamed('QA-P13-dates');
     need('typed guest created', !!typed);
@@ -197,7 +197,7 @@ export async function runP13(): Promise<ScenarioResult> {
     await type(page, STAY_DLG.inDate, localDay(20));
     await type(page, STAY_DLG.outDate, localDay(22));
     await judge(page, 'panel-editing',
-      'A small "Stay" dialog with Check-in and Check-out date fields filled in, Time fields (15:00 and 11:00), and "Cancel" and "Save dates" buttons, the Save button enabled (purple).');
+      'A small "Stay" dialog with Check-in and Check-out date fields filled in, Time fields (15:00 and 11:00), and "Cancel" and "Save dates" buttons, the Save button enabled (gold).');
     await tap(page, 'Save dates');
     await page.waitForTimeout(3_000);
     const saved = await guestNamed('QA-P13-later', true);

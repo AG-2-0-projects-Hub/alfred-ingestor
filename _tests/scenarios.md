@@ -1530,6 +1530,20 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 
 ---
 
+## T. Brand theme
+
+### T1. Dark on a first visit, a gold walkthrough that rests under reduced motion, readable muted text
+- **id:** theme-brand-01
+- **touches:** `frontend/lib/theme/app_theme.dart`, `frontend/lib/theme/theme_controller.dart`, `frontend/lib/widgets/walkthrough_highlight.dart`, `frontend/lib/widgets/reduced_motion.dart`, `frontend/lib/widgets/glass_panel.dart`, `frontend/lib/widgets/walkthrough_tip_panel.dart`, `frontend/lib/widgets/aurora_background.dart`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/t1.ts`; reads colours from the rendered pixels; the dashboard's tables are faked in the browser)
+- **setup:** QA host
+- **action:** first visit on a device that prefers light; save light and reload; open "+ Guest" with the walkthrough not seen, in dark, in light and with reduced motion
+- **host_expected:** first visit dark, saved light kept; the main button and the walkthrough ring are gold; the ring pulses, and does not move under reduced motion; muted text at 4.5:1 or better on sign-in, dashboard and the guest-link tip, both themes
+- **not covered:** how it looks (founder's eyes), a real phone, the other screens' contrast
+- **status:** pending (PASS 2026-12-08 on a local release build against the staging backend; not yet run against the deployed staging frontend)
+
+---
+
 ## R. Regression guards promoted from the Pending Intake queue (2026-10-01)
 
 Promoted before the `staging → main` merge of 2026-10-01 (31 commits, 38 files). The queue held

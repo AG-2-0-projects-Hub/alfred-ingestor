@@ -168,12 +168,24 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The hand-over banner's dot holds still under reduced motion.
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+      _pulseCtrl.stop();
+      _pulseCtrl.value = 0.5;
+    } else if (!_pulseCtrl.isAnimating) {
+      _pulseCtrl.repeat(reverse: true);
+    }
+  }
+
+  @override
   void initState() {
     super.initState();
     _pulseCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
-    )..repeat(reverse: true);
+    );
     if (widget.bookingId.trim().isEmpty) {
       _status = _ChatStatus.brokenLink;
     } else {
@@ -868,12 +880,10 @@ class _ChatScreenState extends State<ChatScreen>
                   height: 32,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [context.palette.primary, context.palette.accent],
-                    ),
+                    color: context.palette.brand,
                   ),
-                  child: const Icon(Icons.support_agent,
-                      color: Colors.white, size: 18),
+                  child: Icon(Icons.support_agent,
+                      color: context.palette.onFill, size: 18),
                 ),
                 const SizedBox(width: 10),
                 // When the official listing name is known, lead with it as the
@@ -889,7 +899,7 @@ class _ChatScreenState extends State<ChatScreen>
                               _propertyName!,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.manrope(
                                   fontWeight: FontWeight.w500,
                                   fontSize: 16,
                                   height: 1.1,
@@ -897,7 +907,7 @@ class _ChatScreenState extends State<ChatScreen>
                             ),
                             Text(
                               'Alfred · Concierge',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.manrope(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
                                   color: context.palette.primary),
@@ -905,8 +915,8 @@ class _ChatScreenState extends State<ChatScreen>
                           ]
                         : [
                             Text('Alfred',
-                                style: GoogleFonts.plusJakartaSans(
-                                    fontWeight: FontWeight.w300,
+                                style: GoogleFonts.marcellus(
+                                    fontWeight: FontWeight.w400,
                                     fontSize: 18,
                                     color: context.palette.primary)),
                           ],
@@ -921,7 +931,7 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Widget _buildInterventionBanner() {
-    final amber = context.palette.warning;
+    final amber = context.palette.hand;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: ClipRRect(
@@ -976,7 +986,7 @@ class _ChatScreenState extends State<ChatScreen>
                       hostName: _hostName,
                       language: _guestLanguage,
                     ),
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: context.palette.textPrimary,
@@ -998,7 +1008,7 @@ class _ChatScreenState extends State<ChatScreen>
         child: Text(
           'Send a message to start the conversation.',
           textAlign: TextAlign.center,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.manrope(
               color: context.palette.textSecondary, fontSize: 14, height: 1.5),
         ),
       ),
@@ -1104,9 +1114,9 @@ class _ChatScreenState extends State<ChatScreen>
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.marcellus(
                   fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w400,
                   color: context.palette.textPrimary,
                 ),
               ),
@@ -1115,7 +1125,7 @@ class _ChatScreenState extends State<ChatScreen>
                 Text(
                   body,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                     fontSize: 14,
                     height: 1.5,
                     color: context.palette.textSecondary,
@@ -1204,7 +1214,7 @@ class _ChatScreenState extends State<ChatScreen>
         child: Center(
           child: MessageText(
             text,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
               fontSize: 11,
               color: context.palette.textMuted,
               fontStyle: FontStyle.italic,
@@ -1225,8 +1235,12 @@ class _ChatScreenState extends State<ChatScreen>
         isGuest: isGuest,
       );
     }
-    final bg = isGuest ? context.palette.primary : context.palette.surface;
-    final fg = isGuest ? Colors.white : context.palette.textPrimary;
+    final p = context.palette;
+    final (bg, fg) = switch (msg['sender_type']) {
+      'guest' => (p.surface, p.textPrimary),
+      'host' => (p.textPrimary, p.background),
+      _ => (p.brand, p.onFill),
+    };
     final bubble = Align(
       alignment: isGuest ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -1241,12 +1255,12 @@ class _ChatScreenState extends State<ChatScreen>
             bottomLeft: Radius.circular(isGuest ? 16 : 4),
             bottomRight: Radius.circular(isGuest ? 4 : 16),
           ),
-          border: isGuest ? null : Border.all(color: context.palette.border),
+          border: isGuest ? Border.all(color: context.palette.border) : null,
           boxShadow: context.palette.cardShadow,
         ),
         child: MessageText(
           msg['content'] as String,
-          style: GoogleFonts.inter(color: fg, fontSize: 14, height: 1.45),
+          style: GoogleFonts.manrope(color: fg, fontSize: 14, height: 1.45),
         ),
       ),
     );
@@ -1277,8 +1291,7 @@ class _ChatScreenState extends State<ChatScreen>
         margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: context.palette.surface,
-          border: Border.all(color: context.palette.border),
+          color: context.palette.brand,
           borderRadius: BorderRadius.circular(16),
           boxShadow: context.palette.cardShadow,
         ),
@@ -1303,7 +1316,7 @@ class _ChatScreenState extends State<ChatScreen>
         const SizedBox(width: 12),
         Text(
           _clock(_recordSeconds),
-          style: GoogleFonts.inter(
+          style: GoogleFonts.manrope(
             fontSize: 15,
             fontWeight: FontWeight.w600,
             fontFeatures: const [FontFeature.tabularFigures()],
@@ -1316,7 +1329,7 @@ class _ChatScreenState extends State<ChatScreen>
             nearLimit
                 ? '${remaining}s left'
                 : 'Recording — max ${_clock(_maxRecordSeconds)}',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
               fontSize: 12,
               color: nearLimit ? danger : context.palette.textMuted,
             ),
@@ -1342,7 +1355,7 @@ class _ChatScreenState extends State<ChatScreen>
         const SizedBox(width: 12),
         Text(
           'Preparing voice note…',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.manrope(
               fontSize: 13, color: context.palette.textSecondary),
         ),
       ],
@@ -1360,7 +1373,7 @@ class _ChatScreenState extends State<ChatScreen>
         const SizedBox(width: 10),
         Text(
           _clock(_recordSeconds),
-          style: GoogleFonts.inter(
+          style: GoogleFonts.manrope(
             fontSize: 15,
             fontWeight: FontWeight.w600,
             fontFeatures: const [FontFeature.tabularFigures()],
@@ -1371,7 +1384,7 @@ class _ChatScreenState extends State<ChatScreen>
         Expanded(
           child: Text(
             _voiceError ?? 'Voice note ready',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
                 fontSize: 12,
                 color: _voiceError == null
                     ? context.palette.textMuted
@@ -1394,8 +1407,8 @@ class _ChatScreenState extends State<ChatScreen>
           tooltip: 'Send voice note',
           icon: const Icon(Icons.send, size: 20),
           style: IconButton.styleFrom(
-            backgroundColor: context.palette.primary,
-            foregroundColor: Colors.white,
+            backgroundColor: context.palette.brand,
+            foregroundColor: context.palette.onFill,
             disabledBackgroundColor: context.palette.border,
             padding: const EdgeInsets.all(12),
           ),
@@ -1437,9 +1450,9 @@ class _ChatScreenState extends State<ChatScreen>
                       vertical: 12,
                     ),
                     hintStyle:
-                        GoogleFonts.inter(color: context.palette.textMuted, fontSize: 14),
+                        GoogleFonts.manrope(color: context.palette.textMuted, fontSize: 14),
                   ),
-                  style: GoogleFonts.inter(fontSize: 14),
+                  style: GoogleFonts.manrope(fontSize: 14),
                   onSubmitted: (_) => _sendMessage(),
                   textInputAction: TextInputAction.send,
                 ),
@@ -1467,8 +1480,8 @@ class _ChatScreenState extends State<ChatScreen>
                 onPressed: _isWaiting ? null : _sendMessage,
                 icon: const Icon(Icons.send, size: 20),
                 style: IconButton.styleFrom(
-                  backgroundColor: context.palette.primary,
-                  foregroundColor: Colors.white,
+                  backgroundColor: context.palette.brand,
+                  foregroundColor: context.palette.onFill,
                   disabledBackgroundColor: context.palette.border,
                   padding: const EdgeInsets.all(12),
                 ),
@@ -1548,7 +1561,7 @@ class _StopRecordingButtonState extends State<_StopRecordingButton>
             icon: const Icon(Icons.stop_rounded, size: 20),
             style: IconButton.styleFrom(
               backgroundColor: danger,
-              foregroundColor: Colors.white,
+              foregroundColor: context.palette.onFill,
               padding: const EdgeInsets.all(12),
             ),
           ),
@@ -1677,9 +1690,9 @@ class _AudioBubbleState extends State<_AudioBubble> {
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: widget.isGuest ? context.palette.primary : context.palette.surface,
+          color: context.palette.surface,
           borderRadius: BorderRadius.circular(16),
-          border: widget.isGuest ? null : Border.all(color: context.palette.border),
+          border: Border.all(color: context.palette.border),
           boxShadow: context.palette.cardShadow,
         ),
         child: Row(
@@ -1692,16 +1705,16 @@ class _AudioBubbleState extends State<_AudioBubble> {
                 size: 22,
               ),
               tooltip: _playing ? 'Pause' : 'Play',
-              color: widget.isGuest ? Colors.white : context.palette.primary,
+              color: context.palette.primary,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             ),
             const SizedBox(width: 6),
             Text(
               'Voice message',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                 fontSize: 13,
-                color: widget.isGuest ? Colors.white : context.palette.textPrimary,
+                color: context.palette.textPrimary,
               ),
             ),
           ],
@@ -1729,7 +1742,17 @@ class _TypingDotsState extends State<_TypingDots>
     _ctrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+      _ctrl.stop();
+    } else if (!_ctrl.isAnimating) {
+      _ctrl.repeat();
+    }
   }
 
   @override
@@ -1758,8 +1781,7 @@ class _TypingDotsState extends State<_TypingDots>
                   height: 8,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: context.palette.textSecondary
-                        .withValues(alpha: opacity),
+                    color: context.palette.onFill.withValues(alpha: opacity),
                   ),
                 ),
               );

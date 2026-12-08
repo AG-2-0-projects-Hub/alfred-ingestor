@@ -175,7 +175,7 @@ class GuestStayFields extends StatelessWidget {
             if (err != null) ...[
               const SizedBox(height: 4),
               Text(err,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 11, color: context.palette.danger)),
             ],
           ],

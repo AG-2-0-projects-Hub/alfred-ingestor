@@ -291,14 +291,14 @@ class _ProfileDialogState extends State<ProfileDialog> {
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.userMessage, style: barInkStyle), backgroundColor: context.palette.danger),
+          SnackBar(content: Text(e.userMessage, style: context.onFillStyle), backgroundColor: context.palette.danger),
         );
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: const Text('Could not generate a connection link. Please try again.', style: barInkStyle),
+              content: Text('Could not generate a connection link. Please try again.', style: context.onFillStyle),
               backgroundColor: context.palette.danger),
         );
       }
@@ -360,7 +360,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Could not disconnect Telegram. Please try again.', style: barInkStyle),
+            content: Text('Could not disconnect Telegram. Please try again.', style: context.onFillStyle),
             backgroundColor: context.palette.danger,
           ),
         );
@@ -415,7 +415,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
   void _emailError(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message, style: barInkStyle), backgroundColor: context.palette.danger),
+      SnackBar(content: Text(message, style: context.onFillStyle), backgroundColor: context.palette.danger),
     );
   }
 
@@ -666,7 +666,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
                       Expanded(
                         child: Text(
                           title,
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.manrope(
                             fontWeight: FontWeight.w600,
                             fontSize: 14,
                             color: context.palette.textPrimary,
@@ -709,11 +709,11 @@ class _ProfileDialogState extends State<ProfileDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('•  ',
-                  style: GoogleFonts.inter(fontSize: 12, color: palette.textSecondary)),
+                  style: GoogleFonts.manrope(fontSize: 12, color: palette.textSecondary)),
               Expanded(
                 child: Text.rich(
                   TextSpan(children: _helpSpans(line, palette)),
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 12, height: 1.5, color: palette.textSecondary),
                 ),
               ),
@@ -750,7 +750,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(text,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 12, color: palette.textSecondary)),
             ),
           ],
@@ -765,7 +765,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
               Expanded(
                 child: Text(
                   'Get guest alerts on this device',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 13, color: palette.textPrimary),
                 ),
               ),
@@ -851,7 +851,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
                 child: Text(
                   "Telegram connected — you'll get an alert there when a guest "
                   'needs you.',
-                  style: GoogleFonts.inter(fontSize: 12, color: palette.textSecondary),
+                  style: GoogleFonts.manrope(fontSize: 12, color: palette.textSecondary),
                 ),
               ),
             ],
@@ -883,7 +883,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
           Text(
             'Open this link on your phone, or scan the QR code, then tap '
             'Start in Telegram.',
-            style: GoogleFonts.inter(fontSize: 12, color: palette.textSecondary),
+            style: GoogleFonts.manrope(fontSize: 12, color: palette.textSecondary),
           ),
           const SizedBox(height: 10),
           Center(
@@ -949,7 +949,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
                 child: Text(
                   "Email connected — you'll get an alert at $address when a "
                   'guest needs you.',
-                  style: GoogleFonts.inter(fontSize: 12, color: palette.textSecondary),
+                  style: GoogleFonts.manrope(fontSize: 12, color: palette.textSecondary),
                 ),
               ),
             ],
@@ -979,7 +979,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
                 child: Text(
                   'Waiting for confirmation — check the inbox of $address '
                   '(it may land in spam).',
-                  style: GoogleFonts.inter(fontSize: 12, color: palette.textSecondary),
+                  style: GoogleFonts.manrope(fontSize: 12, color: palette.textSecondary),
                 ),
               ),
             ],
@@ -1227,11 +1227,11 @@ class _ProfileDialogState extends State<ProfileDialog> {
               ? null
               : _save,
           child: _saving
-              ? const SizedBox(
+              ? SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2.5, color: Colors.white),
+                      strokeWidth: 2.5, color: context.palette.textMuted),
                 )
               : const Text('Save'),
         ),
@@ -1272,7 +1272,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: context.palette.danger,
-          content: Text('Could not delete your account: $msg', style: barInkStyle),
+          content: Text('Could not delete your account: $msg', style: context.onFillStyle),
         ),
       );
     }
@@ -1288,7 +1288,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
           const SizedBox(height: 12),
           Text(
             "Couldn't load your profile.",
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.manrope(
               fontWeight: FontWeight.w600,
               color: palette.textPrimary,
             ),
@@ -1296,7 +1296,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
           const SizedBox(height: 4),
           Text(
             'Check your connection and try again.',
-            style: GoogleFonts.inter(fontSize: 12, color: palette.textMuted),
+            style: GoogleFonts.manrope(fontSize: 12, color: palette.textMuted),
           ),
           const SizedBox(height: 16),
           OutlinedButton(
@@ -1344,17 +1344,17 @@ class _ProfileDialogState extends State<ProfileDialog> {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                      color: palette.primary, shape: BoxShape.circle),
+                      color: palette.brand, shape: BoxShape.circle),
                   child: Center(
                     child: _uploading
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
+                                strokeWidth: 2, color: palette.onFill),
                           )
-                        : const Icon(Icons.camera_alt_rounded,
-                            size: 16, color: Colors.white),
+                        : Icon(Icons.camera_alt_rounded,
+                            size: 16, color: palette.onFill),
                   ),
                 ),
               ),
@@ -1370,7 +1370,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
         text,
-        style: GoogleFonts.plusJakartaSans(
+        style: GoogleFonts.manrope(
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: palette.textSecondary,
@@ -1387,12 +1387,12 @@ class _ProfileDialogState extends State<ProfileDialog> {
         const SizedBox(width: 8),
         Text(
           '$label: ',
-          style: GoogleFonts.inter(fontSize: 12, color: palette.textMuted),
+          style: GoogleFonts.manrope(fontSize: 12, color: palette.textMuted),
         ),
         Expanded(
           child: Text(
             value,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: palette.textSecondary),
@@ -1453,7 +1453,7 @@ class _DeleteAccountConfirmDialogState
         children: [
           Text(
             'This cannot be undone.',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
                 fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
@@ -1463,7 +1463,7 @@ class _DeleteAccountConfirmDialogState
           const SizedBox(height: 18),
           Text(
             'Type $_phrase to confirm',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
                 fontSize: 12, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
@@ -1489,6 +1489,7 @@ class _DeleteAccountConfirmDialogState
               _matches ? () => Navigator.of(context).pop(true) : null,
           style: FilledButton.styleFrom(
             backgroundColor: palette.danger,
+            foregroundColor: palette.onFill,
             disabledBackgroundColor: palette.border,
           ),
           child: const Text('Delete my account'),
@@ -1506,7 +1507,7 @@ class _DeleteAccountConfirmDialogState
             Expanded(
               child: Text(
                 text,
-                style: GoogleFonts.inter(fontSize: 13, height: 1.4),
+                style: GoogleFonts.manrope(fontSize: 13, height: 1.4),
               ),
             ),
           ],

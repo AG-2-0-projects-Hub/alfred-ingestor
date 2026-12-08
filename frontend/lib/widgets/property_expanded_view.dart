@@ -202,8 +202,8 @@ class _PropertyExpandedViewState extends State<PropertyExpandedView> {
                       Expanded(
                         child: Text(
                           widget.property['name'] as String? ?? 'Property',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 20, fontWeight: FontWeight.w300,
+                          style: GoogleFonts.marcellus(
+                            fontSize: 20, fontWeight: FontWeight.w400,
                             color: palette.textPrimary,
                           ),
                         ),
@@ -217,7 +217,7 @@ class _PropertyExpandedViewState extends State<PropertyExpandedView> {
                   ),
                   const SizedBox(height: 12),
                   Text('Conversations',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.manrope(
                       fontSize: 13, fontWeight: FontWeight.w600,
                       color: palette.textSecondary,
                     ),
@@ -227,31 +227,35 @@ class _PropertyExpandedViewState extends State<PropertyExpandedView> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Text('No active conversations yet.',
-                        style: GoogleFonts.inter(fontSize: 12, color: palette.textMuted),
+                        style: GoogleFonts.manrope(fontSize: 12, color: palette.textMuted),
                       ),
                     )
                   else
                     Flexible(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          children: [
-                            for (final c in _activeConversations)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: ConversationPill(
-                                        conv: c, compact: false,
-                                        pending: c['has_guest_message'] != true,
-                                        showPendingLabel: true,
-                                        onTap: () => _openChat(c['booking_id'] as String),
+                      child: ClipRect(
+                        clipper: const GlowRoom(),
+                        child: SingleChildScrollView(
+                          clipBehavior: Clip.none,
+                          child: Column(
+                            children: [
+                              for (final c in _activeConversations)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: ConversationPill(
+                                          conv: c, compact: false,
+                                          pending: c['has_guest_message'] != true,
+                                          showPendingLabel: true,
+                                          onTap: () => _openChat(c['booking_id'] as String),
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -271,7 +275,7 @@ class _PropertyExpandedViewState extends State<PropertyExpandedView> {
                           ),
                           const SizedBox(width: 6),
                           Text('Archived',
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.manrope(
                               fontSize: 13, fontWeight: FontWeight.w600,
                               color: palette.textSecondary,
                             ),
@@ -290,7 +294,7 @@ class _PropertyExpandedViewState extends State<PropertyExpandedView> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Text('No archived chats.',
-                          style: GoogleFonts.inter(fontSize: 11, color: palette.textMuted),
+                          style: GoogleFonts.manrope(fontSize: 11, color: palette.textMuted),
                         ),
                       )
                     else

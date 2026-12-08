@@ -30,28 +30,28 @@ class AuroraBackground extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         ColoredBox(color: p.background),
-        // Ethereal amethyst — top-left dominant blob.
+        // Top-left dominant light. Colours per theme live in the palette.
         _Blob(
           color: p.auroraTeal,
           alignment: const Alignment(-0.9, -0.95),
           size: 720,
           intensity: blobIntensity,
         ),
-        // Vapor blue — top-right.
+        // Top-right (light theme only).
         _Blob(
           color: p.auroraSky,
           alignment: const Alignment(0.9, -0.85),
           size: 640,
           intensity: blobIntensity,
         ),
-        // Bioluminescent mint — bottom-left, smaller accent only.
+        // Bottom-centre (dark theme only).
         _Blob(
           color: p.auroraLavender,
-          alignment: const Alignment(-0.85, 0.95),
-          size: 420,
+          alignment: const Alignment(0, 1.25),
+          size: 720,
           intensity: blobIntensity,
         ),
-        // Deep amethyst — bottom-right anchor.
+        // Bottom-right anchor.
         _Blob(
           color: p.auroraPeach,
           alignment: const Alignment(0.95, 0.95),

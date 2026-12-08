@@ -819,7 +819,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            style: FilledButton.styleFrom(backgroundColor: context.palette.danger, foregroundColor: context.palette.onFill),
             child: const Text('Delete Forever'),
           ),
         ],
@@ -839,8 +839,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         final msg = e is ApiException ? e.userMessage : '$e';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Delete failed: $msg', style: barInkStyle),
-              backgroundColor: Colors.red),
+              content: Text('Delete failed: $msg', style: context.onFillStyle),
+              backgroundColor: context.palette.danger),
         );
       }
     }
@@ -882,13 +882,13 @@ class _DashboardScreenState extends State<DashboardScreen>
             const SizedBox(height: 16),
             Text(
               property['name'] as String? ?? 'Property',
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.manrope(
                   fontWeight: FontWeight.w500, fontSize: 15),
             ),
             const SizedBox(height: 8),
             Text(
               'Reservations calendar coming soon.',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                   color: palette.textSecondary, fontSize: 13),
               textAlign: TextAlign.center,
             ),
@@ -937,9 +937,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                   const SizedBox(width: 10),
                   Text(
                     'Alfred',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.marcellus(
                       color: palette.textPrimary,
-                      fontWeight: FontWeight.w300,
+                      fontWeight: FontWeight.w400,
                       fontSize: 22,
                       letterSpacing: 0.5,
                     ),
@@ -969,15 +969,15 @@ class _DashboardScreenState extends State<DashboardScreen>
                               ),
                               label: Text(
                                 'Enable notifications in browser settings',
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.manrope(
                                   fontSize: 11,
-                                  color: palette.textSecondary,
+                                  color: palette.textPrimary,
                                 ),
                               ),
-                              backgroundColor: palette.warningContainer.withValues(alpha: 0.6),
+                              backgroundColor: palette.warningContainer,
                               side: BorderSide(color: palette.warning.withValues(alpha: 0.35)),
                               onDeleted: () => setState(() => _showNotifChip = false),
-                              deleteIconColor: palette.textMuted,
+                              deleteIconColor: palette.textSecondary,
                               visualDensity: VisualDensity.compact,
                               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
@@ -992,7 +992,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         child: Text(
                           email,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.manrope(
                               fontSize: 13, color: palette.textSecondary),
                         ),
                       ),
@@ -1062,7 +1062,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         enabled: false,
                         child: Text(
                           email.isEmpty ? 'Signed in' : email,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.manrope(
                               fontSize: 12, color: palette.textSecondary),
                         ),
                       ),
@@ -1098,7 +1098,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     label: const Text('Logout'),
                     style: TextButton.styleFrom(
                       foregroundColor: palette.textSecondary,
-                      textStyle: GoogleFonts.inter(
+                      textStyle: GoogleFonts.manrope(
                           fontWeight: FontWeight.w500, fontSize: 13),
                     ),
                   ),
@@ -1136,7 +1136,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             Text(
               "We couldn't load your properties. Check your connection.",
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                   fontSize: 15, color: palette.textPrimary, height: 1.5),
             ),
             const SizedBox(height: 20),
@@ -1168,26 +1168,23 @@ class _DashboardScreenState extends State<DashboardScreen>
                       height: 96,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(colors: [
-                          palette.primary,
-                          palette.accent,
-                        ]),
+                        color: palette.brand,
                       ),
-                      child: const Icon(Icons.home_work_rounded,
-                          size: 48, color: Colors.white),
+                      child: Icon(Icons.home_work_rounded,
+                          size: 48, color: palette.onFill),
                     ),
                     const SizedBox(height: 24),
                     Text('Welcome to Alfred',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.marcellus(
                           fontSize: 22,
-                          fontWeight: FontWeight.w300,
+                          fontWeight: FontWeight.w400,
                           color: palette.textPrimary),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       'Add your first Airbnb property to get started. Alfred will read your files and become your AI co-host.',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.manrope(
                           fontSize: 14,
                           color: palette.textSecondary,
                           height: 1.5),
@@ -1275,15 +1272,15 @@ class _DashboardScreenState extends State<DashboardScreen>
             children: [
               Text(
                 value,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.marcellus(
                   fontSize: 18,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w400,
                   color: palette.textPrimary,
                 ),
               ),
               Text(
                 label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                     fontSize: 11, color: palette.textSecondary),
               ),
             ],

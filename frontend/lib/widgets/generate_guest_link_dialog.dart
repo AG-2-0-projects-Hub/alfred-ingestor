@@ -204,14 +204,14 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.userMessage, style: barInkStyle), backgroundColor: context.palette.danger),
+          SnackBar(content: Text(e.userMessage, style: context.onFillStyle), backgroundColor: context.palette.danger),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: const Text('Something went wrong. Please try again.', style: barInkStyle),
+              content: Text('Something went wrong. Please try again.', style: context.onFillStyle),
               backgroundColor: context.palette.danger),
         );
       }
@@ -264,11 +264,11 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
         child: FilledButton(
           onPressed: (_loading || !_stay.complete) ? null : _generate,
           child: _loading
-              ? const SizedBox(
+              ? SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2.5, color: Colors.white))
+                      strokeWidth: 2.5, color: context.palette.textMuted))
               : const Text('Generate Link'),
         ),
       );
@@ -299,7 +299,7 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
               child: const Text('Open Host Chat'),
             ),
           ),
-          FilledButton(
+          OutlinedButton(
             onPressed: _wtActive ? null : () => Navigator.of(context).pop(),
             child: const Text('Done'),
           ),
@@ -418,7 +418,7 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
                 fontWeight: FontWeight.w500,
                 fontSize: 12,
                 color: palette.textSecondary)),

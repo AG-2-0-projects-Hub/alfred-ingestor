@@ -7,11 +7,14 @@ class SetupStatusBanner extends StatelessWidget {
   final SetupStep step;
   final VoidCallback? onAction;
   final bool compact;
+  // True where the view already has its own main button.
+  final bool secondary;
   const SetupStatusBanner({
     super.key,
     required this.step,
     this.onAction,
     this.compact = false,
+    this.secondary = false,
   });
 
   @override
@@ -43,7 +46,7 @@ class SetupStatusBanner extends StatelessWidget {
               children: [
                 Text(
                   step.headline,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.manrope(
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                     color: context.palette.textPrimary,
@@ -53,7 +56,7 @@ class SetupStatusBanner extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     step.subtext,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                       fontSize: 11,
                       color: context.palette.textSecondary,
                     ),
@@ -70,12 +73,14 @@ class SetupStatusBanner extends StatelessWidget {
             ),
           ] else if (step.actionLabel.isNotEmpty && onAction != null) ...[
             const SizedBox(width: 8),
-            FilledButton(
+            // The theme decides the colours; only the size is set here.
+            (secondary ? OutlinedButton.new : FilledButton.new)(
               onPressed: onAction,
-              style: FilledButton.styleFrom(
-                backgroundColor: accent,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500),
+              style: ButtonStyle(
+                padding: const WidgetStatePropertyAll(
+                    EdgeInsets.symmetric(horizontal: 14, vertical: 8)),
+                textStyle: WidgetStatePropertyAll(GoogleFonts.manrope(
+                    fontSize: 12, fontWeight: FontWeight.w700)),
               ),
               child: Text(step.actionLabel),
             ),

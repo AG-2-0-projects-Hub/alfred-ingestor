@@ -227,7 +227,7 @@ Pages follow one structure: a **night hero** (`{colors.canvas}`) with the lit-do
 
 **Key characteristics**
 - One warm light only: Lantern Gold `{colors.hand}`. It means "a person is needed", the primary action, and the doorway light. Never decoration.
-- Purple is Alfred's presence: glow around cards and pop-ups (dark only), his chat bubbles, status dots, focus, and purple links.
+- Purple is Alfred's presence: the glow on chats he is handling, his chat bubbles and writing dots, status dots, focus, and purple links.
 - One red, Óxido (`{colors.danger}` / `{colors.light-danger}`), only for urgent or failed states, always with an icon and a label.
 - Display type is Marcellus (400 only, no bold or italic); UI and body type is Manrope. The wordmark is lowercase `mayordommo` in Marcellus.
 - Spanish first (Mexico), written natively in tú; the product words are plain ("Train now", "autopilot", "step in"), never ingest, scrape or merge.
@@ -272,19 +272,26 @@ Spacing steps 4 / 8 / 12 / 16 / 24 / 32 / 48 and a 96px section rhythm. Pages ar
 ## Shape and elevation
 
 Radii: 10px controls, 12px inputs, 14px cards, 16px windows, pill chips. **Elevation is light, not shadow.**
-- **Dark theme:** cards and pop-up windows get a soft purple glow: `0 0 0 1px` Amethyst at ~33%, plus `0 8px 36px -8px` Amethyst at ~42%. An attention card (needs a person) gets the same recipe in Lantern Gold; an urgent card in Óxido.
-- **Light theme: no glow** (it looked dirty on bone). Windows and pop-ups get a 1px Aubergine Ink hairline (~22%); inner cards get a 1px Deep Amethyst outline (~32%). Urgent cards: 1px Óxido hairline.
+
+**When to use glow** (founder, 2026-12-08; replaces "purple glow on dark cards, none in light"):
+- A glow is a message, not decoration: **Óxido = emergency, Lantern Gold = your turn, Amethyst = Alfred has it.**
+- Only alerts, the walkthrough target and Alfred-handled chats glow. Cards, pop-ups, fields, buttons and bars do not.
+- Same places in both themes, tighter in light. When two apply: Óxido, then gold, then purple.
+- The glow sits outside the edge (never floods a see-through fill) and stands still. Only the walkthrough ring, the unread dot, the writing dots and the live recording indicator move, and all stop under reduced motion.
+- Windows, pop-ups and cards are separated by the glass rim and a hairline, not a glow.
 
 ## Glass and ambient background (LOCKED 2026-10-04, amends Shape and elevation)
 
 Cards, windows, the nav pill and the conversation panels are **frosted glass** (the webapp's `GlassPanel` idea, redrawn in our palette). Reference mockups: `landing/_preview/webapp-mockup.html` and `bg-lab.html`.
 
-- **Recipe, dark:** 135deg white tint 15% to 4% (strong variant 23% to 10%), `backdrop-filter: blur(24px) saturate(160%)`, a 1px **rim light** drawn as a gradient border at 45deg (white 80% at the top-right and bottom-left corners, 7% along the edges between), inner top highlight white 22%, frosted grain (SVG fractal noise) at 10% soft-light over the panel, shadow `0 26px 56px -26px rgba(0,0,0,.7)`.
-- **Recipe, light:** white tint 62% to 30% (strong 76% to 50%), blur 26px saturate 175%, rim white 95% at the two corners and Deep Amethyst 20% between, shadow tinted purple `0 26px 52px -24px rgba(98,53,175,.5)` (a tinted shadow for depth, not a glow).
-- **Hand-off glass cards** keep the same recipe with a Lantern Gold rim (95% to 24%) and the gold glow. Alfred's chat bubbles are solid brand colour, host bubbles solid, guest bubbles frosted.
+- **App numbers are the calmer ones** (founder, 2026-12-08): why: the 2026-10-04 strength dropped muted text below WCAG AA.
+- **Recipe, dark:** 135deg white tint 7% to 3% (strong 10% to 4%), blur 24px, a 1px **rim light** drawn as a gradient border at 45deg (white 55% at the top-right and bottom-left corners, 8% along the edges between).
+- **Recipe, light:** white tint 76% to 62% (strong 86% to 71%), blur 24px, rim white 95% at the two corners and Deep Amethyst 22% between.
+- **Frosted grain, both themes:** grey noise at 10% soft-light over the panel (kept: muted text on glass still measures 5.2:1 or better on the built app).
+- **Hand-off glass cards** keep the same recipe with a Lantern Gold outline and the gold glow. Alfred's chat bubbles are solid brand colour, host bubbles solid, guest bubbles frosted.
 - **Ambient background (CSS only, never baked into images), with frosted grain over it (SVG noise, 30% overlay), soft light shapes and no hard circles:**
-  - *Dark, "resplandor suave" (D3):* Amethyst glow top-left (50%), Lantern Gold glow bottom-right (32%), Deep Amethyst glow bottom-centre (70%), blur 44px on Aubergine.
-  - *Light, "alba lila" (L1):* warm peach (Lantern Gold at 34%) top-left, a lilac band (Amethyst to Deep Amethyst, rotated -8deg) across the middle, Deep Amethyst bottom-right (62%) on Bone. The purple ambient exists only behind glass.
+  - *Dark, "resplandor suave" (D3), app strength:* Amethyst glow top-left (28%), Lantern Gold glow bottom-right (14%), Deep Amethyst glow bottom-centre (40%), on Aubergine.
+  - *Light, "alba lila" (L1), app strength:* warm peach (Lantern Gold at 24%) top-left, Deep Amethyst top-right (30%) and bottom-right (34%) on Bone. The purple ambient exists only behind glass.
 - **Brillo (intensity):** *suave* is the default everywhere, app included. *Intenso* is reserved for landing shots that need to catch attention: dark gets a large warm door-light glow from the right (D2) and a stronger Deep Amethyst, light gets stronger lilac and amethyst. Same colours, only the intensity changes.
 - Contrast on glass over the ambient must be measured in the real build (muted text on light glass is the risk).
 
@@ -301,7 +308,7 @@ Alfred is a small **pixel-art butler** (a drawn character, not a robot or an AI 
 
 - **Primary button:** Lantern Gold fill, ink text, `{rounded.sm}`. One per view. **Urgent button:** Óxido fill, `{colors.on-danger}` text.
 - **Chips:** hand-off (gold fill, "Te necesitan"), status (celadon outline, dot, "Autopiloto"), urgent (Óxido fill). Placeholder Spanish labels, copy to be written natively.
-- **Cards and windows:** Plum Glass card on Aubergine with the purple glow (dark); Bone Light card with the faint purple outline (light).
+- **Cards and windows:** Plum Glass card on Aubergine; Bone Light card with the faint purple outline (light). No glow unless it says something (see When to use glow).
 - **Chat:** guest messages on Plum Glass; Alfred's on Amethyst; a gold "step in" pill when a person is needed.
 - **Logo and nav:** full mark at 40px and above (`logo/mayordommo-mark-*.svg`), flat mark below that and as the favicon; leave clear space under the logo so the reflection ends before the letters.
 
@@ -322,5 +329,5 @@ Photography: cinematic night shots of Mexican architecture lit by one pale-golde
 
 ## Do and don't
 
-- Do keep gold meaning "a person is needed" (or the doorway light); do pair Óxido with an icon and label; do keep the purple glow dark-only; do write plain Spanish.
+- Do keep gold meaning "a person is needed" (or the doorway light); do pair Óxido with an icon and label; do keep glow to its three meanings; do write plain Spanish.
 - Don't use a letter or M monogram, a purple arch, ochre or brass in the light theme, a lilac wash on bone as a card or surface fill (a purple ambient behind frosted glass is fine), teal/coral/blue SaaS styling, robot or sparkle icons, "24/7" or "AI-powered" copy, or any hex outside `palette.md`.

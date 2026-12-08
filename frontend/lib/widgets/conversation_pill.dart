@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
+import 'alfred_writing.dart';
 
 class ConversationPill extends StatefulWidget {
   final Map<String, dynamic> conv;
@@ -19,13 +20,8 @@ class ConversationPill extends StatefulWidget {
     this.showPendingLabel = false,
   });
 
-  Color _statusColor(BuildContext ctx) {
-    final reason = conv['escalation_reason'] as String?;
-    if (reason != null && reason.startsWith('emergency_'))
-      return ctx.palette.danger;
-    if (conv['requires_attention'] == true) return ctx.palette.warning;
-    return ctx.palette.success;
-  }
+  bool get _emergency =>
+      (conv['escalation_reason'] as String?)?.startsWith('emergency_') ?? false;
 
   @override
   State<ConversationPill> createState() => _ConversationPillState();
@@ -71,10 +67,19 @@ class _ConversationPillState extends State<ConversationPill>
     final pending = widget.pending;
     final isIntervene = !pending && c['mode'] == 'intervene';
     final isUnread = !pending && c['requires_attention'] == true;
-    // Pending (awaiting-reply) pills render in a neutral, muted colour so they
-    // read as "not started" rather than active.
-    final statusColor =
-        pending ? context.palette.textMuted : widget._statusColor(context);
+    final palette = context.palette;
+    // One colour per meaning: red = emergency, gold = your turn, purple =
+    // Alfred has it. Pending and host-live chats stay neutral and unlit.
+    final emergency = !pending && widget._emergency;
+    final alert = emergency || isUnread;
+    final alfred = !pending && !alert && !isIntervene;
+    final statusColor = emergency
+        ? palette.danger
+        : isUnread
+            ? palette.warning
+            : alfred
+                ? palette.primary
+                : palette.textMuted;
 
     final pad = widget.compact
         ? const EdgeInsets.symmetric(horizontal: 8, vertical: 12)
@@ -92,27 +97,28 @@ class _ConversationPillState extends State<ConversationPill>
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppTheme.pillRadius),
             onTap: widget.onTap,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 160),
               padding: pad,
               margin: const EdgeInsets.symmetric(vertical: 3),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: _hovered ? 0.18 : 0.10),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: statusColor.withValues(alpha: _hovered ? 0.6 : 0.35),
-                  width: 1,
-                ),
-                boxShadow: isUnread
-                    ? [
-                        BoxShadow(
-                            color: statusColor.withValues(alpha: 0.35),
-                            blurRadius: 8)
-                      ]
-                    : null,
-              ),
+              decoration: alert
+                  ? palette.alert(
+                      emergency: emergency, radius: AppTheme.pillRadius)
+                  : BoxDecoration(
+                      color: (alfred ? palette.brand : palette.textMuted)
+                          .withValues(alpha: _hovered ? 0.20 : 0.12),
+                      borderRadius:
+                          BorderRadius.circular(AppTheme.pillRadius),
+                      border: Border.all(
+                        color: alfred
+                            ? palette.brand.withValues(
+                                alpha: _hovered ? 0.9 : 0.6)
+                            : palette.border,
+                      ),
+                      boxShadow: alfred ? palette.glowAlfred : null,
+                    ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -126,10 +132,10 @@ class _ConversationPillState extends State<ConversationPill>
                     child: Center(
                       child: Text(
                         guestName.isNotEmpty ? guestName[0].toUpperCase() : '?',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.manrope(
                           fontSize: widget.compact ? 9 : 11,
                           fontWeight: FontWeight.w700,
-                          color: statusColor,
+                          color: palette.textPrimary,
                         ),
                       ),
                     ),
@@ -138,7 +144,7 @@ class _ConversationPillState extends State<ConversationPill>
                   Flexible(
                     child: Text(
                       guestName,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.manrope(
                         fontSize: widget.compact ? 11 : 13,
                         color: context.palette.textPrimary,
                         fontWeight:
@@ -160,7 +166,7 @@ class _ConversationPillState extends State<ConversationPill>
                       ),
                       child: Text(
                         'Awaiting reply',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.manrope(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
                           color: context.palette.textMuted,
@@ -176,23 +182,31 @@ class _ConversationPillState extends State<ConversationPill>
                         padding: const EdgeInsets.symmetric(
                             horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .primary
-                              .withValues(alpha: 0.2),
+                          color: palette.brand.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           'Live',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.manrope(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: Theme.of(context).colorScheme.primary,
+                            color: palette.textPrimary,
                           ),
                         ),
                       ),
                     ),
                   ],
+                  // Alfred is composing. Never in a chat the host has taken.
+                  if (c['mode'] != 'intervene')
+                    ValueListenableBuilder<Set<String>>(
+                      valueListenable: AlfredWriting.instance,
+                      builder: (_, writing, __) => writing.contains(c['id'])
+                          ? const Padding(
+                              padding: EdgeInsets.only(left: 8),
+                              child: AlfredDots(),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
                   if (isUnread) ...[
                     const SizedBox(width: 6),
                     AnimatedBuilder(
@@ -218,4 +232,15 @@ class _ConversationPillState extends State<ConversationPill>
       ),
     );
   }
+}
+
+/// Clip for a list of pills: tight enough to hide overflow, wide enough that a
+/// pill's outer glow is not cut off at the sides.
+class GlowRoom extends CustomClipper<Rect> {
+  const GlowRoom();
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(-16, -8, size.width + 16, size.height + 4);
+  @override
+  bool shouldReclip(GlowRoom oldClipper) => false;
 }

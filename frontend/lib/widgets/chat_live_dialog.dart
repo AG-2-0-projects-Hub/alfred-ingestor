@@ -688,7 +688,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
       if (wasStep4) _wtNext();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Issue resolved. Alfred is back on autopilot.', style: barInkStyle),
+          content: Text('Issue resolved. Alfred is back on autopilot.', style: context.onFillStyle),
           backgroundColor: context.palette.success,
         ),
       );
@@ -715,7 +715,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: const Text('Issue resolved. Alfred is back on autopilot.', style: barInkStyle),
+              content: Text('Issue resolved. Alfred is back on autopilot.', style: context.onFillStyle),
               backgroundColor: context.palette.success,
             ),
           );
@@ -747,7 +747,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
         content: Text(
           'The reservation may still be active. If the guest sends a new '
           'message, it will move back to Active Conversations.',
-          style: GoogleFonts.inter(fontSize: 13, color: context.palette.textSecondary),
+          style: GoogleFonts.manrope(fontSize: 13, color: context.palette.textSecondary),
         ),
         actions: [
           TextButton(
@@ -851,7 +851,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
       if (delivery != null && delivery.isNotEmpty && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(delivery, style: barInkStyle),
+            content: Text(delivery, style: context.onFillStyle),
             duration: const Duration(seconds: 8),
             backgroundColor: context.palette.warning,
           ),
@@ -957,9 +957,9 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                   children: [
                     Text(
                       widget.propertyName.isEmpty ? 'Live Chat' : widget.propertyName,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.marcellus(
                         fontSize: 17,
-                        fontWeight: FontWeight.w300,
+                        fontWeight: FontWeight.w400,
                         color: palette.primary,
                       ),
                       maxLines: 1,
@@ -975,7 +975,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                         Flexible(
                           child: Text(
                             _guestName,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.manrope(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: palette.textSecondary,
@@ -988,7 +988,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                         Flexible(
                           child: Text(
                             '· ${widget.bookingId}',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.manrope(
                                 fontSize: 11, color: palette.textMuted),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1014,7 +1014,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                   ),
                   child: Text(
                     modeLabel,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: modeColor,
@@ -1115,7 +1115,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
             const SizedBox(height: 12),
             Text(
               'No messages yet.',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                   color: context.palette.textMuted, fontSize: 13),
             ),
           ],
@@ -1170,7 +1170,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Text(
                   'Conversation',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.manrope(
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
                       color: context.palette.textSecondary),
@@ -1210,7 +1210,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                     child: Text(
                       'Alfred is handling this conversation. Switch to Intervene to reply.',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.manrope(
                         color: context.palette.textSecondary,
                         fontSize: 12,
                         height: 1.5,
@@ -1238,7 +1238,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
             children: [
               Text(
                 'Guest Chat Link',
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.manrope(
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
                     color: context.palette.textPrimary),
@@ -1253,7 +1253,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                 ),
                 child: Text(
                   _guestChatUrl!,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 11, color: context.palette.textSecondary),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -1292,7 +1292,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                     const SizedBox(width: 4),
                     Text(
                       'Link copied to clipboard.',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.manrope(
                           fontSize: 11, color: context.palette.success),
                     ),
                   ],
@@ -1304,7 +1304,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                 const SizedBox(height: 16),
                 Text(
                   'Guest WhatsApp Link',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.manrope(
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
                       color: context.palette.textPrimary),
@@ -1320,7 +1320,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                   ),
                   child: Text(
                     _whatsappUrl!,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                         fontSize: 11, color: context.palette.textSecondary),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -1333,7 +1333,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                 Text(
                   'Opens WhatsApp with a message ready to send. The guest must '
                   'send it as-is so Alfred can match their booking.',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 10, color: context.palette.textSecondary),
                 ),
                 const SizedBox(height: 10),
@@ -1364,7 +1364,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                 const SizedBox(height: 16),
                 Text(
                   'Guest Telegram Link',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.manrope(
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
                       color: context.palette.textPrimary),
@@ -1380,7 +1380,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                   ),
                   child: Text(
                     _telegramUrl!,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                         fontSize: 11, color: context.palette.textSecondary),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -1427,7 +1427,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
         children: [
           Text(
             'Mode',
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.manrope(
                 fontWeight: FontWeight.w600,
                 fontSize: 12,
                 color: context.palette.textPrimary),
@@ -1502,7 +1502,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
           child: Text(
             label,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
               color: active ? activeColor : context.palette.textMuted,
               fontWeight: active ? FontWeight.w600 : FontWeight.w500,
               fontSize: 13,
@@ -1570,24 +1570,22 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
         child: _wtHighlight(
           key: _wtResolveKey,
           active: _wtStep == 4 && _wtReplySent,
-          child: ElevatedButton.icon(
+          child: OutlinedButton.icon(
           onPressed: (_isResolving || (_wtStep == 4 && !_wtReplySent))
               ? null
               : _resolveIssue,
           icon: _isResolving
-              ? const SizedBox(
+              ? SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: context.palette.textMuted,
                   ),
                 )
               : const Icon(Icons.check_circle_outline_rounded, size: 18),
           label: Text(_isResolving ? 'Resolving…' : 'Mark Issue as Resolved'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: context.palette.primary,
-            foregroundColor: Colors.white,
+          style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
@@ -1603,14 +1601,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: context.palette.warningContainer,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: context.palette.warning.withValues(alpha: 0.5),
-          width: 1,
-        ),
-      ),
+      decoration: context.palette.alert(emergency: false),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1621,7 +1612,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
               const SizedBox(width: 6),
               Text(
                 'Open issue',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: context.palette.warning,
@@ -1633,8 +1624,8 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
           Text(
             _escalationReason ??
                 'Unresolved escalation. Alfred is active but this was not formally resolved.',
-            style:
-                GoogleFonts.inter(fontSize: 11, color: context.palette.warning),
+            style: GoogleFonts.manrope(
+                fontSize: 11, color: context.palette.textPrimary),
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
           ),
@@ -1647,7 +1638,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                 foregroundColor: context.palette.warning,
                 side: BorderSide(color: context.palette.warning),
                 padding: const EdgeInsets.symmetric(vertical: 6),
-                textStyle: GoogleFonts.inter(
+                textStyle: GoogleFonts.manrope(
                     fontSize: 12, fontWeight: FontWeight.w600),
               ),
               child: _isResolving
@@ -1681,7 +1672,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
         child: Center(
           child: MessageText(
             text,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
               fontSize: 11,
               color: context.palette.textMuted,
               fontStyle: FontStyle.italic,
@@ -1738,20 +1729,25 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
     Color textColor = context.palette.textPrimary;
     BorderRadius radius;
     Border? border;
+    List<BoxShadow>? glow;
+    // Alfred's own and the host's own messages are solid; only they set it.
+    var solid = false;
 
     if (isGuest) {
       if (isResolved) {
         bgColor = context.palette.successContainer;
         border = Border.all(color: context.palette.success, width: 1.5);
       } else if (isActive && isEmergency) {
-        bgColor = context.palette.dangerContainer;
+        bgColor = context.palette.emergencyFill;
         border = Border.all(color: context.palette.danger, width: 1.5);
+        glow = context.palette.glowEmergency;
       } else if (isActive) {
-        bgColor = context.palette.warningContainer;
-        border = Border.all(color: context.palette.warning, width: 1.5);
+        bgColor = context.palette.needsYouFill;
+        border = Border.all(color: context.palette.hand, width: 1.5);
+        glow = context.palette.glowNeedsYou;
       } else {
-        bgColor = context.palette.primaryContainer;
-        border = null;
+        bgColor = context.palette.surface;
+        border = Border.all(color: context.palette.border);
       }
       radius = const BorderRadius.only(
         topLeft: Radius.circular(14),
@@ -1772,29 +1768,36 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
         bgColor = context.palette.successContainer;
         border = Border.all(color: context.palette.success, width: 1.5);
       } else if (isActive && isEmergency) {
-        bgColor = context.palette.dangerContainer;
+        bgColor = context.palette.emergencyFill;
         border = Border.all(color: context.palette.danger, width: 1.5);
+        glow = context.palette.glowEmergency;
       } else if (isActive) {
-        bgColor = context.palette.warningContainer;
-        border = Border.all(color: context.palette.warning, width: 1.5);
+        bgColor = context.palette.needsYouFill;
+        border = Border.all(color: context.palette.hand, width: 1.5);
+        glow = context.palette.glowNeedsYou;
       } else {
-        bgColor = context.palette.surface;
-        border = Border.all(color: context.palette.border);
+        bgColor = context.palette.textPrimary;
+        textColor = context.palette.background;
+        solid = true;
       }
     } else if (isResolved) {
       bgColor = context.palette.successContainer;
       border = Border.all(color: context.palette.success, width: 1.5);
       radius = BorderRadius.circular(12);
     } else if (isEscalated && isEmergency) {
-      bgColor = context.palette.dangerContainer;
+      bgColor = context.palette.emergencyFill;
       border = Border.all(color: context.palette.danger, width: 1.5);
+      glow = context.palette.glowEmergency;
       radius = BorderRadius.circular(12);
     } else if (isEscalated) {
-      bgColor = context.palette.warningContainer;
-      border = Border.all(color: context.palette.warning, width: 1.5);
+      bgColor = context.palette.needsYouFill;
+      border = Border.all(color: context.palette.hand, width: 1.5);
+      glow = context.palette.glowNeedsYou;
       radius = BorderRadius.circular(12);
     } else {
-      bgColor = context.palette.surfaceAlt;
+      bgColor = context.palette.brand;
+      textColor = context.palette.onFill;
+      solid = true;
       radius = const BorderRadius.only(
         topLeft: Radius.circular(3),
         topRight: Radius.circular(14),
@@ -1815,7 +1818,8 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                         ? 'Alfred — needs attention'
                         : 'Alfred';
 
-    final senderColor = isGuest
+    final quiet = solid ? textColor.withValues(alpha: 0.8) : null;
+    final senderColor = quiet ?? (isGuest
         ? (isResolved
             ? context.palette.success
             : isActive && isEmergency
@@ -1831,7 +1835,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                     ? context.palette.danger
                     : isEscalated
                         ? context.palette.warning
-                        : context.palette.textMuted;
+                        : context.palette.textMuted);
 
     final isSending = msg['status'] == 'sending';
     final failed = msg['_error'] != null;
@@ -1848,13 +1852,14 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
             color: bgColor,
             borderRadius: radius,
             border: border,
+            boxShadow: glow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 senderLabel,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                   color: senderColor,
@@ -1864,14 +1869,14 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
               const SizedBox(height: 3),
               MessageText(
                 msg['content'] as String,
-                style: GoogleFonts.inter(fontSize: 13, color: textColor, height: 1.5),
+                style: GoogleFonts.manrope(fontSize: 13, color: textColor, height: 1.5),
               ),
               if (!isGuest && !isHost && usedLearned) ...[
                 const SizedBox(height: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: context.palette.accentContainer,
+                    color: context.palette.surface,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                         color: context.palette.accent.withValues(alpha: 0.4)),
@@ -1884,7 +1889,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                       const SizedBox(width: 4),
                       Text(
                         'Resolved via automated learning',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.manrope(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
                           color: context.palette.accent,
@@ -1898,9 +1903,9 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
               const SizedBox(height: 4),
               Text(
                 isSending ? 'Sending…' : (ts != null ? relativeTime(ts) : ''),
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 10,
-                  color: context.palette.textMuted,
+                  color: quiet ?? context.palette.textMuted,
                 ),
               ),
             ],
@@ -1934,7 +1939,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
               controller: _hostController,
               decoration: InputDecoration(
                 hintText: 'Reply to guest…',
-                hintStyle: GoogleFonts.inter(
+                hintStyle: GoogleFonts.manrope(
                     fontSize: 13, color: context.palette.textMuted),
                 filled: true,
                 fillColor: context.palette.surfaceAlt,
@@ -1956,7 +1961,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                   vertical: 10,
                 ),
               ),
-              style: GoogleFonts.inter(fontSize: 13),
+              style: GoogleFonts.manrope(fontSize: 13),
               onSubmitted: (_) => _sendHostMessage(),
               textInputAction: TextInputAction.send,
             ),
@@ -1971,8 +1976,8 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
               onPressed: _isSending ? null : _sendHostMessage,
               icon: const Icon(Icons.send_rounded, size: 18),
               style: IconButton.styleFrom(
-                backgroundColor: context.palette.primary,
-                foregroundColor: Colors.white,
+                backgroundColor: context.palette.brand,
+                foregroundColor: context.palette.onFill,
                 disabledBackgroundColor: context.palette.border,
                 disabledForegroundColor: context.palette.textMuted,
               ),
@@ -2072,7 +2077,7 @@ class _AudioBubbleState extends State<_AudioBubble> {
             const SizedBox(width: 6),
             Text(
               'Voice message',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                   fontSize: 13, color: context.palette.textPrimary),
             ),
           ],

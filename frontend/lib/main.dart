@@ -12,6 +12,7 @@ import 'screens/chat_live_screen.dart';
 import 'screens/reset_password_screen.dart';
 import 'services/push_notification_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/reduced_motion.dart';
 import 'theme/theme_controller.dart';
 import 'widgets/inactivity_wrapper.dart';
 
@@ -157,7 +158,7 @@ class _BootFailureApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       home: Scaffold(
-        backgroundColor: const Color(0xFF1B1C21),
+        backgroundColor: AppTheme.nightArt.first,
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(32),
@@ -169,7 +170,7 @@ class _BootFailureApp extends StatelessWidget {
                 const Text(
                   "Alfred couldn't start",
                   style: TextStyle(
-                      color: Colors.white,
+                      color: AppTheme.onHeroArt,
                       fontSize: 18,
                       fontWeight: FontWeight.w600),
                   textAlign: TextAlign.center,
@@ -178,7 +179,7 @@ class _BootFailureApp extends StatelessWidget {
                 const Text(
                   'Please try again in a moment. If this keeps happening, '
                   'contact support.',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                  style: TextStyle(color: AppTheme.onHeroArt, fontSize: 13),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -349,10 +350,12 @@ class _IngestorAppState extends State<IngestorApp> {
             );
             // The idle sign-out sits above the Navigator so it covers every
             // page and dialog, however the host got there. Guests never time out.
-            return guest
-                ? themed
-                : InactivityWrapper(
-                    navigatorKey: _navigatorKey, child: themed);
+            return ReducedMotion(
+              child: guest
+                  ? themed
+                  : InactivityWrapper(
+                      navigatorKey: _navigatorKey, child: themed),
+            );
           },
         );
       },

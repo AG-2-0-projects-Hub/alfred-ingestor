@@ -160,7 +160,7 @@ class _AddPropertyCardState extends State<_AddPropertyCard> {
                 const SizedBox(height: 16),
                 Text(
                   'Add Property',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.manrope(
                     fontSize: 15,
                     fontWeight: FontWeight.w400,
                     color: palette.primary,
@@ -169,7 +169,7 @@ class _AddPropertyCardState extends State<_AddPropertyCard> {
                 const SizedBox(height: 6),
                 Text(
                   'Connect your Airbnb listing',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                     fontSize: 12,
                     color: palette.textMuted,
                   ),
@@ -260,35 +260,11 @@ class _PropertyCardState extends State<_PropertyCard> {
     );
   }
 
+  // Only a card with someone waiting glows; see the palette's glow lists.
   List<BoxShadow> _statusGlow(AppPalette p) {
-    if (widget.hasEmergency) {
-      return [
-        BoxShadow(
-          color: p.danger.withValues(alpha: 0.40),
-          blurRadius: 18,
-          spreadRadius: 2,
-        ),
-      ];
-    }
-    if (widget.hasEscalation) {
-      return [
-        BoxShadow(
-          color: p.warning.withValues(alpha: 0.35),
-          blurRadius: 16,
-          spreadRadius: 2,
-        ),
-      ];
-    }
-    if (widget.activeChatCount > 0) {
-      return [
-        BoxShadow(
-          color: p.success.withValues(alpha: 0.25),
-          blurRadius: 14,
-          spreadRadius: 1,
-        ),
-      ];
-    }
-    return [];
+    if (widget.hasEmergency) return p.glowEmergency;
+    if (widget.hasEscalation) return p.glowNeedsYou;
+    return const [];
   }
 
   @override
@@ -378,23 +354,26 @@ class _PropertyCardState extends State<_PropertyCard> {
                 onTapUp: isReady ? (_) => setState(() => _pressed = false) : null,
                 onTapCancel: isReady ? () => setState(() => _pressed = false) : null,
                 child: AnimatedScale(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 100),
                   curve: AppTheme.standardEasing,
                   scale:
                       _pressed ? AppTheme.pressScale : (_hovered ? 1.012 : 1.0),
-                  child: AnimatedContainer(
+                  child: GlassRim(
+                    radius: 14,
+                    show: !widget.hasEmergency && !widget.hasEscalation,
+                    child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     decoration: BoxDecoration(
-                      color: _hovered
+                      gradient: palette.glassFill(_hovered
                           ? palette.glassTintStrong
-                          : palette.glassTint,
-                      gradient: AppTheme.glassInnerHighlight,
-                      borderRadius: BorderRadius.circular(12),
+                          : palette.glassTint),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: _hovered
-                            ? palette.primaryHover.withValues(alpha: 0.5)
-                            : palette.glassBorderStrong,
-                        width: 1,
+                        color: widget.hasEmergency
+                            ? palette.danger
+                            : widget.hasEscalation
+                                ? palette.hand
+                                : Colors.transparent,
                       ),
                       boxShadow: [
                         ..._statusGlow(palette),
@@ -462,9 +441,9 @@ class _PropertyCardState extends State<_PropertyCard> {
                               children: [
                                 Text(
                                   name,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w400,
+                                  style: GoogleFonts.manrope(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
                                     color: palette.textPrimary,
                                   ),
                                   maxLines: 1,
@@ -508,6 +487,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                         ),
                       ],
                     ),
+                  ),
                   ),
                 ),
               ),
@@ -568,7 +548,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                   const SizedBox(width: 6),
                   Text(
                     'Resume training',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: palette.warning,
@@ -595,7 +575,7 @@ class _PropertyCardState extends State<_PropertyCard> {
             const SizedBox(width: 8),
             Text(
               'Processing…',
-              style: GoogleFonts.inter(fontSize: 12, color: palette.textSecondary),
+              style: GoogleFonts.manrope(fontSize: 12, color: palette.textSecondary),
             ),
           ]),
         ),
@@ -619,7 +599,7 @@ class _PropertyCardState extends State<_PropertyCard> {
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Text(
                 'Re-ingest',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: palette.danger,
@@ -643,7 +623,7 @@ class _PropertyCardState extends State<_PropertyCard> {
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Text(
                 'Resolve conflicts',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: palette.warning,
@@ -685,7 +665,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Text(
                   'Resume Training',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: palette.warning,
@@ -794,7 +774,7 @@ class _CardAction extends StatelessWidget {
   final bool accent;
   final bool highlighted;
   // Warning-color glow for "this needs your attention" (the scrape-link
-  // failsafe) -- same visual language as _StatusBadge's glowAlpha, not a new
+  // failsafe) -- the same "your turn" glow as every other alert, not a new
   // effect. Independent of `highlighted` (the Step 0 hint), which uses the
   // primary color -- the two aren't expected to co-occur, but keeping them
   // separate avoids one silently overriding the other if they ever did.
@@ -822,27 +802,11 @@ class _CardAction extends StatelessWidget {
           color: color.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(8),
           border: highlighted
-              ? Border.all(color: palette.primary, width: 1.5)
+              ? Border.all(color: palette.hand, width: 2)
               : glow
                   ? Border.all(color: palette.warning, width: 1.5)
                   : null,
-          boxShadow: highlighted
-              ? [
-                  BoxShadow(
-                    color: palette.primary.withValues(alpha: 0.30),
-                    blurRadius: 10,
-                    spreadRadius: 1,
-                  ),
-                ]
-              : glow
-                  ? [
-                      BoxShadow(
-                        color: palette.warning.withValues(alpha: 0.35),
-                        blurRadius: 10,
-                        spreadRadius: 1,
-                      ),
-                    ]
-                  : null,
+          boxShadow: highlighted || glow ? palette.glowNeedsYou : null,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -851,7 +815,7 @@ class _CardAction extends StatelessWidget {
             const SizedBox(width: 5),
             Text(
               label,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: color,
@@ -899,7 +863,7 @@ class _Step0Tip extends StatelessWidget {
                 const SizedBox(width: 5),
                 Text(
                   'STEP 0',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.4,
@@ -911,7 +875,7 @@ class _Step0Tip extends StatelessWidget {
             const SizedBox(height: 8),
             SelectableText.rich(
               TextSpan(
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                     fontSize: 12.5, height: 1.5, color: palette.textSecondary),
                 children: [
                   const TextSpan(text: "You've got two shortcuts here — "),
@@ -993,15 +957,13 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    // Status → (label, bg, fg, glowAlpha). glowAlpha == 0 means no glow.
-    // "Active" uses the vapor-blue accent (autopilot signal); Ready uses
-    // bioluminescent mint; emergencies/errors get warm red glow.
-    final (label, bg, fg, glowAlpha) = retrying
-        ? ('Processing', p.accentContainer, p.accent, 0.25)
+    // Status → (label, bg, fg).
+    final (label, bg, fg) = retrying
+        ? ('Processing', p.accentContainer, p.accent)
         : isGhost
-        ? ('Training incomplete', p.warningContainer, p.warning, 0.30)
+        ? ('Training incomplete', p.warningContainer, p.warning)
         : needsAttention
-        ? ('Needs Attention', p.warningContainer, p.warning, 0.35)
+        ? ('Needs Attention', p.warningContainer, p.warning)
         : switch (status) {
       // 'Ingested' is a mid-chain state, not a milestone the host should see
       // as its own word — non-dev auto-merges straight through it, and dev
@@ -1010,28 +972,24 @@ class _StatusBadge extends StatelessWidget {
       'Ingesting' || 'Training' || 'Ingested' || 'Merging' => (
           'Processing',
           p.accentContainer,
-          p.accent,
-          0.25
+          p.accent
         ),
       'Merged' || 'Trained' || 'Resolved' => (
           'Ready',
           p.successContainer,
-          p.success,
-          0.35
+          p.success
         ),
-      'Active' => ('Active', p.accentContainer, p.accent, 0.30),
-      'Conflict_Pending' => ('Conflicts', p.warningContainer, p.warning, 0.35),
+      'Active' => ('Active', p.accentContainer, p.accent),
+      'Conflict_Pending' => ('Conflicts', p.warningContainer, p.warning),
       String s when s.contains('Error') => (
           'Error',
           p.dangerContainer,
-          p.danger,
-          0.40
+          p.danger
         ),
       _ => (
           status.isNotEmpty ? status : 'Unknown',
           p.surfaceAlt,
-          p.textSecondary,
-          0.0,
+          p.textSecondary
         ),
     };
 
@@ -1046,19 +1004,10 @@ class _StatusBadge extends StatelessWidget {
         // else it's used.
         color: Color.alphaBlend(bg, p.surface),
         borderRadius: BorderRadius.circular(100),
-        boxShadow: glowAlpha > 0
-            ? [
-                BoxShadow(
-                  color: fg.withValues(alpha: glowAlpha),
-                  blurRadius: 8,
-                  spreadRadius: 0,
-                ),
-              ]
-            : null,
       ),
       child: Text(
         label,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.manrope(
           fontSize: 10,
           fontWeight: FontWeight.w700,
           color: fg,
@@ -1081,31 +1030,39 @@ class _NeedsYouButton extends StatelessWidget {
     final reason = conv['escalation_reason'] as String?;
     final emergency = reason?.startsWith('emergency_') == true;
     final guest = conv['guestName'] as String? ?? 'Guest';
-    return SizedBox(
-      width: double.infinity,
-      height: 44,
-      child: FilledButton.icon(
-        onPressed: () => onOpenChat(conv['booking_id'] as String),
-        icon: Icon(
-            emergency
-                ? Icons.warning_amber_rounded
-                : Icons.notifications_active_rounded,
-            size: 17),
-        label: Text(
-          '${emergency ? 'Emergency' : 'Needs you'} · $guest',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        style: FilledButton.styleFrom(
-          backgroundColor:
-              emergency ? context.palette.danger : context.palette.warning,
-          foregroundColor: barInk,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          textStyle:
-              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700),
+    final palette = context.palette;
+    // Not a Container: it would inset the child by the border and leave a
+    // 42 px tap target.
+    return DecoratedBox(
+      decoration:
+          palette.alert(emergency: emergency, radius: AppTheme.pillRadius),
+      child: SizedBox(
+        width: double.infinity,
+        height: 44,
+        child: FilledButton.icon(
+          onPressed: () => onOpenChat(conv['booking_id'] as String),
+          icon: Icon(
+              emergency
+                  ? Icons.warning_amber_rounded
+                  : Icons.notifications_active_rounded,
+              size: 17),
+          label: Text(
+            '${emergency ? 'Emergency' : 'Needs you'} · $guest',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.transparent,
+            foregroundColor: palette.textPrimary,
+            iconColor: emergency ? palette.danger : palette.warning,
+            minimumSize: const Size.fromHeight(44),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppTheme.pillRadius)),
+            textStyle:
+                GoogleFonts.manrope(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
         ),
       ),
     );
@@ -1122,20 +1079,21 @@ class _ChatBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: context.palette.success,
+        color: context.palette.surface,
+        border: Border.all(color: context.palette.success),
         borderRadius: BorderRadius.circular(100),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.circle, size: 6, color: Colors.white),
+          Icon(Icons.circle, size: 6, color: context.palette.success),
           const SizedBox(width: 5),
           Text(
             '$count ${count == 1 ? 'chat' : 'chats'}',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: context.palette.success,
             ),
           ),
         ],
@@ -1219,8 +1177,8 @@ class _HeroImageState extends State<_HeroImage> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            palette.primary,
-            palette.background,
+            palette.primaryDark,
+            AppTheme.heroArtEnd,
           ],
         ),
       ),
@@ -1228,7 +1186,7 @@ class _HeroImageState extends State<_HeroImage> {
         child: Icon(
           Icons.home_outlined,
           size: 48,
-          color: Colors.white.withValues(alpha: 0.7),
+          color: AppTheme.onHeroArt.withValues(alpha: 0.7),
         ),
       ),
     );
@@ -1286,8 +1244,10 @@ class _PillPreviewList extends StatelessWidget {
           '+${overflow - hiddenNeedYou} more active',
       ].join(' · ');
       // ClipRect guarantees the pills can never paint over the action row,
-      // even if the height estimate is a pixel off.
+      // even if the height estimate is a pixel off. The clip leaves room at the
+      // sides for a pill's glow.
       return ClipRect(
+        clipper: const GlowRoom(),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1314,7 +1274,7 @@ class _PillPreviewList extends StatelessWidget {
                       more,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.manrope(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
                         color: hiddenNeedYou > 0
