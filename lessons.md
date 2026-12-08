@@ -1450,3 +1450,9 @@ WSL-only tool, since that overstates the restriction and undersells why push spe
 **Global Candidate:** Yes — the gcloud/bq invocation applies to every project on this machine.
 
 ---
+
+## 2026-12-08 — Test fakes keyed on the deployed backend URL wrote real staging data; wsl.exe expands $vars before bash -lc
+**Context:** B3 brand theme screenshots (local release build via `local-serve.ts`) and orchestrator test runs.
+**Discovery:** (1) Playwright fakes matched `env.stagingBackend`, but the local-serve build calls `localhost /api`, so nothing was faked: ~16 real ingest runs, 4 guests, Telegram link codes and an alert-email request hit staging, and the QA host's `notification_email` had to be cleared by SQL. Match fakes on `**/api/**`. (2) `wsl bash -lc '... $t ...'` from Git Bash or PowerShell: wsl.exe expands `$t` (empty) before bash sees it, so loops ran with empty names and "passed" silently. Write the loop in a script file run from PowerShell, or spell each command out. (3) A scenario without an `import.meta.url` main block (e.g. B1) exits 0 doing nothing when run directly: check the output shows `[id] PASS`, never trust the exit code alone. (4) Gemini can wrap a JSON object in a one-element list; `_parse_json_response` now unwraps it (Sentry ALFRED-BACKEND-A broke Train Now on staging).
+**Impact:** fakes on `**/api/**`; script files for loops; read the PASS line; one parse point for every merge JSON.
+**Global Candidate:** Yes — (2) and (3) apply to every WSL project.

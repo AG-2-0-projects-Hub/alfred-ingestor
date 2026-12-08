@@ -8,6 +8,7 @@ index at `_global_lessons/lessons_index.md`.
 
 | Date | Hook | Tags |
 |---|---|---|
+| 2026-12-08 | Fakes keyed on `env.stagingBackend` never match the local-serve build (use `**/api/**`) and wrote real staging data; wsl.exe expands `$vars` in `bash -lc` args (loops ran empty); a scenario with no main block exits 0 doing nothing; Gemini may wrap merge JSON in a list | testing, playwright, fakes, staging, wsl, powershell, gemini, merge, global-candidate |
 | 2026-12-08 | Safety copy can pass every probe (911 31/31) and still be wrong for the likely case (gas = burner left on → "check the stove" first); founder checklists split "You must check" vs "Already checked"; Git Bash rewrites `/home/...` for `wsl bash -l` (use PowerShell), `flutter analyze` exits 1 on infos | orchestrator, safety, emergency, checklist, wsl, git-bash, flutter, global-candidate |
 | 2026-12-08 | `master_json` is free-form: `emergency_contact` can be the host's own phone; judge a number by its whole path, scrub private numbers before the model sees them | master-json, privacy, phone, emergency, gemini, guardrails |
 | 2026-12-08 | Flutter web: `SelectableText` never reaches the accessibility tree (use `widgets/chat_text.dart` MessageText; check with CDP getFullAXTree); scroll again after a retry line is added; `clock.fastForward` clears the stored session seconds late (poll) | playwright, flutter-web, semantics, accessibility, scroll, clock, supabase-auth, testing |

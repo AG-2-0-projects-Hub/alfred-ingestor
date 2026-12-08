@@ -1540,7 +1540,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **action:** first visit on a device that prefers light; save light and reload; open "+ Guest" with the walkthrough not seen, in dark, in light and with reduced motion
 - **host_expected:** first visit dark, saved light kept; the main button and the walkthrough ring are gold; the ring pulses, and does not move under reduced motion; muted text at 4.5:1 or better on sign-in, dashboard and the guest-link tip, both themes
 - **not covered:** how it looks (founder's eyes), a real phone, the other screens' contrast
-- **status:** pending (PASS 2026-12-08 on a local release build against the staging backend; not yet run against the deployed staging frontend)
+- **status:** passing on deployed staging 2026-12-08 (frontend c135348); also D10 and P14 PASS there after B3
 
 ---
 
@@ -1720,7 +1720,8 @@ sections above, then delete the row.
 
 | Date | Commit(s) | Flow | What to assert | Group with |
 |---|---|---|---|---|
-| 2026-12-08 | (uncommitted) | Live updates for properties / conversations / guests (Realtime publication; was messages only, the rest on the 10 s poll) | C16 (passing on staging). PROD: apply `migrations/2026-12-08_realtime_dashboard_tables.sql` at the merge, then re-run C16 against prod data only if a prod QA host exists | C16 |
+| 2026-12-08 | (uncommitted) | Train Now: merge survives Gemini wrapping its JSON in a list (Sentry ALFRED-BACKEND-A) | `_tests/merge_parse.py` offline 18/18; B1 real training PASS on staging rev 00065-pfh (Conflict_Pending after 81 s) | B1 |
+| 2026-12-08 | ba69bd9 | Live updates for properties / conversations / guests (Realtime publication; was messages only, the rest on the 10 s poll) | C16 (passing on staging). PROD: apply `migrations/2026-12-08_realtime_dashboard_tables.sql` at the merge, then re-run C16 against prod data only if a prod QA host exists | C16 |
 | 2026-12-08 | bf37d68 | Gas alert calmer: stove check first, 911 recommended, fixed line only when Alfred will not answer, host's own emergency instructions in every danger reply; round 3: trapped / cannot get out, gas valve step, electrical/grease/smoke fire advice, small vs big fire, softer medical wording, new fire phrases | C15 (passing on deployed staging, rev 00064-mmz); `_tests/emergency_safety.py` offline; real-model probe. By hand: gas message from Telegram/WhatsApp, Alfred answering and chat with the host | C15 |
 | 2026-12-08 | (uncommitted) | Follow-ups: emergency replies, failed host send, chat text for screen readers | C14, C15 (automated, pending the staging run); `_tests/emergency_safety.py` offline. By hand: gas message from Telegram/WhatsApp after the backend deploy; a screen reader reads a chat | C13 |
 | 2026-12-08 | (uncommitted) | P0 batch: needs-you button, load error, broken guest link, failed send, hand-over wording, 12 h sign-out, `/host-panel` removed, readable message bars | D10, C13, A9 (automated, pending the staging run); `_tests/guest_notices.py` offline. By hand: green/red message bars read with dark words in both themes; voice-upload failure keeps the take; Telegram/WhatsApp wording after the backend deploy | C11 |

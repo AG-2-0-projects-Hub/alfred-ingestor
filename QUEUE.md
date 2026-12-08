@@ -20,7 +20,19 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       gas test. Plan: _Context/FIX_FOLLOWUPS_PLAN_2026-12-08.md.
 - [x] ~~🟠 **Host's failed reply is lost**~~ — DONE 2026-12-08 (bbd8fdf): bubble stays with "Not sent · Tap to retry".
 - [x] ~~🟡 **Chat messages invisible to screen readers**~~ — DONE 2026-12-08 (bbd8fdf), guest + both host chats.
-- [ ] 🔴 **Gas alert is too intense; first step should be "check the stove"** (founder, 2026-12-08, after
+- [ ] 🟡 **Emergency wording leftovers** (after bf37d68, probe 2026-12-08): rarely skips the gas-valve step;
+      one "Recommend closing the valve" grammar slip; a host note saying "immediately" is passed on verbatim;
+      German gas not caught by the phrase check; the web-search second prompt's SAFETY lacks the "incendio =
+      big fire" and "never water" lines (not seen failing, not tested alone).
+      touches: backend/services/gemini_messenger.py, backend/services/emergency.py
+- [x] ~~🟡 **Dashboard live updates rely on the 10 s poll**~~ — DONE on staging 2026-12-08 (founder CONFIRM):
+      `migrations/2026-12-08_realtime_dashboard_tables.sql`, C16 passing; PROD at the merge. (found 2026-12-08, verified on staging): the
+      `supabase_realtime` publication holds only `messages`, so `conversations`/`properties` changes (a chat
+      turning red, a new chat) reach the dashboard only on its poll. Decide whether to add the two tables
+      (RLS check first; staging then prod at a merge).
+      touches: migrations/, frontend/lib/screens/dashboard_screen.dart
+- [x] ~~🔴 **Gas alert is too intense; first step should be "check the stove"**~~ — DONE 2026-12-08 on staging
+      (bf37d68, backend rev 00064-mmz), plus fire/trapped/intruder advice after Protección Civil. (founder, 2026-12-08, after
       testing on staging). Most gas smells are a burner left on without a flame, which the guest can fix
       themselves. Founder approved 2026-12-08; handoff `_Context/HANDOFF_FIX_GAS_TONE.md`:
       (1) for gas, Alfred's reply leads with the practical check: is a burner on without a flame → turn it
