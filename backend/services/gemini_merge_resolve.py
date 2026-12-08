@@ -27,7 +27,11 @@ def _fill(template: str, **kwargs: str) -> str:
 
 
 def _parse_json_response(text: str) -> dict:
-    """Strip an optional markdown code fence then parse JSON."""
+    """Strip an optional markdown code fence then parse JSON into one object.
+
+    Gemini sometimes wraps the object in a one-element list (Sentry ALFRED-BACKEND-A):
+    unwrap it. Anything else that is not an object raises JSONDecodeError, so every
+    caller handles it like malformed JSON."""
     stripped = text.strip()
     if stripped.startswith("```"):
         first_newline = stripped.find("\n")
@@ -35,7 +39,12 @@ def _parse_json_response(text: str) -> dict:
             stripped = stripped[first_newline + 1:]
         if stripped.endswith("```"):
             stripped = stripped[:-3].rstrip()
-    return json.loads(stripped)
+    result = json.loads(stripped)
+    if isinstance(result, list) and len(result) == 1:
+        result = result[0]
+    if not isinstance(result, dict):
+        raise json.JSONDecodeError(f"expected a JSON object, got {type(result).__name__}", stripped, 0)
+    return result
 
 
 # ── Merger prompts (verbatim from implementation_plan_merger_resolver.md) ─────
@@ -992,7 +1001,7 @@ async def _extract_universal_fields(
             response_schema=UNIVERSAL_FIELDS_SCHEMA,
         ),
     )
-    result = json.loads(response.text)
+    result = _parse_json_response(response.text)
     source_text = f"{scraped_markdown or ''}\n{ingested_markdown or ''}"
     result = _guard_coordinates(result, scraped_markdown or "", source_text)
     result = _verify_grounded_strings(result, source_text, nickname or "")
