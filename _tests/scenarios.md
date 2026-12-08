@@ -648,6 +648,16 @@ unautomated ones manually before a `staging → main` merge.
 - **last_tested:** 2026-12-08 — gas-tone fix (stove first, 911 recommended, fixed line only when Alfred will not answer): PASS on deployed staging (backend rev 00063-c84); after emergency wording round 3 (trapped, gas valve, fire size rules, softer medical, new fire phrases) PASS on rev 00064-mmz
 - **status:** passing on deployed staging 2026-12-08 (backend rev 00064-mmz, gas-tone fix + emergency wording round 3, uncommitted); by-hand Telegram/WhatsApp leg still open
 
+### C16. Dashboard tables reach the host live, and nobody else
+- **id:** realtime-live-01
+- **touches:** `migrations/2026-12-08_realtime_dashboard_tables.sql` (supabase_realtime publication), RLS on `properties` / `conversations` / `guests`, every `.stream()` on those tables in `frontend/lib`
+- **layer:** 2 — `_tests/runner/scenarios/c16.ts` (API + Supabase Realtime, staging)
+- **setup:** throwaway guests (QA-C16-…) on the QA property; the property's own name is written back unchanged
+- **action:** host, another guest's JWT and the bare anon key subscribe; a chat turns red, a guest is added, the property row changes; then the other guest's own chat changes
+- **host_expected:** each change reaches the host within 5 s (measured 0-400 ms); the other guest and anon hear nothing; the other guest does hear its own chat
+- **last_tested:** 2026-12-08 — FAIL before the migration (no event within 5 s: the 10 s poll), PASS after it on staging
+- **status:** passing on staging 2026-12-08 (migration applied to staging only; PROD at the merge)
+
 ---
 
 ## D. Dashboard real-time
@@ -1696,7 +1706,8 @@ sections above, then delete the row.
 
 | Date | Commit(s) | Flow | What to assert | Group with |
 |---|---|---|---|---|
-| 2026-12-08 | (uncommitted) | Gas alert calmer: stove check first, 911 recommended, fixed line only when Alfred will not answer, host's own emergency instructions in every danger reply; round 3: trapped / cannot get out, gas valve step, electrical/grease/smoke fire advice, small vs big fire, softer medical wording, new fire phrases | C15 (passing on deployed staging, rev 00064-mmz); `_tests/emergency_safety.py` offline; real-model probe. By hand: gas message from Telegram/WhatsApp, Alfred answering and chat with the host | C15 |
+| 2026-12-08 | (uncommitted) | Live updates for properties / conversations / guests (Realtime publication; was messages only, the rest on the 10 s poll) | C16 (passing on staging). PROD: apply `migrations/2026-12-08_realtime_dashboard_tables.sql` at the merge, then re-run C16 against prod data only if a prod QA host exists | C16 |
+| 2026-12-08 | bf37d68 | Gas alert calmer: stove check first, 911 recommended, fixed line only when Alfred will not answer, host's own emergency instructions in every danger reply; round 3: trapped / cannot get out, gas valve step, electrical/grease/smoke fire advice, small vs big fire, softer medical wording, new fire phrases | C15 (passing on deployed staging, rev 00064-mmz); `_tests/emergency_safety.py` offline; real-model probe. By hand: gas message from Telegram/WhatsApp, Alfred answering and chat with the host | C15 |
 | 2026-12-08 | (uncommitted) | Follow-ups: emergency replies, failed host send, chat text for screen readers | C14, C15 (automated, pending the staging run); `_tests/emergency_safety.py` offline. By hand: gas message from Telegram/WhatsApp after the backend deploy; a screen reader reads a chat | C13 |
 | 2026-12-08 | (uncommitted) | P0 batch: needs-you button, load error, broken guest link, failed send, hand-over wording, 12 h sign-out, `/host-panel` removed, readable message bars | D10, C13, A9 (automated, pending the staging run); `_tests/guest_notices.py` offline. By hand: green/red message bars read with dark words in both themes; voice-upload failure keeps the take; Telegram/WhatsApp wording after the backend deploy | C11 |
 | 2026-12-07 | (uncommitted) | Phone alerts (web push), backend: `/api/push/*` + third channel in the host escalation alert | A real escalation reaches a subscribed phone with guest name · property + reason only; expired device row is removed; a push failure never affects Telegram/email. Offline: `_tests/web_push.py` 63/63 (incl. only known push services accepted). Needs step B (switch) for the live check | Host escalation alert names the guest |
