@@ -14,14 +14,29 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
-- [ ] 🔴 **Alfred claims it alerted "emergency contacts" (safety; founder approved as next fix, 2026-12-08).**
-      Found in the P0 batch repro: after a gas-smell message Alfred replied "I am alerting host Ilse and
-      emergency contacts right now". Nothing contacts emergency contacts; the phrase is not in our code
-      (model-invented). Fix: Alfred only ever says the host was alerted, and tells the guest to call
-      911 (local emergency number) for danger. Prompt + guardrail check, FIX_VERIFY, real-chat test.
-      Investigation (step session, 2026-12-08): 3/16 replies claimed contacting others; gas leak gave no
-      emergency number 0/4 times. Details at the end of _Context/FIX_P0_BATCH_PLAN_2026-12-08.md.
-      touches: backend/services/gemini_client.py, backend/services/gemini_messenger.py, backend/services/guardrails.py
+- [x] ~~🔴 **Alfred claimed it alerted "emergency contacts"; silent on danger while with the host**~~ — DONE
+      2026-12-08 on staging (bbd8fdf, backend rev 00062): fixed 911 line + local numbers from the home's data,
+      only the host claimed, host phone hidden from the model. Open: founder's real-phone Telegram/WhatsApp
+      gas test. Plan: _Context/FIX_FOLLOWUPS_PLAN_2026-12-08.md.
+- [x] ~~🟠 **Host's failed reply is lost**~~ — DONE 2026-12-08 (bbd8fdf): bubble stays with "Not sent · Tap to retry".
+- [x] ~~🟡 **Chat messages invisible to screen readers**~~ — DONE 2026-12-08 (bbd8fdf), guest + both host chats.
+- [ ] 🔴 **Gas alert is too intense; first step should be "check the stove"** (founder, 2026-12-08, after
+      testing on staging). Most gas smells are a burner left on without a flame, which the guest can fix
+      themselves. Founder approved 2026-12-08; handoff `_Context/HANDOFF_FIX_GAS_TONE.md`:
+      (1) for gas, Alfred's reply leads with the practical check: is a burner on without a flame → turn it
+      off; open windows; no switches or flames; if the smell is strong or stays, leave and call 911 from
+      outside (+ local numbers);
+      (2) the fixed safety line only when Alfred will NOT answer (chat with host, model down, rate-limited,
+      not trained), not stacked on Alfred's own reply;
+      (3) calmer, danger-specific wording for the fixed line (gas version carries the stove check).
+      FIX_VERIFY, real-model probe re-run, C15 updated. Fresh step session.
+      touches: backend/services/emergency.py, backend/routers/messages.py, backend/services/gemini_messenger.py
+- [ ] 🟡 **Alert UI + "Alfred is active" pill indicator**: moved into B3 (`_Context/HANDOFF_B3_BRAND_THEME.md`).
+      touches: frontend/lib/widgets/property_card.dart, frontend/lib/widgets/property_detail_drawer.dart
+- [ ] 🟡 **Should Alfred pass on medicine instructions from the host's notes?** (found 2026-12-08: scorpion
+      sting → "take a tablet from the kit"). Now: 911/clinic first, then quotes the note as the host's, never
+      its own advice (founder approved). Revisit with real hosts if the notes themselves are risky.
+      touches: backend/services/gemini_messenger.py
 
 - [ ] 🔴 **Email moved to Brevo: staging works, prod still down** (SendGrid's 60-day trial ended; founder
       received a real Brevo alert on 2026-12-07). Left: (1) set `BREVO_API_KEY` on prod `alfred-backend` BEFORE

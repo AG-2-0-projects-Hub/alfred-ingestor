@@ -219,6 +219,8 @@ components:
 
 ## Overview
 
+> **Name update (decided 2026-12-07):** the public brand is now **Larium** and the in-product butler is **James** (replacing Mayordommo and Alfred). Colours, type, the lit-doorway mark (no letters) and every rule below stay; only the wordmark text, the butler's name and copy change. Where this file says "Mayordommo" or "Alfred", read Larium and James. The full text rename happens with the C2 strings pass.
+
 Mayordommo is the public brand of an AI concierge that answers vacation-rental guests on WhatsApp, Telegram or the web and calls the host in only when it matters. The in-product butler is **Alfred** ("he"). The visual world is a lamp left on at night: a deep aubergine canvas, one warm light, and calm, plain-spoken type. The core metaphor is the **threshold**: someone is home and the light is on. The logo is a lit doorway (an arch with a gold door floating over its own reflection), never a letter or monogram.
 
 Pages follow one structure: a **night hero** (`{colors.canvas}`) with the lit-doorway photography and a clean left-hand space for the headline, then **bone sections** (`{colors.light-canvas}`) for calm explanation, with the same logic and no glow. Every measured competitor site uses a light canvas; the dark-first hero is a deliberate code-break (IDENTITY.md §9).
@@ -302,6 +304,17 @@ Alfred is a small **pixel-art butler** (a drawn character, not a robot or an AI 
 - **Cards and windows:** Plum Glass card on Aubergine with the purple glow (dark); Bone Light card with the faint purple outline (light).
 - **Chat:** guest messages on Plum Glass; Alfred's on Amethyst; a gold "step in" pill when a person is needed.
 - **Logo and nav:** full mark at 40px and above (`logo/mayordommo-mark-*.svg`), flat mark below that and as the favicon; leave clear space under the logo so the reflection ends before the letters.
+
+## The next step is always obvious (LOCKED 2026-12-07, app UI)
+
+The host should never wonder what to press. Every screen and dialog is checked against these rules (B1 audit, B3/C1 build):
+
+- **One primary action per view: the next step.** It is the gold button (`button-primary`). Everything else is secondary (lilac outline) or a text link. A needs-you hand-off action outranks any other primary on that view.
+- **Blocked is explained, never silent.** If the next step can't run yet, its button stays visible but disabled, with a one-line reason next to it (what's missing and how to fix it).
+- **Empty and first-run states point at the next step:** one short sentence plus the gold button. The walkthrough highlight puts a gold glow on the exact button to press (pulse 2.2 s, stops under reduced motion).
+- **Reachable on a phone without scrolling:** when content is long, the primary action sits in a sticky bottom bar.
+- **Every control answers:** hover (desktop), pressed feedback within 100 ms (slight darken or scale 0.98), a visible 2px Lilac focus ring, a busy state while working (the button shows progress and can't be pressed twice).
+- **Confirm where the eye is:** success and errors appear next to the thing that changed, in plain words, not only as a passing toast. Destructive actions ask first or offer undo.
 
 ## Imagery and motion
 

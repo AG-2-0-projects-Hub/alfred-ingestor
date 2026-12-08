@@ -8,6 +8,7 @@ index at `_global_lessons/lessons_index.md`.
 
 | Date | Hook | Tags |
 |---|---|---|
+| 2026-12-08 | Safety copy can pass every probe (911 31/31) and still be wrong for the likely case (gas = burner left on → "check the stove" first); founder checklists split "You must check" vs "Already checked"; Git Bash rewrites `/home/...` for `wsl bash -l` (use PowerShell), `flutter analyze` exits 1 on infos | orchestrator, safety, emergency, checklist, wsl, git-bash, flutter, global-candidate |
 | 2026-12-08 | `master_json` is free-form: `emergency_contact` can be the host's own phone; judge a number by its whole path, scrub private numbers before the model sees them | master-json, privacy, phone, emergency, gemini, guardrails |
 | 2026-12-08 | Flutter web: `SelectableText` never reaches the accessibility tree (use `widgets/chat_text.dart` MessageText; check with CDP getFullAXTree); scroll again after a retry line is added; `clock.fastForward` clears the stored session seconds late (poll) | playwright, flutter-web, semantics, accessibility, scroll, clock, supabase-auth, testing |
 | 2026-12-08 | Uncaught Playwright errors print request headers (session token leaked to a tool log): one-line error handlers + log the session out at cleanup; cheap-model (Qwen) critiques: triage all or sample the unreviewed rest (found 2 missed, 1 invented) | secrets, playwright, token, qwen, openrouter, ux-audit |

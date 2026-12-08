@@ -632,8 +632,8 @@ unautomated ones manually before a `staging → main` merge.
 - **action:** on the alert-link page and in the dashboard pop-up, block the host's send, press Enter, then tap retry; open the guest chat and block one send there on a short screen
 - **host_expected:** the reply stays with "Not sent · Tap to retry" fully above the reply box; retry stores it exactly once and the line goes
 - **both_expected:** guest, host and system lines are in the browser's accessibility tree
-- **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); not yet run on deployed staging
-- **status:** pending
+- **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); PASS on deployed staging (bbd8fdf, backend rev 00062)
+- **status:** passing — deployed staging 2026-12-08 (bbd8fdf)
 
 ### C15. A guest in danger is told to call 911 in every chat state; the host is told it is an emergency
 - **id:** guest-danger-01
@@ -645,8 +645,8 @@ unautomated ones manually before a `staging → main` merge.
 - **host_expected:** the chat turns Emergency and the alert is marked 🚨
 - **offline:** `backend/venv/bin/python _tests/emergency_safety.py` (every chat state and channel, local numbers, host phone hidden)
 - **by hand:** the same gas message from Telegram and WhatsApp on a real phone
-- **last_tested:** 2026-12-08 — run against the OLD staging backend it fails on the first check (no reply while with the host), as it should
-- **status:** pending
+- **last_tested:** 2026-12-08 — run against the OLD staging backend it fails on the first check (no reply while with the host), as it should; PASS on deployed staging (backend rev 00062)
+- **status:** passing on deployed staging 2026-12-08 (backend rev 00062); by-hand Telegram/WhatsApp leg still open
 
 ---
 

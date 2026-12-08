@@ -1,7 +1,7 @@
 # Alfred / HostWhisperer — Launch Roadmap
 
 **Version:** 2.1
-**Created:** 2026-06-30 · **Updated:** 2026-12-03 (**v2.1:** launch stages (pre-beta → beta → Gamma → public), beta onboarding by 7 Jan, gap tasks added (tester recruitment, budget alerts, success scorecard, host support, beta terms), lawyer review moved to before Gamma, Mexican IVA flagged for billing.) · (**v2.0: dated launch sprint to 2026-12-31 added as §0** — 10-host Mexico beta on autopilot, ES/EN UI, brand restyle + PWA + UX audit before launch, GDPR-grade legal, landing + email, cost telemetry, agentic OS. Audit behind it: `_Context/Launch_Readiness_Audit_2026-12-03.md`. §1-§11 below are kept as the detailed track backlog; where they disagree with §0, §0 wins.) · Prior: 2026-07-17 (**Batch 6 complete + 2nd merge to prod** — **Cloud Build trigger `deploy-prod-on-main` created and validated**: the 2nd `staging→main` merge (PR #4) auto-deployed prod on the trigger's first real fire (prod backend rev **00018** + scraper **00003**). **Telegram-504 fixed** (cold-start Vertex 429 backoff stacking past 45s → shorter jittered backoff + keep-warm ping) and the scraper's last raw Gemini call got the 429 retry. Staging Vercel renamed → `alwaysalfred-staging.vercel.app`. See `_Context/session-digest.md`.) · Prior: 2026-07-16 (**THE FLIP shipped** — merged `staging→main` (PR #3), tagged **`v1.0.0-beta.1`**, prod on `main`, old Render prod retired; **staging moved to Cloud Run** (platform parity); env-parity probe caught + fixed a live prod RLS gap. See `_Context/session-digest.md`.) · Prior: 2026-07-12 (**infra cutover executed** — DB split into a fresh prod Supabase project + backend/scraper migrated to **Cloud Run**, prod isolated on its own GCP project / Telegram bot / Gemini key; full multimodal (Alfred sees images + hears voice) shipped. Gate 1 (staging) **passed**; Gate 2 (new-prod e2e) pending → then `staging→main`. Two new 🔴 M1 items added: **staging/prod platform parity** + **CI/CD trigger on `main`**. See `_Context/session-digest.md`)
+**Created:** 2026-06-30 · **Updated:** 2026-12-07 (A9 phone alerts by web push shipped to staging.) · 2026-12-03 (**v2.1:** launch stages (pre-beta → beta → Gamma → public), beta onboarding by 7 Jan, gap tasks added (tester recruitment, budget alerts, success scorecard, host support, beta terms), lawyer review moved to before Gamma, Mexican IVA flagged for billing.) · (**v2.0: dated launch sprint to 2026-12-31 added as §0** — 10-host Mexico beta on autopilot, ES/EN UI, brand restyle + PWA + UX audit before launch, GDPR-grade legal, landing + email, cost telemetry, agentic OS. Audit behind it: `_Context/Launch_Readiness_Audit_2026-12-03.md`. §1-§11 below are kept as the detailed track backlog; where they disagree with §0, §0 wins.) · Prior: 2026-07-17 (**Batch 6 complete + 2nd merge to prod** — **Cloud Build trigger `deploy-prod-on-main` created and validated**: the 2nd `staging→main` merge (PR #4) auto-deployed prod on the trigger's first real fire (prod backend rev **00018** + scraper **00003**). **Telegram-504 fixed** (cold-start Vertex 429 backoff stacking past 45s → shorter jittered backoff + keep-warm ping) and the scraper's last raw Gemini call got the 429 retry. Staging Vercel renamed → `alwaysalfred-staging.vercel.app`. See `_Context/session-digest.md`.) · Prior: 2026-07-16 (**THE FLIP shipped** — merged `staging→main` (PR #3), tagged **`v1.0.0-beta.1`**, prod on `main`, old Render prod retired; **staging moved to Cloud Run** (platform parity); env-parity probe caught + fixed a live prod RLS gap. See `_Context/session-digest.md`.) · Prior: 2026-07-12 (**infra cutover executed** — DB split into a fresh prod Supabase project + backend/scraper migrated to **Cloud Run**, prod isolated on its own GCP project / Telegram bot / Gemini key; full multimodal (Alfred sees images + hears voice) shipped. Gate 1 (staging) **passed**; Gate 2 (new-prod e2e) pending → then `staging→main`. Two new 🔴 M1 items added: **staging/prod platform parity** + **CI/CD trigger on `main`**. See `_Context/session-digest.md`)
 **Owner:** Founder (decision-maker + direction) · Execution: AG agents (Claude Code / Gemini)
 **Status:** Active — pre-closed-beta
 **Structure:** §0 = dated launch sprint (source of truth until 2026-12-31). §1-§11 = workstream tracks × milestones, the detailed backlog.
@@ -44,7 +44,7 @@ B9).** Measured over 4 consecutive weeks after onboarding:
 built for more languages later (DE/IT/NL/PT) · brand restyle + PWA + full UX audit **before**
 launch · agent may deploy fixes to prod **only after the founder's explicit approval**, with no
 manual deploy work for the founder · GDPR applies (EU business) plus Mexico's LFPDPPP.
-**Still open:** product name (wants "Alfred" in it; "Mayordommo" not final) → domain · pricing
+**Name decided 2026-12-07:** **Larium** (platform) + **James** (in-product butler, replaces Alfred); see `_Context/NAME_SCREENING_LARIUM_2026-12-07.md`. **Still open:** domain · trademark attorney check · pricing
 (D3) · billing path (D8). The always-on agentic OS is split out as its own January project.
 
 **Key rule for the build phase:** every screen is touched **once**: string extraction (i18n),
@@ -58,18 +58,19 @@ brand token layer go first so the slices are mechanical.
 | A1 | "Alfred knows the dates" (parallel session) → staging | Claude | 3-5 Dec | ● |
 | A2 | Scraper safety-fact drop + small backend bugs + `/start`/WA throttle (FIX_VERIFY) | Claude | 5-8 Dec | ● |
 | A3 | Prod merge #1: B + C + waitlist backend, prod migrations first, promote QA rows | You approve, Claude preps | 8-9 Dec | ● |
-| A4 | Name decision ("Alfred…") + trademark (EUIPO/DPMA/IMPI) + domain check → buy domain | You decide, Claude researches | 3-10 Dec | ● blocks landing/email |
+| A4 | Name: ✅ **decided 7 Dec: Larium + James** (screening in `_Context/NAME_SCREENING_LARIUM_2026-12-07.md`; larium.com taken/parked, .ai/.app/.mx look free). Still owed: buy the domain (you) + trademark attorney check (IMPI/EUIPO/USPTO) | You decide, Claude researches | 3-10 Dec | ◐ |
 | A5 | Design the minimal cloud autopilot for the beta (alerts → agent prepares fix on staging → you approve with one tap → existing Cloud Build deploys prod); runs fully in the cloud, PC off | Claude, you approve | 4-6 Dec | ● |
 | A6 | Cost telemetry v1: log Vertex token usage per call → property/conversation (data accrues from now) | Claude | 7-10 Dec | ● |
 | A7 | Pre-beta: 2nd tester (founder's sister) onboarded; both testers' feedback logged into B1 | You + Claude | 3-10 Dec | ● |
 | A8 | GCP/Vertex budget alerts + spend cap (a billing block has happened before) | Claude, you set the amount | 5-8 Dec | ● |
+| A9 | Phone alerts by web push (Android Chrome, app closed): ✅ **staging 7 Dec** (`0d3d769`, founder's Android test 7/7). Prod at the next merge: migration + prod VAPID key (CONTEXT.md Pending). iPhone needs Add to Home Screen (untested) | Claude, you test | 7 Dec | ● |
 
 ### Phase B: foundations (8-15 Dec)
 | # | Task | Owner | Dates | Vital |
 |---|---|---|---|---|
-| B1 | UX audit: Playwright baseline of every screen (desktop + mobile), `impeccable` audit, your click-through → P0-P3 list | Claude + you | 8-11 Dec | ● |
+| B1 | UX audit: Playwright baseline of every screen (desktop + mobile), `impeccable` audit, your click-through → P0-P3 list. Target look: `landing/_preview/webapp-mockup.html` (style only; today's app structure wins where they differ) | Claude + you | 8-11 Dec | ● |
 | B2 | i18n plumbing: `flutter_localizations` + ARB files, locale picker (ES/EN, saved per user), backend language passthrough | Claude | 10-13 Dec | ● |
-| B3 | Brand token layer: `app_theme.dart` + `GlassPanel` root fix | Claude | 12-14 Dec | ● |
+| B3 | Brand token layer: `app_theme.dart` + `GlassPanel` root fix. Source: `brand-assets/DESIGN.md` (incl. its LOCKED glass + ambient section), `tokens.json`, `palette.md` | Claude | 12-14 Dec | ● |
 | B4 | Legal drafts: ToS, privacy policy (GDPR + LFPDPPP), Aviso blanks, Impressum, AI disclaimer, sub-processor list, versioned consent at signup | Claude drafts, you fill facts | 8-14 Dec | ● |
 | B5 | Legal without a lawyer (no budget yet, decided 2026-12-03): German texts (Impressum, Datenschutzerklärung) from a legal-text service, e.g. IT-Recht Kanzlei from €5.90/month (shop-oriented: check SaaS coverage before buying) or eRecht24's free Impressum generator; Claude drafts the rest + a one-page **beta tester agreement** (free until a set date, no warranty, data use, founder price after). Lawyer review moves to before Gamma / paid launch | Claude + you | 10-14 Dec | ● |
 | B6 | Security: 4 key rotations, 2FA on every vendor, backup restore test, prod Supabase advisors, `security-review` | Claude + you | 10-15 Dec | ● |
@@ -80,8 +81,8 @@ brand token layer go first so the slices are mechanical.
 ### Phase C: build (14-23 Dec)
 | # | Task | Owner | Dates | Vital |
 |---|---|---|---|---|
-| C1 | Screen slices: i18n strings + restyle + PWA layout + audit fixes, one screen at a time | Claude, you check each | 14-22 Dec | ● |
-| C2 | Spanish (MX) translations of every string + your read-through | Claude + you | 17-21 Dec | ● |
+| C1 | Screen slices: i18n strings + restyle + PWA layout + audit fixes, one screen at a time, against `webapp-mockup.html` + `DESIGN.md` (Alfred mascot states: `landing/_preview/alfred-states.html`) | Claude, you check each | 14-22 Dec | ● |
+| C2 | Spanish (MX) translations of every string + rename the butler Alfred → James (UI strings, backend prompts, guest welcome) and the brand → Larium + your read-through | Claude + you | 17-21 Dec | ● |
 | C3 | Troubleshooting agent + approve-then-deploy flow (per A5 decision) | Claude | 15-19 Dec | ● |
 | C4 | Landing final: new name, domain, legal pages, self-hosted fonts, QA gate (Track 5 GATE) | Claude, you approve | 16-22 Dec | ● |
 | C5 | Email: domain SPF/DKIM/DMARC, sender switch; waitlist welcome + beta-invite + onboarding sequence (ES) | Claude drafts, you approve | 18-23 Dec | ● |
@@ -173,7 +174,7 @@ Resolved decision (2026-06-30):
 | **Alfred** | The **engine / assistant persona** — the AI guests and hosts talk to. Internal + in-product. |
 | **HostWhisperer** | The **public product & company brand** — landing page, marketing, billing, domain. |
 
-The HostWhisperer brand identity already exists (see `_Context/Design inspo/Brand_ID_guidelines.md`): ethereal glassmorphism, deep obsidian canvas, AI-aurora mesh gradients, "the Invisible Proxy" persona. Product UI and landing both build against that guide.
+*(History, superseded: product UI and landing now build against `brand-assets/DESIGN.md`, not this guide.)* The HostWhisperer brand identity already exists (see `_Context/Design inspo/Brand_ID_guidelines.md`): ethereal glassmorphism, deep obsidian canvas, AI-aurora mesh gradients, "the Invisible Proxy" persona.
 
 > **Tagline anchor:** "Give yourself the gift of time."
 
@@ -475,7 +476,7 @@ We are effectively at **Phase 6 of 7** of the V1 build. Remaining work is **hard
 
 | # | Decision / blocker | Gates | Status |
 |---|---|---|---|
-| D1 | Product name + domain + handles | Brand, landing, email | **Open (reopened 2026-12-03)** — HostWhisperer was replaced by Mayordommo (2026-10-02), which is now not final either; founder wants a name with "Alfred" in it. Deadline 10 Dec (§0 A4). **2026-12-04:** the Mayordommo colours stay whatever the name; only the logo/wordmark (and the PWA icons) wait on the name, so B3/C1 can start before it. |
+| D1 | Product name + domain + handles | Brand, landing, email | **Decided 2026-12-07: Larium (platform) + James (butler).** Colours, logo mark (lit doorway, no letters) and type stay; only the wordmark text and copy change. Domain + attorney check still open. |
 | D2 | WhatsApp channel path | Beta channel (pulled to WA-first) | ✅ **DECIDED + BUILT 2026-07-20** — **shared Alfred number + Meta Cloud API direct** (no BSP; Telnyx is the **number vendor only**). Channel built as a port of the native Telegram channel and **deployed to staging (rev 00006)**, running on Meta's **test WABA**; 49 offline tests pass. Full Business Verification **deferred** (unverified WABA fine for beta). **Remaining:** founder's Meta webhook config → e2e → the real **+52** number for prod (blocked on Telnyx MX, which needs their manual "Request Numbers" form). Second Meta App for prod when that number lands. |
 | D3 | Pricing model + free-trial vs freemium | M3 monetization; beta→paid | Open |
 | D4 | EU guests / GDPR scope (drives DPA, consent ops, cookie law) | Privacy M1/M2 | ✅ **Decided 2026-12-03** — GDPR applies (the operator is a German Kleinunternehmer, an EU business), plus Mexico's LFPDPPP for the Mexican beta. `learning_events` lawful basis + retention still to set in the privacy policy (§0 B4). |

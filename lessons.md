@@ -3,6 +3,12 @@ _Discoveries logged here during sessions. Global candidates flagged for promotio
 
 ---
 
+## 2026-12-08 — Orchestrator: green tests are not "done" for safety wording; checklists must say what is already verified
+**Context:** Main Orchestrator trial. The P0 batch and the emergency follow-ups were verified on deployed staging (all scenarios PASS), then the founder tested them.
+**Discovery:** (1) The emergency fix passed every check (911 in 31/31 danger runs) and was still wrong for the real case: a gas smell is usually a burner left on, so the first step is "check the stove", and an automatic "call 911 now, do not wait" stacked on Alfred's own reply felt alarming. The probe measured presence of 911, not whether the advice fit the most likely situation. (2) The founder's 8-item staging checklist had only 1 item that truly needed them (Telegram/WhatsApp on a real phone); the rest were already covered by scenarios. (3) Driving WSL from the Bash tool: Git Bash rewrites `/home/...` arguments to `C:/Program Files/Git/home/...` (use the PowerShell tool for `wsl bash -l /home/...`), and `flutter analyze` exits 1 on info-only notes, so a `set -e` script stops there (`|| true`).
+**Impact:** For safety copy, ask "what is the most likely real cause, and what should the guest do first?" before writing the FMEA, and put the proposed wording in front of the founder before a probe run decides it. Every founder checklist is split into "You must check" (first) and "Already checked (how)" (memory `feedback_checklist_mark_verified_vs_manual`, also written into the B3 and gas handoffs).
+**Global Candidate:** Yes (checklist split and the safety-wording question apply to any project).
+
 ## 2026-12-08 — master_json is free-form: a field's name does not say whose phone number it holds
 **Context:** Emergency follow-up: giving a guest the home's local emergency numbers.
 **Discovery:** On 17 trained staging homes the same facts sit under many different keys, and the "universal" `emergency_contact` string is the gate guard on 3 homes and the host's own private phone on 1. The model handed out the host's phone in 2 of 29 probe runs.
