@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../utils/relative_time.dart';
 import '../utils/chat_system_messages.dart';
 import '../widgets/aurora_background.dart';
+import '../widgets/chat_text.dart';
 import '../widgets/guest_stay_panel.dart';
 
 enum _EscalationState { none, active, resolved }
@@ -38,6 +39,8 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
   bool _noAccess = false;
   bool _loadFailed = false;
   List<Map<String, dynamic>> _messages = [];
+  // The host's replies the server has not confirmed yet: sending, or failed.
+  final List<Map<String, dynamic>> _outbox = [];
   String _mode = 'autopilot';
   String? _escalationReason;
   bool _isSending = false;
@@ -224,7 +227,10 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
         .order('created_at', ascending: true)
         .listen((data) {
           if (mounted) {
-            setState(() => _messages = data);
+            setState(() {
+              _messages = data;
+              pruneSent(_outbox, data, 'host');
+            });
             _scrollToBottom();
             // Auto-switch to intervene when an escalated AI message arrives
             if (_mode == 'autopilot' &&
@@ -324,25 +330,26 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
     }
   }
 
-  Future<void> _sendHostMessage() async {
-    final text = _hostController.text.trim();
+  Future<void> _sendHostMessage({Map<String, dynamic>? retry}) async {
+    final text =
+        retry == null ? _hostController.text.trim() : retry['content'] as String;
     if (text.isEmpty || _conversationId == null || _isSending) return;
-    _hostController.clear();
+    if (retry == null) _hostController.clear();
 
-    // Optimistic local message — shown immediately while API call is in flight
-    final optimisticId = 'local-${DateTime.now().millisecondsSinceEpoch}';
-    setState(() {
-      _isSending = true;
-      _messages = [
-        ..._messages,
-        {
-          'id': optimisticId,
+    // Kept outside _messages (which the stream replaces) until its row arrives.
+    final bubble = retry ??
+        <String, dynamic>{
           'sender_type': 'host',
           'content': text,
-          'status': 'sending',
           'created_at': DateTime.now().toIso8601String(),
-        },
-      ];
+          '_before': {for (final m in _messages) m['id']},
+        };
+    setState(() {
+      _isSending = true;
+      bubble
+        ..remove('_error')
+        ..['status'] = 'sending';
+      if (retry == null) _outbox.add(bubble);
     });
     _scrollToBottom();
 
@@ -352,23 +359,18 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
         {'conversation_id': _conversationId, 'message': text},
         bearer: Supabase.instance.client.auth.currentSession?.accessToken,
       );
-      // Real-time stream will replace _messages on next tick; optimistic row drops naturally
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() => _messages = _messages.where((m) => m['id'] != optimisticId).toList());
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.userMessage)),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _messages = _messages.where((m) => m['id'] != optimisticId).toList());
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to send: $e')),
-        );
-      }
+    } catch (_) {
+      // The words stay on screen, say so, and offer a retry.
+      bubble['_error'] = true;
     } finally {
-      if (mounted) setState(() => _isSending = false);
+      if (mounted) {
+        setState(() {
+          _isSending = false;
+          bubble.remove('status');
+        });
+        // The retry line adds height under the last bubble.
+        if (bubble['_error'] != null) _scrollToBottom();
+      }
     }
   }
 
@@ -530,8 +532,11 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
     );
   }
 
+  List<Map<String, dynamic>> get _displayMessages => [..._messages, ..._outbox];
+
   Widget _buildMessagesList() {
-    if (_messages.isEmpty) {
+    final messages = _displayMessages;
+    if (messages.isEmpty) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -553,9 +558,9 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
     return ListView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.all(16),
-      itemCount: _messages.length,
+      itemCount: messages.length,
       itemBuilder: (_, i) => _buildBubble(
-        _messages[i],
+        messages[i],
         escalationState: states[i],
         isEmergency: isEmergency,
       ),
@@ -756,16 +761,17 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
   // flips every message in the open window from active → resolved so the
   // bubble renderer can colour them green (closed lifecycle).
   List<_EscalationState> _computeEscalationWindow() {
+    final messages = _displayMessages;
     final out =
-        List<_EscalationState>.filled(_messages.length, _EscalationState.none);
+        List<_EscalationState>.filled(messages.length, _EscalationState.none);
     bool inWindow = false;
     int windowStart = -1;
-    for (int i = 0; i < _messages.length; i++) {
-      final m = _messages[i];
+    for (int i = 0; i < messages.length; i++) {
+      final m = messages[i];
       if (!inWindow &&
           m['sender_type'] == 'guest' &&
-          i + 1 < _messages.length &&
-          _messages[i + 1]['is_escalated_interaction'] == true) {
+          i + 1 < messages.length &&
+          messages[i + 1]['is_escalated_interaction'] == true) {
         inWindow = true;
         windowStart = i;
       }
@@ -896,7 +902,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Center(
-          child: SelectableText(
+          child: MessageText(
             text,
             style: GoogleFonts.inter(
               fontSize: 11,
@@ -1037,11 +1043,12 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                         : context.palette.textMuted;
 
     final isSending = msg['status'] == 'sending';
+    final failed = msg['_error'] != null;
     final ts = parseTime(msg['created_at']);
-    return Align(
+    final bubble = Align(
       alignment: isGuest ? Alignment.centerRight : Alignment.centerLeft,
       child: Opacity(
-        opacity: isSending ? 0.6 : 1.0,
+        opacity: isSending || failed ? 0.6 : 1.0,
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 4),
           padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
@@ -1064,7 +1071,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                 ),
               ),
               const SizedBox(height: 3),
-              SelectableText(
+              MessageText(
                 msg['content'] as String,
                 style: GoogleFonts.inter(fontSize: 13, color: textColor, height: 1.5),
               ),
@@ -1108,6 +1115,17 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
           ),
         ),
       ),
+    );
+    if (!failed) return bubble;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        bubble,
+        RetryLine(
+          label: 'Not sent · Tap to retry',
+          onPressed: _isSending ? null : () => _sendHostMessage(retry: msg),
+        ),
+      ],
     );
   }
 

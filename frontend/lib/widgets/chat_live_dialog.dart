@@ -11,6 +11,7 @@ import '../theme/app_theme.dart';
 import '../utils/relative_time.dart';
 import '../utils/chat_system_messages.dart';
 import '../utils/walkthrough_prefs.dart';
+import 'chat_text.dart';
 import 'guest_stay_panel.dart';
 import 'walkthrough_highlight.dart';
 import 'walkthrough_tip_panel.dart';
@@ -130,6 +131,8 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
     return 'https://wa.me/$number?text=$text';
   }
   List<Map<String, dynamic>> _messages = [];
+  // The host's replies the server has not confirmed yet: sending, or failed.
+  final List<Map<String, dynamic>> _outbox = [];
   String _mode = 'autopilot';
   String? _escalationReason;
   bool _requiresAttention = false;
@@ -571,6 +574,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
               } else {
                 _messages = data;
               }
+              pruneSent(_outbox, data, 'host');
             });
             _scrollToBottom();
             // An escalation can land while this dialog is open. Detect it from
@@ -788,8 +792,9 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
     }
   }
 
-  Future<void> _sendHostMessage() async {
-    final text = _hostController.text.trim();
+  Future<void> _sendHostMessage({Map<String, dynamic>? retry}) async {
+    final text =
+        retry == null ? _hostController.text.trim() : retry['content'] as String;
     if (text.isEmpty || _isSending) return;
     // Walkthrough demo — simulate the send locally rather than hitting the
     // real endpoint. Gated on _wtStep alone — see _resolveIssue's comment.
@@ -812,21 +817,22 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
       return;
     }
     if (_conversationId == null) return;
-    _hostController.clear();
+    if (retry == null) _hostController.clear();
 
-    final optimisticId = 'local-${DateTime.now().millisecondsSinceEpoch}';
-    setState(() {
-      _isSending = true;
-      _messages = [
-        ..._messages,
+    // Kept outside _messages (which the stream replaces) until its row arrives.
+    final bubble = retry ??
         <String, dynamic>{
-          'id': optimisticId,
           'sender_type': 'host',
           'content': text,
-          'status': 'sending',
           'created_at': DateTime.now().toIso8601String(),
-        },
-      ];
+          '_before': {for (final m in _messages) m['id']},
+        };
+    setState(() {
+      _isSending = true;
+      bubble
+        ..remove('_error')
+        ..['status'] = 'sending';
+      if (retry == null) _outbox.add(bubble);
     });
     _scrollToBottom();
 
@@ -851,22 +857,18 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
           ),
         );
       }
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() => _messages = _messages.where((m) => m['id'] != optimisticId).toList());
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.userMessage)),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _messages = _messages.where((m) => m['id'] != optimisticId).toList());
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to send: $e')),
-        );
-      }
+    } catch (_) {
+      // The words stay on screen, say so, and offer a retry.
+      bubble['_error'] = true;
     } finally {
-      if (mounted) setState(() => _isSending = false);
+      if (mounted) {
+        setState(() {
+          _isSending = false;
+          bubble.remove('status');
+        });
+        // The retry line adds height under the last bubble.
+        if (bubble['_error'] != null) _scrollToBottom();
+      }
     }
   }
 
@@ -1100,7 +1102,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
 
   /// The messages area (empty state or the scrolling bubble list). Extracted so
   /// the desktop two-pane layout and the mobile stacked layout share one source.
-  List<Map<String, dynamic>> get _displayMessages => _messages;
+  List<Map<String, dynamic>> get _displayMessages => [..._messages, ..._outbox];
 
   Widget _buildMessagesList() {
     if (_displayMessages.isEmpty) {
@@ -1677,7 +1679,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Center(
-          child: SelectableText(
+          child: MessageText(
             text,
             style: GoogleFonts.inter(
               fontSize: 11,
@@ -1832,11 +1834,12 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                         : context.palette.textMuted;
 
     final isSending = msg['status'] == 'sending';
+    final failed = msg['_error'] != null;
     final ts = parseTime(msg['created_at']);
-    return Align(
+    final bubble = Align(
       alignment: isGuest ? Alignment.centerRight : Alignment.centerLeft,
       child: Opacity(
-        opacity: isSending ? 0.6 : 1.0,
+        opacity: isSending || failed ? 0.6 : 1.0,
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 4),
           padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
@@ -1859,7 +1862,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                 ),
               ),
               const SizedBox(height: 3),
-              SelectableText(
+              MessageText(
                 msg['content'] as String,
                 style: GoogleFonts.inter(fontSize: 13, color: textColor, height: 1.5),
               ),
@@ -1904,6 +1907,17 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
           ),
         ),
       ),
+    );
+    if (!failed) return bubble;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        bubble,
+        RetryLine(
+          label: 'Not sent · Tap to retry',
+          onPressed: _isSending ? null : () => _sendHostMessage(retry: msg),
+        ),
+      ],
     );
   }
 

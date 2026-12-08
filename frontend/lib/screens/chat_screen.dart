@@ -14,6 +14,7 @@ import 'package:web/web.dart' as web;
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../widgets/aurora_background.dart';
+import '../widgets/chat_text.dart';
 import '../widgets/glass_panel.dart';
 import '../utils/chat_system_messages.dart';
 
@@ -282,7 +283,7 @@ class _ChatScreenState extends State<ChatScreen>
           if (mounted) {
             setState(() {
               _messages = data;
-              _pruneOptimistic(data);
+              pruneSent(_optimistic, data, 'guest');
             });
             _scrollToBottom();
             _syncModeFromMessageStream(data);
@@ -357,6 +358,7 @@ class _ChatScreenState extends State<ChatScreen>
       bubble.remove('_error');
       if (retry == null) _optimistic.add(bubble);
     });
+    _scrollToBottom();
 
     try {
       await ApiClient.postJson(
@@ -372,6 +374,7 @@ class _ChatScreenState extends State<ChatScreen>
       if (mounted) {
         setState(() => bubble['_error'] =
             e is ServerException && e.statusCode == 429 ? 'rate' : 'failed');
+        _scrollToBottom();
       }
     } finally {
       if (mounted) setState(() => _isWaiting = false);
@@ -381,25 +384,6 @@ class _ChatScreenState extends State<ChatScreen>
         await _loadConversation();
       } catch (_) {
         // Sent fine; the conversation stream picks it up.
-      }
-    }
-  }
-
-  // Drops a guest bubble once ITS persisted row arrives via the stream: each new
-  // row takes one bubble (a pending one before a failed one).
-  void _pruneOptimistic(List<Map<String, dynamic>> data) {
-    for (final row in data) {
-      if (_optimistic.isEmpty) return;
-      if (row['sender_type'] != 'guest') continue;
-      bool takes(Map<String, dynamic> o) =>
-          o['content'] == row['content'] &&
-          !(o['_before'] as Set).contains(row['id']);
-      var i = _optimistic.indexWhere((o) => o['_error'] == null && takes(o));
-      if (i < 0) i = _optimistic.indexWhere(takes);
-      if (i < 0) continue;
-      _optimistic.removeAt(i);
-      for (final o in _optimistic) {
-        (o['_before'] as Set).add(row['id']);
       }
     }
   }
@@ -1218,7 +1202,7 @@ class _ChatScreenState extends State<ChatScreen>
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Center(
-          child: SelectableText(
+          child: MessageText(
             text,
             style: GoogleFonts.inter(
               fontSize: 11,
@@ -1260,7 +1244,7 @@ class _ChatScreenState extends State<ChatScreen>
           border: isGuest ? null : Border.all(color: context.palette.border),
           boxShadow: context.palette.cardShadow,
         ),
-        child: SelectableText(
+        child: MessageText(
           msg['content'] as String,
           style: GoogleFonts.inter(color: fg, fontSize: 14, height: 1.45),
         ),
@@ -1278,11 +1262,9 @@ class _ChatScreenState extends State<ChatScreen>
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Opacity(opacity: 0.6, child: bubble),
-        TextButton.icon(
+        RetryLine(
+          label: label,
           onPressed: _isWaiting ? null : () => _sendMessage(retry: msg),
-          style: TextButton.styleFrom(foregroundColor: context.palette.danger),
-          icon: const Icon(Icons.error_outline_rounded, size: 16),
-          label: Text(label),
         ),
       ],
     );

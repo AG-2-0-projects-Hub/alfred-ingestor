@@ -3,10 +3,16 @@ _Discoveries logged here during sessions. Global candidates flagged for promotio
 
 ---
 
-## 2026-12-08 — Flutter web in Playwright: chat text is not in semantics; a fake clock delays sign-out
-**Context:** P0 batch scenarios C13 (guest chat) and A9 (12 h idle sign-out).
-**Discovery:** (1) Chat bubble text (selectable text) never appears in the semantics tree, so a "message is on screen" check fails while the screenshot shows it. Labels, buttons, system lines and the input do appear. (2) `page.clock.fastForward` past a token lifetime makes Supabase refresh and sign out at once; the stored session disappears a few seconds after the app already shows the sign-in screen.
-**Impact:** Assert on a widget next to the bubble (the retry button, the system line) or read the database; poll for the stored session to go instead of checking once.
+## 2026-12-08 — master_json is free-form: a field's name does not say whose phone number it holds
+**Context:** Emergency follow-up: giving a guest the home's local emergency numbers.
+**Discovery:** On 17 trained staging homes the same facts sit under many different keys, and the "universal" `emergency_contact` string is the gate guard on 3 homes and the host's own private phone on 1. The model handed out the host's phone in 2 of 29 probe runs.
+**Impact:** Judge a number by the whole path it sits on (host/guard/cleaner paths are never public), trust only service-named fields (police, bomberos, Cruz Roja), and remove the host's number from the data BEFORE it reaches the model instead of asking the model not to say it (`backend/services/emergency.py`).
+**Global Candidate:** No (this project's data shape).
+
+## 2026-12-08 — Flutter web: SelectableText is invisible to screen readers (and to Playwright); a fake clock delays sign-out
+**Context:** P0 batch scenarios C13 and A9, then the follow-up that fixed the chat text (C14).
+**Discovery:** (1) `SelectableText` content never reaches the browser's accessibility tree (confirmed with a throwaway app), so screen readers got no chat messages and text checks failed while the screenshot showed them. `Semantics(label: t, child: ExcludeSemantics(child: SelectableText(t)))` is exposed (`widgets/chat_text.dart`). A message with a button under it shows up as a named group, not plain text. (2) Content added under the last bubble (a retry line) is off-screen unless the list is scrolled again. (3) `page.clock.fastForward` past a token lifetime makes Supabase refresh and sign out at once; the stored session disappears a few seconds after the app already shows the sign-in screen.
+**Impact:** Use `MessageText` for chat words; check the real tree with CDP `Accessibility.getFullAXTree`; scroll after anything grows the thread; poll for the stored session to go instead of checking once.
 **Global Candidate:** No (Flutter web + Supabase specific).
 
 ## 2026-12-08 — A crashed Playwright script printed a staging session token; cheap-model critiques need a full check

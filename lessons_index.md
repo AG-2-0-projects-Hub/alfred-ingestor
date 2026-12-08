@@ -8,7 +8,8 @@ index at `_global_lessons/lessons_index.md`.
 
 | Date | Hook | Tags |
 |---|---|---|
-| 2026-12-08 | Flutter web + Playwright: chat bubble text is not in the semantics tree (assert on the button/system line beside it, or the DB); `clock.fastForward` expires the token so the stored session clears seconds after sign-out (poll) | playwright, flutter-web, semantics, clock, supabase-auth, testing |
+| 2026-12-08 | `master_json` is free-form: `emergency_contact` can be the host's own phone; judge a number by its whole path, scrub private numbers before the model sees them | master-json, privacy, phone, emergency, gemini, guardrails |
+| 2026-12-08 | Flutter web: `SelectableText` never reaches the accessibility tree (use `widgets/chat_text.dart` MessageText; check with CDP getFullAXTree); scroll again after a retry line is added; `clock.fastForward` clears the stored session seconds late (poll) | playwright, flutter-web, semantics, accessibility, scroll, clock, supabase-auth, testing |
 | 2026-12-08 | Uncaught Playwright errors print request headers (session token leaked to a tool log): one-line error handlers + log the session out at cleanup; cheap-model (Qwen) critiques: triage all or sample the unreviewed rest (found 2 missed, 1 invented) | secrets, playwright, token, qwen, openrouter, ux-audit |
 | 2026-12-07 | FMEA: split a state into every real path (5 sign-out paths, not "sign-out"); a later decision that changes an approved row reopens it before code | fmea, fix-verify, process, orchestrator, global-candidate |
 | 2026-12-07 | Playwright's default headless always reports notifications "denied"; `channel: 'chromium'` + CDP `ServiceWorker.deliverPushMessage` tests a push worker for real (stub only `pushManager`) | playwright, web-push, notifications, service-worker, qa, global-candidate |

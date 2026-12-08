@@ -82,8 +82,8 @@ export async function runC13(): Promise<ScenarioResult> {
     await page.waitForTimeout(600);
     await page.keyboard.type(text, { delay: 10 });
     await page.keyboard.press('Enter');
-    // Bubble text is not in the semantics tree; the retry line sits under the bubble (see shot).
     need('unsent message says so', await sees(page, 'Not sent · Tap to retry'));
+    need('...under its own words', await sees(page, text));
     await shot(page, 'not-sent');
     await page.context().unroute('**/api/messages/web-incoming');
     await page.getByRole('button', { name: /Tap to retry/ }).click();

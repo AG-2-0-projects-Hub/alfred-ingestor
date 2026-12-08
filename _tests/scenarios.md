@@ -209,7 +209,7 @@ unautomated ones manually before a `staging → main` merge.
 - **action:** jump 11 h 59 min idle, then past 12 h; sign in again and open `/host-panel?property=…`
 - **host_expected:** still signed in before 12 h; signed out on the sign-in screen after it; `/host-panel` just opens the dashboard
 - **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); not yet run on deployed staging
-- **status:** pending
+- **status:** passing — deployed staging 2026-12-08 (e4a6fce, backend rev 00061)
 
 ---
 
@@ -622,6 +622,30 @@ unautomated ones manually before a `staging → main` merge.
 - **guest_expected:** "This link doesn't work. Ask your host for a new one." with no input box (Spanish browser: Spanish); "We couldn't open your chat." + Try again; "Not sent · Tap to retry" on the message, retry stores it exactly once; "…has been alerted and will reply here" at hand-over and "You are now speaking with your host" only once the host writes
 - **by hand:** a voice note whose upload fails keeps the take in the review bar with the reason; Telegram/WhatsApp wording on a real phone (offline: `backend/venv/bin/python _tests/guest_notices.py`)
 - **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); not yet run on deployed staging
+- **status:** passing — deployed staging 2026-12-08 (e4a6fce, backend rev 00061)
+
+### C14. A failed host reply keeps its words; chat messages can be read by screen readers
+- **id:** chat-words-01
+- **touches:** `frontend/lib/widgets/chat_text.dart`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/screens/chat_screen.dart`
+- **layer:** 2 — `_tests/runner/scenarios/c14.ts`
+- **setup:** a throwaway guest on the QA property waiting for the host (chat archived afterwards)
+- **action:** on the alert-link page and in the dashboard pop-up, block the host's send, press Enter, then tap retry; open the guest chat and block one send there on a short screen
+- **host_expected:** the reply stays with "Not sent · Tap to retry" fully above the reply box; retry stores it exactly once and the line goes
+- **both_expected:** guest, host and system lines are in the browser's accessibility tree
+- **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); not yet run on deployed staging
+- **status:** pending
+
+### C15. A guest in danger is told to call 911 in every chat state; the host is told it is an emergency
+- **id:** guest-danger-01
+- **touches:** `backend/services/emergency.py`, `backend/routers/messages.py` (`process_guest_message`, `_send_safety_line`, `_escalate_emergency`, `_reply_stay_ended`), `backend/services/gemini_messenger.py` (SAFETY AND DANGER, WHO KNOWS)
+- **layer:** 2 — `_tests/runner/scenarios/c15.ts` (API + real model, needs the backend deployed)
+- **setup:** throwaway guests on the QA property (chats archived afterwards)
+- **action:** report a gas smell while the chat is with the host; report a fire in Spanish while Alfred answers; ask where the fire extinguisher is
+- **guest_expected:** a danger always gets "call 911" (plus the home's local numbers when its data states any); nobody but the host is claimed to have been contacted; the host's phone is never given; the calm question gets no 911
+- **host_expected:** the chat turns Emergency and the alert is marked 🚨
+- **offline:** `backend/venv/bin/python _tests/emergency_safety.py` (every chat state and channel, local numbers, host phone hidden)
+- **by hand:** the same gas message from Telegram and WhatsApp on a real phone
+- **last_tested:** 2026-12-08 — run against the OLD staging backend it fails on the first check (no reply while with the host), as it should
 - **status:** pending
 
 ---
@@ -727,7 +751,7 @@ unautomated ones manually before a `staging → main` merge.
 - **action:** load with the property query failing, then "Try again"; show chats needing the host at 1280 and 400 wide, on a Ready and an error property, arriving and resolving while open; fail a later refresh; load a really empty account
 - **host_expected:** "We couldn't load your properties. Check your connection." + "Try again" (never the welcome screen), recovers by itself too; a full-width "Emergency · {guest}" / "Needs you · {guest}" button opens that chat; others counted; later failures keep the cards; an empty account still gets the welcome
 - **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); not yet run on deployed staging
-- **status:** pending
+- **status:** passing — deployed staging 2026-12-08 (e4a6fce, backend rev 00061)
 
 ---
 
@@ -1672,6 +1696,7 @@ sections above, then delete the row.
 
 | Date | Commit(s) | Flow | What to assert | Group with |
 |---|---|---|---|---|
+| 2026-12-08 | (uncommitted) | Follow-ups: emergency replies, failed host send, chat text for screen readers | C14, C15 (automated, pending the staging run); `_tests/emergency_safety.py` offline. By hand: gas message from Telegram/WhatsApp after the backend deploy; a screen reader reads a chat | C13 |
 | 2026-12-08 | (uncommitted) | P0 batch: needs-you button, load error, broken guest link, failed send, hand-over wording, 12 h sign-out, `/host-panel` removed, readable message bars | D10, C13, A9 (automated, pending the staging run); `_tests/guest_notices.py` offline. By hand: green/red message bars read with dark words in both themes; voice-upload failure keeps the take; Telegram/WhatsApp wording after the backend deploy | C11 |
 | 2026-12-07 | (uncommitted) | Phone alerts (web push), backend: `/api/push/*` + third channel in the host escalation alert | A real escalation reaches a subscribed phone with guest name · property + reason only; expired device row is removed; a push failure never affects Telegram/email. Offline: `_tests/web_push.py` 63/63 (incl. only known push services accepted). Needs step B (switch) for the live check | Host escalation alert names the guest |
 | 2026-12-07 | (uncommitted) | Email sent through Brevo (alerts, alert opt-in, waitlist) | A real escalation reaches the host's inbox; a refused send is logged and never breaks the guest reply. Founder received the real staging alert; P9 + P10 + L1 PASS (their test addresses skip the actual send) | host alerts |

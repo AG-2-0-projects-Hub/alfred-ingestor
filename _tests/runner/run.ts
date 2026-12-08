@@ -4,6 +4,8 @@ import { generateReport } from './lib/report.ts';
 // Layer 1
 import { runC6 } from './scenarios/c6.ts';
 import { runC13 } from './scenarios/c13.ts';
+import { runC14 } from './scenarios/c14.ts';
+import { runC15 } from './scenarios/c15.ts';
 import { runG2 } from './scenarios/g2.ts';
 import { runG5 } from './scenarios/g5.ts';
 import { runG7 } from './scenarios/g7.ts';
@@ -140,6 +142,10 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runD10,
     // Layer 2 — guest chat: broken link, failed send + retry, hand-over wording
     runC13,
+    // Layer 2 — a failed host reply keeps its words (both host chats); chat text reaches screen readers
+    runC14,
+    // Layer 2 — a guest in danger is told to call 911, also while the chat is with the host (backend API + Gemini, deployed staging)
+    runC15,
     // Layer 2 — Telegram host escalation
     runP1,
     runP8,
