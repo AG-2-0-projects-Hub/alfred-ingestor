@@ -204,14 +204,14 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.userMessage), backgroundColor: context.palette.danger),
+          SnackBar(content: Text(e.userMessage, style: barInkStyle), backgroundColor: context.palette.danger),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: const Text('Something went wrong. Please try again.'),
+              content: const Text('Something went wrong. Please try again.', style: barInkStyle),
               backgroundColor: context.palette.danger),
         );
       }

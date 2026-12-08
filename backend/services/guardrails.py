@@ -78,17 +78,23 @@ def _is_spanish(language: str | None) -> bool:
 def transition_notice(
     kind: str, host_name: str | None, language: str | None,
 ) -> str:
-    """The "a human is taking over" / "Alfred is back" notice, in the guest's
-    language. A guest chatting in Spanish should not be interrupted by a line of
-    English. Mirrors ChatSystemMessages.formatForGuest on the web side."""
+    """Hand-over notices, in the guest's language. A guest chatting in Spanish
+    should not be interrupted by a line of English. Mirrors
+    ChatSystemMessages.formatForGuest on the web side.
+
+    "intervene" = the host has been alerted (nobody has joined yet);
+    "joined" = the host has actually written; anything else = Alfred is back."""
+    name = f" {host_name}" if host_name else ""
     if _is_spanish(language):
         if kind == "intervene":
-            return (f"Ahora estás hablando con tu anfitrión {host_name}."
-                    if host_name else "Ahora estás hablando con tu anfitrión.")
+            return f"Avisamos a tu anfitrión{name}. Te responderá aquí."
+        if kind == "joined":
+            return f"Ahora estás hablando con tu anfitrión{name}."
         return "Alfred ha retomado la conversación."
     if kind == "intervene":
-        return (f"You are now speaking with your host {host_name}."
-                if host_name else "You are now speaking with your host.")
+        return f"Your host{name} has been alerted and will reply here."
+    if kind == "joined":
+        return f"You are now speaking with your host{name}."
     return "Alfred has resumed the conversation."
 
 

@@ -7,7 +7,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/auth_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/add_property_screen.dart';
-import 'screens/host_panel_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/chat_live_screen.dart';
 import 'screens/reset_password_screen.dart';
@@ -276,9 +275,11 @@ class _IngestorAppState extends State<IngestorApp> {
     final path = uri.path;
     final params = uri.queryParameters;
 
-    // Public chat routes — no auth required, no inactivity timer.
-    if (path == '/chat' && params.containsKey('booking')) {
-      return _app(ChatScreen(bookingId: params['booking']!), wrapInactivity: false);
+    // Public chat route — no auth required, no inactivity timer. A /chat link
+    // with the booking cut off is a broken guest link, not the host sign-in.
+    if (path == '/chat') {
+      return _app(ChatScreen(bookingId: params['booking'] ?? ''),
+          guest: true);
     }
     if (path == '/chat-live' && params.containsKey('booking')) {
       final live = ChatLiveScreen(
@@ -288,68 +289,71 @@ class _IngestorAppState extends State<IngestorApp> {
       // The escalation alert links here. Not signed in -> sign in first and come
       // straight back to this conversation (not the dashboard).
       if (Supabase.instance.client.auth.currentSession == null) {
-        return _app(AuthScreen(returnTo: live), wrapInactivity: false);
+        return _app(AuthScreen(returnTo: live));
       }
       return _app(live);
     }
 
-    if (path == '/host-panel' && params.containsKey('property')) {
-      final session = Supabase.instance.client.auth.currentSession;
-      if (session == null) return _app(const AuthScreen(), wrapInactivity: false);
-      return _app(HostPanelScreen(propertyId: params['property']!));
-    }
-
     // Password-recovery link: a valid recovery session is already established
     // (see main()) — go straight to setting a new password, never through
-    // sign-in and never idle-timed-out mid-reset.
+    // sign-in.
     if (_recoverySessionReady) {
-      return _app(const ResetPasswordScreen(), wrapInactivity: false);
+      return _app(const ResetPasswordScreen());
     }
     if (_recoveryLinkInvalid) {
-      return _app(const AuthScreen(recoveryLinkExpired: true), wrapInactivity: false);
+      return _app(const AuthScreen(recoveryLinkExpired: true));
     }
 
     // Arriving from the confirmation link must never drop you straight into the
     // dashboard — sign in with the password like anyone else.
     if (_openedFromEmailConfirmation) {
-      return _app(AuthScreen(justConfirmed: _confirmedNeedsSignIn),
-          wrapInactivity: false);
+      return _app(AuthScreen(justConfirmed: _confirmedNeedsSignIn));
     }
 
     final session = Supabase.instance.client.auth.currentSession;
     if (session != null) {
       return _app(const DashboardScreen());
     }
-    return _app(const AuthScreen(), wrapInactivity: false);
+    return _app(const AuthScreen());
   }
 
-  Widget _app(Widget home, {bool wrapInactivity = true}) {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+
+  Widget _app(Widget home, {bool guest = false}) {
     return AnimatedBuilder(
       animation: themeController,
       builder: (context, _) {
-        final wrapped = wrapInactivity ? InactivityWrapper(child: home) : home;
         return MaterialApp(
+          navigatorKey: _navigatorKey,
           title: 'Alfred',
           theme: AppTheme.daylightTheme,
           darkTheme: AppTheme.midnightTheme,
           themeMode: themeController.mode,
-          home: _AuthWatcher(child: wrapped),
+          home: _AuthWatcher(child: home),
           routes: {
             '/auth': (_) => const AuthScreen(),
             '/dashboard': (_) => const DashboardScreen(),
             '/add-property': (_) => const AddPropertyScreen(),
           },
-          // Was an abrupt full-screen color snap on toggle — MaterialApp
-          // swaps theme/darkTheme instantly with no transition of its own.
-          // AnimatedTheme cross-fades it (AppPalette.lerp already exists for
-          // the custom tokens, so this covers those too, not just the base
-          // ColorScheme).
-          builder: (context, child) => AnimatedTheme(
-            duration: const Duration(milliseconds: 300),
-            curve: AppTheme.standardEasing,
-            data: Theme.of(context),
-            child: child!,
-          ),
+          builder: (context, child) {
+            // Was an abrupt full-screen color snap on toggle — MaterialApp
+            // swaps theme/darkTheme instantly with no transition of its own.
+            // AnimatedTheme cross-fades it (AppPalette.lerp already exists for
+            // the custom tokens, so this covers those too, not just the base
+            // ColorScheme).
+            final themed = AnimatedTheme(
+              duration: const Duration(milliseconds: 300),
+              curve: AppTheme.standardEasing,
+              data: Theme.of(context),
+              child: child!,
+            );
+            // The idle sign-out sits above the Navigator so it covers every
+            // page and dialog, however the host got there. Guests never time out.
+            return guest
+                ? themed
+                : InactivityWrapper(
+                    navigatorKey: _navigatorKey, child: themed);
+          },
         );
       },
     );

@@ -301,7 +301,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: const Text('Issue resolved. Alfred is back on autopilot.'),
+              content: const Text('Issue resolved. Alfred is back on autopilot.', style: barInkStyle),
               backgroundColor: context.palette.success,
             ),
           );

@@ -10,12 +10,31 @@ import 'package:the_ingestor/utils/chat_system_messages.dart';
 
 void main() {
   group('ChatSystemMessages.formatForGuest', () {
-    test('intervene marker renders host name', () {
+    test('intervene marker says the host was alerted, not that they joined', () {
       final result = ChatSystemMessages.formatForGuest(
         ChatSystemMessages.intervene,
         hostName: 'Maria',
       );
-      expect(result, equals('You are now speaking with your host Maria.'));
+      expect(result,
+          equals('Your host Maria has been alerted and will reply here.'));
+    });
+
+    test('"speaking with your host" is only the joined line', () {
+      expect(
+        ChatSystemMessages.formatForGuest(
+          ChatSystemMessages.hostJoined,
+          hostName: 'Maria',
+        ),
+        equals('You are now speaking with your host Maria.'),
+      );
+      expect(
+        ChatSystemMessages.formatForGuest(
+          ChatSystemMessages.hostJoined,
+          hostName: '',
+          language: 'es',
+        ),
+        equals('Ahora estás hablando con tu anfitrión.'),
+      );
     });
 
     test('renders in Spanish when the guest is chatting in Spanish', () {
@@ -25,7 +44,7 @@ void main() {
           hostName: 'Maria',
           language: 'es',
         ),
-        equals('Ahora estás hablando con tu anfitrión Maria.'),
+        equals('Avisamos a tu anfitrión Maria. Te responderá aquí.'),
       );
       expect(
         ChatSystemMessages.formatForGuest(
@@ -44,7 +63,7 @@ void main() {
           hostName: 'Maria',
           language: 'de',
         ),
-        equals('You are now speaking with your host Maria.'),
+        equals('Your host Maria has been alerted and will reply here.'),
       );
     });
 

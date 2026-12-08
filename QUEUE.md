@@ -14,6 +14,15 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
+- [ ] 🔴 **Alfred claims it alerted "emergency contacts" (safety; founder approved as next fix, 2026-12-08).**
+      Found in the P0 batch repro: after a gas-smell message Alfred replied "I am alerting host Ilse and
+      emergency contacts right now". Nothing contacts emergency contacts; the phrase is not in our code
+      (model-invented). Fix: Alfred only ever says the host was alerted, and tells the guest to call
+      911 (local emergency number) for danger. Prompt + guardrail check, FIX_VERIFY, real-chat test.
+      Investigation (step session, 2026-12-08): 3/16 replies claimed contacting others; gas leak gave no
+      emergency number 0/4 times. Details at the end of _Context/FIX_P0_BATCH_PLAN_2026-12-08.md.
+      touches: backend/services/gemini_client.py, backend/services/gemini_messenger.py, backend/services/guardrails.py
+
 - [ ] 🔴 **Email moved to Brevo: staging works, prod still down** (SendGrid's 60-day trial ended; founder
       received a real Brevo alert on 2026-12-07). Left: (1) set `BREVO_API_KEY` on prod `alfred-backend` BEFORE
       the staging→main merge, on the founder's go (key file `brevo_key.txt` on their Desktop; delete after);
@@ -33,6 +42,11 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       `/chat-live` page within 2.5 s (the page's own toggle works). Check whether a Telegram "take over" /
       resolve reaches an open dashboard chat; if not, look at the realtime subscription on `conversations`.
       touches: `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/widgets/chat_live_dialog.dart`
+- [ ] 🟡 **"Phone alerts" label is wrong on a computer** (founder, 2026-12-07): the switch is per device
+      and works on PCs too. Rename the section, its help title ("How phone alerts work") and help lines
+      to a device-neutral name: founder suggested "Device alerts"; Claude suggests "Alerts on this device".
+      Pick in the C1 profile-screen preview (Spanish wording in C2). Copy only, no behaviour change.
+      touches: `frontend/lib/widgets/profile_dialog.dart`, `_tests/runner/scenarios/p15.ts`
 - [ ] 🟡 **Rotate the Vercel staging bypass token** (2026-12-04): it was printed once, unmasked, in a
       Claude tool output during P14 development (not in chat or any file). Rotate in Vercel, then update
       the runner's env.
@@ -51,7 +65,8 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       draft, Mark Resolved + Reply buttons; host's typed reply goes to the guest; works alongside
       Telegram + email. Rough estimate: two sessions (one without the guest switcher).
       touches: `backend/routers/messages.py`, `backend/routers/whatsapp*`
-- [ ] 🎯 **Host alerts on the phone from the installed app (web push), ASAP** (founder, 2026-12-07). Today
+- [x] ~~🎯 **Host alerts on the phone from the installed app (web push), ASAP**~~ — shipped to staging
+      2026-12-07 (`0d3d769`), founder's Android test 7/7 PASS; prod steps in CONTEXT.md Pending. (founder, 2026-12-07). Today
       the dashboard only shows a browser notification while the tab is open
       (`services/push_notification_service.dart`). Needed: a push service worker, a subscriptions table,
       VAPID keys on Cloud Run, the backend sending a push from `_notify_host_escalation`, an "Enable phone
@@ -63,10 +78,8 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       attempting to send 2 pending events"; seen 2026-12-07 by the web push step-A session, not investigated).
       Likely fix: blank `SENTRY_DSN` in offline tests.
       touches: `_tests/whatsapp_channel.py`
-- [ ] 🟡 `/host-panel?property=...` has the same gap D just closed for `/chat-live`: logged out it shows the
-      sign-in screen but after signing in lands on the dashboard, not the panel (found 2026-10-14, read from
-      code, not reproduced). Fix is the same `AuthScreen(returnTo: ...)` pattern in `main.dart`.
-      touches: `frontend/lib/main.dart`
+- [x] ~~🟡 `/host-panel?property=...` return-to-link gap after sign-in (found 2026-10-14)~~ — CLOSED 2026-12-08:
+      the `/host-panel` route and screen were removed (nothing linked to it).
 - [ ] 🟡 The scraper's structuring call sometimes **drops a safety fact** from the listing (found 2026-10-15
       during the speed work): on the Bungalow listing, "Pool/hot tub without a gate or lock" is in the raw
       scrape but missing from the structured result in ~4 of 10 runs, identical with and without the
@@ -144,7 +157,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       **MERGED INTO THIS PROJECT (founder, 2026-11-11): the former "Part 2 UI batch" — no separate UI fixes before
       the restyle.** Absorbed: the walkthrough tip bubbles see-through item (+ the `GlassPanel` root fix = step 3),
       the guide.html screenshot rework (= step 5), the feedback dialog item, and the `/host-panel?property=`
-      return-to-link gap (fold into the audit, P-rank it, fix inside the restyle slice for that screen). The ONLY UI
+      return-to-link gap (closed 2026-12-08: the route was removed). The ONLY UI
       built beforehand is item C's stay-date fields (below), on the current theme with shared tokens so they restyle
       with everything else.
 - [ ] 🟡 guide.html screenshot rework (carried over from the 2026-09-21 handoff, parked 2026-10-01

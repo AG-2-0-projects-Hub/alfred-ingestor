@@ -3,7 +3,7 @@
 /// What's stored in the DB is now a marker token (e.g. `__SYS_INTERVENE__`),
 /// not the user-facing string. Each viewer (guest or host) renders the marker
 /// with their own context — that's how the same DB row produces:
-///   - guest: "You are now speaking with Eduardo Rafael."
+///   - guest: "Your host Eduardo has been alerted and will reply here."
 ///   - host:  "You are now speaking with Maria."
 ///
 /// Legacy plain-text messages (from before this refactor) still render
@@ -15,13 +15,16 @@ class ChatSystemMessages {
   static const String resume = '__SYS_RESUME__';
   static const String resumeAfterResolve = '__SYS_RESOLVED__';
 
+  /// Never stored: the guest chat shows it above the host's first reply.
+  static const String hostJoined = '__SYS_JOINED__';
+
   // ── Legacy strings (still present in older DB rows) ───────────────────────
   static const String _legacyIntervenePrefix = 'You are now speaking with';
   static const String _legacyResume = 'Alfred has resumed your conversation.';
   static const String _legacyResolvedFull =
       'Issue resolved — Alfred has resumed the conversation.';
 
-  static bool _isSpanish(String? language) {
+  static bool isSpanish(String? language) {
     final l = language?.trim().toLowerCase() ?? '';
     return l.startsWith('es') || l.startsWith('spa');
   }
@@ -35,12 +38,18 @@ class ChatSystemMessages {
     required String hostName,
     String? language,
   }) {
-    final spanish = _isSpanish(language);
+    final spanish = isSpanish(language);
+    final name = hostName.isEmpty ? '' : ' $hostName';
     switch (content) {
+      // The marker means Alfred handed over, not that anyone has joined.
       case intervene:
         return spanish
-            ? 'Ahora estás hablando con tu anfitrión $hostName.'
-            : 'You are now speaking with your host $hostName.';
+            ? 'Avisamos a tu anfitrión$name. Te responderá aquí.'
+            : 'Your host$name has been alerted and will reply here.';
+      case hostJoined:
+        return spanish
+            ? 'Ahora estás hablando con tu anfitrión$name.'
+            : 'You are now speaking with your host$name.';
       case resume:
       case resumeAfterResolve:
         return spanish

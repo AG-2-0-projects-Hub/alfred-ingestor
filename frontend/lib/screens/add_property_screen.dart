@@ -691,13 +691,13 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
+      content: Text(msg, style: barInkStyle),
       backgroundColor: context.palette.danger,
       duration: const Duration(seconds: 8),
       action: onRetry == null
           ? null
           : SnackBarAction(
-              label: 'Retry', textColor: Colors.white, onPressed: onRetry),
+              label: 'Retry', textColor: barInk, onPressed: onRetry),
     ));
   }
 
@@ -707,7 +707,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
+      content: Text(msg, style: barInkStyle),
       backgroundColor: context.palette.accent,
       duration: const Duration(seconds: 8),
     ));

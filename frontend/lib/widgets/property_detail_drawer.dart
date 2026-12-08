@@ -617,7 +617,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
         setState(() => _property['welcome_also_english'] = previous);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Failed to update welcome setting: $e'),
+              content: Text('Failed to update welcome setting: $e', style: barInkStyle),
               backgroundColor: context.palette.danger),
         );
       }
@@ -2151,7 +2151,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
         final msg = e is ApiException ? e.userMessage : '$e';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Delete failed: $msg'),
+              content: Text('Delete failed: $msg', style: barInkStyle),
               backgroundColor: Colors.red),
         );
       }
@@ -2209,11 +2209,8 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
             child: FilledButton.icon(
               onPressed: () {
                 Navigator.of(context).pop();
-                // Was HostPanelScreen (plain Material colors, no glass
-                // treatment, missing guest-link/archive context) — reuses the
-                // same themed conversation-list dialog "Chat History" already
-                // used correctly elsewhere, just scoped to active
-                // conversations instead of archived ones.
+                // The same themed conversation-list dialog as "Chat History",
+                // scoped to active conversations instead of archived ones.
                 showDialog(
                   context: context,
                   builder: (_) => ArchivedChatsDialog(

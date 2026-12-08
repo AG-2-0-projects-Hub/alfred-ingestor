@@ -201,6 +201,16 @@ unautomated ones manually before a `staging → main` merge.
 - **last_tested:** 2026-09-14 (automated Playwright, session-injected auth, assertion 1 confirmed live on staging — clicking the barrier at (100,800) left the dialog open with fields unchanged, zero console/page errors; assertions 2-3 code-verified only, not yet driven live)
 - **status:** passing (assertion 1); pending (assertions 2-3)
 
+### A9. Sign-out after 12 idle hours; /host-panel is gone
+- **id:** auth-idle-12h-01
+- **touches:** `frontend/lib/widgets/inactivity_wrapper.dart`, `frontend/lib/main.dart`
+- **layer:** 2 — `_tests/runner/scenarios/a9.ts`
+- **setup:** fake browser clock; host signs in (same page load, no reload)
+- **action:** jump 11 h 59 min idle, then past 12 h; sign in again and open `/host-panel?property=…`
+- **host_expected:** still signed in before 12 h; signed out on the sign-in screen after it; `/host-panel` just opens the dashboard
+- **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); not yet run on deployed staging
+- **status:** pending
+
 ---
 
 ## B. Ingestor (property creation)
@@ -510,8 +520,8 @@ unautomated ones manually before a `staging → main` merge.
 - **layer:** 1
 - **setup:** N/A (pure unit test)
 - **action:** call `ChatSystemMessages.formatForGuest('__SYS_INTERVENE__', hostName: 'Maria')` and `.formatForHost(..., guestName: 'Alex')`
-- **db_expected:** guest version contains "Maria is now attending" or equivalent; host version contains "Alex" reference; legacy plain-text messages render verbatim
-- **last_tested:** 2026-06-09 (automated flutter test — PASS)
+- **db_expected:** guest version of the hand-over marker says "Your host Maria has been alerted and will reply here." ("speaking with your host" is a separate, never-stored line shown once the host writes); host version contains "Alex"; legacy plain-text messages render verbatim
+- **last_tested:** 2026-12-08 (automated flutter test — PASS)
 - **status:** passing
 
 ### C7. Guest sees only their conversation, not others'
@@ -583,10 +593,10 @@ unautomated ones manually before a `staging → main` merge.
 - **layer:** 2
 - **setup:** a conversation held in **Spanish**
 - **action:** escalate it, then resolve it
-- **guest_expected:** *"Ahora estás hablando con tu anfitrión {name}."* and, on resolve, *"Alfred ha retomado la conversación."* — on **both** web and Telegram. An English conversation reads *"You are now speaking with your host {name}."* Unknown/missing language falls back to English.
-- **notes:** web is fed by the `language` field on `/api/guest-token`; both `_isSpanish` helpers match an `es`/`spa` prefix.
+- **guest_expected:** at hand-over *"Avisamos a tu anfitrión {name}. Te responderá aquí."*; once the host writes *"Ahora estás hablando con tu anfitrión {name}."*; on resolve *"Alfred ha retomado la conversación."* — on **both** web and Telegram. English: *"Your host {name} has been alerted and will reply here."* then *"You are now speaking with your host {name}."* Unknown/missing language falls back to English.
+- **notes:** web is fed by the `language` field on `/api/guest-token`; both Spanish-detection helpers match an `es`/`spa` prefix.
 - **last_tested:** 2026-07-14
-- **status:** passing
+- **status:** pending (new wording 2026-12-08; Telegram leg needs the staging backend deploy and a real phone)
 - **promoted from intake:** `13b651c`
 
 ### C12. A grounded web-search reply returns within the timeout (no 504)
@@ -602,6 +612,17 @@ unautomated ones manually before a `staging → main` merge.
 - **last_tested:** 2026-07-16 (founder — PASS: 3 back-to-back local-rec queries on `@AlfredHostW_bot`, all proper replies; only 1 cold 429, recovered on retry)
 - **status:** passing
 - **promoted from intake:** `telegram-timeout` (`d2444b1`, `a0c1fdc`)
+
+### C13. The guest chat never pretends: broken link, failed send, hand-over wording
+- **id:** guest-chat-honest-01
+- **touches:** `frontend/lib/screens/chat_screen.dart`, `frontend/lib/main.dart`, `frontend/lib/utils/chat_system_messages.dart`
+- **layer:** 2 — `_tests/runner/scenarios/c13.ts`
+- **setup:** a throwaway guest on the QA property (chat archived afterwards)
+- **action:** open a made-up link and a link with no booking; block the chat opening, then retry; block a send, then tap retry; host takes over, then writes
+- **guest_expected:** "This link doesn't work. Ask your host for a new one." with no input box (Spanish browser: Spanish); "We couldn't open your chat." + Try again; "Not sent · Tap to retry" on the message, retry stores it exactly once; "…has been alerted and will reply here" at hand-over and "You are now speaking with your host" only once the host writes
+- **by hand:** a voice note whose upload fails keeps the take in the review bar with the reason; Telegram/WhatsApp wording on a real phone (offline: `backend/venv/bin/python _tests/guest_notices.py`)
+- **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); not yet run on deployed staging
+- **status:** pending
 
 ---
 
@@ -697,6 +718,16 @@ unautomated ones manually before a `staging → main` merge.
 - **db_expected:** `deleted_at` set, same soft-delete as the drawer's existing "Delete Forever" — the property must be re-added from scratch, no rollback
 - **last_tested:** 2026-09-19 — PASS
 - **status:** passing
+
+### D10. The guest who needs the host is tappable on the card; a failed load never reads as empty
+- **id:** dash-needs-you-01
+- **touches:** `frontend/lib/widgets/property_card.dart`, `frontend/lib/screens/dashboard_screen.dart`
+- **layer:** 2 — `_tests/runner/scenarios/d10.ts` (dashboard tables faked in the browser)
+- **setup:** host signed in
+- **action:** load with the property query failing, then "Try again"; show chats needing the host at 1280 and 400 wide, on a Ready and an error property, arriving and resolving while open; fail a later refresh; load a really empty account
+- **host_expected:** "We couldn't load your properties. Check your connection." + "Try again" (never the welcome screen), recovers by itself too; a full-width "Emergency · {guest}" / "Needs you · {guest}" button opens that chat; others counted; later failures keep the cards; an empty account still gets the welcome
+- **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); not yet run on deployed staging
+- **status:** pending
 
 ---
 
@@ -1641,6 +1672,7 @@ sections above, then delete the row.
 
 | Date | Commit(s) | Flow | What to assert | Group with |
 |---|---|---|---|---|
+| 2026-12-08 | (uncommitted) | P0 batch: needs-you button, load error, broken guest link, failed send, hand-over wording, 12 h sign-out, `/host-panel` removed, readable message bars | D10, C13, A9 (automated, pending the staging run); `_tests/guest_notices.py` offline. By hand: green/red message bars read with dark words in both themes; voice-upload failure keeps the take; Telegram/WhatsApp wording after the backend deploy | C11 |
 | 2026-12-07 | (uncommitted) | Phone alerts (web push), backend: `/api/push/*` + third channel in the host escalation alert | A real escalation reaches a subscribed phone with guest name · property + reason only; expired device row is removed; a push failure never affects Telegram/email. Offline: `_tests/web_push.py` 63/63 (incl. only known push services accepted). Needs step B (switch) for the live check | Host escalation alert names the guest |
 | 2026-12-07 | (uncommitted) | Email sent through Brevo (alerts, alert opt-in, waitlist) | A real escalation reaches the host's inbox; a refused send is logged and never breaks the guest reply. Founder received the real staging alert; P9 + P10 + L1 PASS (their test addresses skip the actual send) | host alerts |
 | 2026-12-07 | (uncommitted) | Host escalation alert names the guest | Telegram, email body and subject start with guest name + property; stay dates only when set; "Guest" without a name; all three triggers. Offline check: `backend/venv/bin/python _tests/host_alert.py` (16/16). P9 + P11 replayed on staging: PASS | host alerts |
@@ -1723,7 +1755,5 @@ Founder ran a live Gate-1 pass on staging after the security-hardening commit, b
 - **Conflict resolution / merge flows** — touches `backend/routers/merge_resolve.py`, `backend/services/gemini_merge_resolve.py`, `frontend/lib/widgets/conflict_questionnaire.dart`. Add when that feature is in active use.
 - **Archived chats flow** — touches `frontend/lib/widgets/archived_chats_dialog.dart`
 - **Setup status banner** — touches `frontend/lib/widgets/setup_status_banner.dart`, `frontend/lib/utils/setup_status.dart`
-- **Inactivity wrapper** — touches `frontend/lib/widgets/inactivity_wrapper.dart`
-- **Host panel** — touches `frontend/lib/screens/host_panel_screen.dart`
 
 When you review this draft, flag any of the above you want included in v1, plus anything else I missed.

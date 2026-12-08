@@ -1,5 +1,5 @@
 import { type Page } from 'playwright';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env, stagingUrlWithBypass } from './env.ts';
@@ -128,4 +128,65 @@ export async function saveScreenshot(page: Page, label: string): Promise<string>
   const path = resolve(REPORTS_DIR, `${label}-${Date.now()}.png`);
   await page.screenshot({ path, fullPage: true });
   return path;
+}
+
+// Flutter renders to a canvas; its semantics tree (role/name per widget) is created on demand.
+export async function semantics(page: Page): Promise<void> {
+  await page.evaluate(() => (document.querySelector("flt-semantics-placeholder") as HTMLElement | null)?.click());
+  await page.waitForTimeout(1_000);
+}
+
+export const screenText = (page: Page): Promise<string> =>
+  page.evaluate(() =>
+    Array.from(document.querySelectorAll("flt-semantics"))
+      .map((e) => (e.getAttribute("aria-label") ?? "") + " " + ((e as HTMLElement).innerText ?? ""))
+      .join(" ")
+      .replace(/\s+/g, " "));
+
+// Waits up to [ms] for [text] to be on screen.
+export async function sees(page: Page, text: string | RegExp, ms = 10_000): Promise<boolean> {
+  for (let waited = 0; waited <= ms; waited += 500) {
+    const all = await screenText(page);
+    if (typeof text === "string" ? all.includes(text) : text.test(all)) return true;
+    await page.waitForTimeout(500);
+  }
+  return false;
+}
+
+// The QA host over the API, for setting up and checking data. Never log what it returns raw.
+export async function qaHost() {
+  const auth = await fetch(env.supabaseUrl + "/auth/v1/token?grant_type=password", {
+    method: "POST",
+    headers: { apikey: env.supabaseAnonKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: env.testHostEmail, password: env.testHostPassword }),
+  });
+  if (!auth.ok) throw new Error("QA host sign-in failed: " + auth.status);
+  const token = ((await auth.json()) as { access_token: string }).access_token;
+  const H = { apikey: env.supabaseAnonKey, Authorization: "Bearer " + token, "Content-Type": "application/json" };
+  const rest = (path: string, method = "GET", body?: object) =>
+    fetch(env.supabaseUrl + "/rest/v1/" + path, { method, headers: H, body: body && JSON.stringify(body) });
+  const api = (path: string, body: object) =>
+    fetch(env.stagingBackend.replace(/\/$/, "") + path, { method: "POST", headers: H, body: JSON.stringify(body) });
+  return { rest, api };
+}
+
+// The pass/fail bookkeeping a UI scenario needs: need() for checks, shot() for evidence.
+// SHOTS_DIR=… also writes the screenshots there.
+export function recorder() {
+  const notes: string[] = [];
+  const artifacts: Record<string, string> = {};
+  const need = (label: string, ok: boolean, extra = "") => {
+    const line = label + ": " + (ok ? "PASS" : "FAIL") + (extra ? " (" + extra + ")" : "");
+    notes.push(line);
+    if (!ok) throw new Error(line);
+  };
+  const shot = async (page: Page, label: string) => {
+    const png = await page.screenshot();
+    artifacts[label] = png.toString("base64");
+    const dir = process.env.SHOTS_DIR;
+    if (!dir) return;
+    await mkdir(dir, { recursive: true });
+    await writeFile(resolve(dir, label + ".png"), png);
+  };
+  return { notes, artifacts, need, shot };
 }

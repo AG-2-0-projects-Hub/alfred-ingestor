@@ -291,14 +291,14 @@ class _ProfileDialogState extends State<ProfileDialog> {
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.userMessage), backgroundColor: context.palette.danger),
+          SnackBar(content: Text(e.userMessage, style: barInkStyle), backgroundColor: context.palette.danger),
         );
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: const Text('Could not generate a connection link. Please try again.'),
+              content: const Text('Could not generate a connection link. Please try again.', style: barInkStyle),
               backgroundColor: context.palette.danger),
         );
       }
@@ -360,7 +360,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Could not disconnect Telegram. Please try again.'),
+            content: const Text('Could not disconnect Telegram. Please try again.', style: barInkStyle),
             backgroundColor: context.palette.danger,
           ),
         );
@@ -415,7 +415,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
   void _emailError(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: context.palette.danger),
+      SnackBar(content: Text(message, style: barInkStyle), backgroundColor: context.palette.danger),
     );
   }
 
@@ -1272,7 +1272,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: context.palette.danger,
-          content: Text('Could not delete your account: $msg'),
+          content: Text('Could not delete your account: $msg', style: barInkStyle),
         ),
       );
     }

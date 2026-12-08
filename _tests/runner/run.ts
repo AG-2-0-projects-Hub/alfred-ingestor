@@ -3,6 +3,7 @@ import { warmup } from './lib/warmup.ts';
 import { generateReport } from './lib/report.ts';
 // Layer 1
 import { runC6 } from './scenarios/c6.ts';
+import { runC13 } from './scenarios/c13.ts';
 import { runG2 } from './scenarios/g2.ts';
 import { runG5 } from './scenarios/g5.ts';
 import { runG7 } from './scenarios/g7.ts';
@@ -12,6 +13,7 @@ import { runG9 } from './scenarios/g9.ts';
 import { runA2 } from './scenarios/a2.ts';
 import { runA3 } from './scenarios/a3.ts';
 import { runA4 } from './scenarios/a4.ts';
+import { runA9 } from './scenarios/a9.ts';
 import { runB1 } from './scenarios/b1.ts';
 import { runB6 } from './scenarios/b6.ts';
 import { runB7 } from './scenarios/b7.ts';
@@ -21,6 +23,7 @@ import { runD6 } from './scenarios/d6.ts';
 import { runD7 } from './scenarios/d7.ts';
 import { runD8 } from './scenarios/d8.ts';
 import { runD9 } from './scenarios/d9.ts';
+import { runD10 } from './scenarios/d10.ts';
 import { runP1 } from './scenarios/p1.ts';
 import { runP8 } from './scenarios/p8.ts';
 import { runP9 } from './scenarios/p9.ts';
@@ -111,6 +114,8 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runA2,
     runA3,
     runA4,
+    // Layer 2 — 12 h inactivity sign-out; /host-panel removed
+    runA9,
     // Layer 2 — host endpoints require host auth + ownership (backend API, deployed staging)
     runG5,
     // Layer 2 — a guest's chat closes 24 h after check-out; the host sets the stay dates (backend API, deployed staging)
@@ -131,6 +136,10 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runD7,
     runD8,
     runD9,
+    // Layer 2 — needs-you button on the card; a failed load never reads as empty (dashboard tables faked)
+    runD10,
+    // Layer 2 — guest chat: broken link, failed send + retry, hand-over wording
+    runC13,
     // Layer 2 — Telegram host escalation
     runP1,
     runP8,

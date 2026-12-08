@@ -104,14 +104,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     } on AuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: context.palette.danger),
+          SnackBar(content: Text(e.message, style: barInkStyle), backgroundColor: context.palette.danger),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: const Text('Something went wrong. Please try again.'),
+              content: const Text('Something went wrong. Please try again.', style: barInkStyle),
               backgroundColor: context.palette.danger),
         );
       }

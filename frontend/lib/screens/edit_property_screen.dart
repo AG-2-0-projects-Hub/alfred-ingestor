@@ -530,12 +530,12 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
   void _showError(String msg, {VoidCallback? onRetry}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
+      content: Text(msg, style: barInkStyle),
       backgroundColor: context.palette.danger,
       action: onRetry == null
           ? null
           : SnackBarAction(
-              label: 'Retry', textColor: Colors.white, onPressed: onRetry),
+              label: 'Retry', textColor: barInk, onPressed: onRetry),
     ));
   }
 
@@ -544,7 +544,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
   void _showInfo(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: context.palette.accent));
+        SnackBar(content: Text(msg, style: barInkStyle), backgroundColor: context.palette.accent));
   }
 
   // Item 1 (partial-failure summary), Phase 2, 2026-09-16 — a run can finish

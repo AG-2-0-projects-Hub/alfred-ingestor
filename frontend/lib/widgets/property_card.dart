@@ -330,6 +330,13 @@ class _PropertyCardState extends State<_PropertyCard> {
     // in-flight status) and from a genuinely unrecognized status (which
     // would still be non-empty).
     final isGhost = status.isEmpty && !wasTrainedBefore;
+    // Already sorted by urgency by the dashboard (emergency first).
+    final needsYou = widget.conversationPreviews
+        .where((c) => c['requires_attention'] == true)
+        .firstOrNull;
+    final others = widget.conversationPreviews
+        .where((c) => !identical(c, needsYou))
+        .toList();
 
     return Stack(
       clipBehavior: Clip.none,
@@ -464,28 +471,21 @@ class _PropertyCardState extends State<_PropertyCard> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 4),
-                                if (widget.hasEmergency) ...[
-                                  const SizedBox(height: 6),
-                                  _AlertPill(
-                                    label: 'Emergency',
-                                    icon: Icons.warning_amber_rounded,
-                                    bg: palette.dangerContainer,
-                                    fg: palette.danger,
-                                  ),
-                                ] else if (widget.hasEscalation) ...[
-                                  const SizedBox(height: 6),
-                                  _AlertPill(
-                                    label: 'Needs Attention',
-                                    icon: Icons.notifications_active_rounded,
-                                    bg: palette.warningContainer,
-                                    fg: palette.warning,
+                                // The guest who needs the host has a reserved
+                                // place; only the other chats compete for what
+                                // is left of the fixed-height card.
+                                if (needsYou != null) ...[
+                                  const SizedBox(height: 4),
+                                  _NeedsYouButton(
+                                    conv: needsYou,
+                                    onOpenChat: widget.onOpenChat,
                                   ),
                                 ],
-                                if (widget.conversationPreviews.isNotEmpty) ...[
-                                  const SizedBox(height: 8),
+                                if (others.isNotEmpty) ...[
+                                  SizedBox(height: needsYou == null ? 8 : 4),
                                   Expanded(
                                     child: _PillPreviewList(
-                                      previews: widget.conversationPreviews,
+                                      previews: others,
                                       onOpenChat: widget.onOpenChat,
                                       onOpenAll: widget.onOpenExpanded,
                                     ),
@@ -495,7 +495,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                                   // as the space allows), so its last line — often
                                   // "+N more active" — otherwise lands flush against
                                   // the action row below with no breathing room.
-                                  const SizedBox(height: 8),
+                                  SizedBox(height: needsYou == null ? 8 : 4),
                                 ] else
                                   const Spacer(),
                                 _buildActions(context, status, palette,
@@ -1069,45 +1069,43 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
-// ── Alert pill (escalation / emergency) ───────────────────────────────────
-class _AlertPill extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final Color bg;
-  final Color fg;
+// ── The guest who needs the host (escalation / emergency) ─────────────────
+class _NeedsYouButton extends StatelessWidget {
+  final Map<String, dynamic> conv;
+  final void Function(String bookingId) onOpenChat;
 
-  const _AlertPill({
-    required this.label,
-    required this.icon,
-    required this.bg,
-    required this.fg,
-  });
+  const _NeedsYouButton({required this.conv, required this.onOpenChat});
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(100),
+    final reason = conv['escalation_reason'] as String?;
+    final emergency = reason?.startsWith('emergency_') == true;
+    final guest = conv['guestName'] as String? ?? 'Guest';
+    return SizedBox(
+      width: double.infinity,
+      height: 44,
+      child: FilledButton.icon(
+        onPressed: () => onOpenChat(conv['booking_id'] as String),
+        icon: Icon(
+            emergency
+                ? Icons.warning_amber_rounded
+                : Icons.notifications_active_rounded,
+            size: 17),
+        label: Text(
+          '${emergency ? 'Emergency' : 'Needs you'} · $guest',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 11, color: fg),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: GoogleFonts.inter(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: fg,
-                letterSpacing: 0.2,
-              ),
-            ),
-          ],
+        style: FilledButton.styleFrom(
+          backgroundColor:
+              emergency ? context.palette.danger : context.palette.warning,
+          foregroundColor: barInk,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          textStyle:
+              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700),
         ),
       ),
     );
@@ -1275,6 +1273,18 @@ class _PillPreviewList extends StatelessWidget {
       if (maxFit > 5) maxFit = 5;
       final shown = previews.take(maxFit).toList();
       final overflow = previews.length - shown.length;
+      // Hidden chats that also need the host are counted apart, on the same
+      // line: there is no room on the card for two.
+      final hiddenNeedYou = previews
+          .skip(maxFit)
+          .where((c) => c['requires_attention'] == true)
+          .length;
+      final more = [
+        if (hiddenNeedYou > 0)
+          '+$hiddenNeedYou more ${hiddenNeedYou == 1 ? 'needs' : 'need'} you',
+        if (overflow > hiddenNeedYou)
+          '+${overflow - hiddenNeedYou} more active',
+      ].join(' · ');
       // ClipRect guarantees the pills can never paint over the action row,
       // even if the height estimate is a pixel off.
       return ClipRect(
@@ -1291,7 +1301,7 @@ class _PillPreviewList extends StatelessWidget {
                 pending: c['has_guest_message'] != true,
                 onTap: () => onOpenChat(c['booking_id'] as String),
               ),
-            if (overflow > 0)
+            if (more.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: InkWell(
@@ -1301,11 +1311,15 @@ class _PillPreviewList extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     child: Text(
-                      '+$overflow more active',
+                      more,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
-                        color: ctx.palette.textSecondary,
+                        color: hiddenNeedYou > 0
+                            ? ctx.palette.textPrimary
+                            : ctx.palette.textSecondary,
                       ),
                     ),
                   ),

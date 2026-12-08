@@ -40,6 +40,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   Map<String, List<Map<String, dynamic>>> _conversationPreviews = {};
   Map<String, String> _guestNamesByBooking = {};
   bool _loading = true;
+  // True once one property load has succeeded. Until then an empty list means
+  // "we don't know", never "this host has no properties".
+  bool _loadedOnce = false;
+  static const _loadTimeout = Duration(seconds: 20);
 
   // Host impact stats (get_host_stats RPC). Null until first load.
   Map<String, dynamic>? _hostStats;
@@ -118,12 +122,10 @@ class _DashboardScreenState extends State<DashboardScreen>
     _loadWalkthroughSeenIds();
     _loadProperties().then((_) {
       if (!mounted) return;
-      _maybeShowWelcomeModal();
-      _subscribeRealtime();
       // Safety net: Supabase free-tier realtime can lag or silently drop
       // updates to low-traffic tables (conversations, properties). A short
       // silent re-fetch closes any gap the streams miss, without the spinner
-      // flash the old 30s reload caused.
+      // flash the old 30s reload caused. It also retries a failed first load.
       _silentRefreshTimer = Timer.periodic(const Duration(seconds: 10), (_) {
         if (mounted) _loadProperties(silent: true);
       });
@@ -163,7 +165,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           .select(
               'id, name, status, airbnb_url, created_at, master_json, file_fingerprints, Conflict_status, ingest_heartbeat_at, scrape_retry')
           .isFilter('deleted_at', null)
-          .order('created_at', ascending: false);
+          .order('created_at', ascending: false)
+          .timeout(_loadTimeout);
 
       final properties = List<Map<String, dynamic>>.from(data);
 
@@ -176,7 +179,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         final guests = await Supabase.instance.client
             .from('guests')
             .select('property_id, booking_id, name')
-            .inFilter('property_id', ids);
+            .inFilter('property_id', ids)
+            .timeout(_loadTimeout);
         for (final g in guests) {
           final bid = g['booking_id'] as String?;
           if (bid != null) {
@@ -189,7 +193,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                 'id, property_id, booking_id, mode, requires_attention, escalation_reason, has_guest_message, archived_at')
             .inFilter('property_id', ids)
             .isFilter('archived_at', null)
-            .order('created_at', ascending: false);
+            .order('created_at', ascending: false)
+            .timeout(_loadTimeout);
 
         _processConversations(convRows, guestNames, hasEscalation, hasEmergency, previews);
       }
@@ -211,13 +216,21 @@ class _DashboardScreenState extends State<DashboardScreen>
       _checkTrainingCompletion(properties, skipIds: announced);
 
       if (mounted) {
+        final first = !_loadedOnce;
         setState(() {
           _properties = properties;
           _hasEscalation = hasEscalation;
           _hasEmergency = hasEmergency;
           _conversationPreviews = previews;
           _guestNamesByBooking = guestNames;
+          _loadedOnce = true;
         });
+        // The first success can come from "Try again" or the silent timer,
+        // so what depends on it lives here and not in initState.
+        if (first) {
+          _subscribeRealtime();
+          _maybeShowWelcomeModal();
+        }
         // Piggybacks on this call's existing cadence (initial load, the 10s
         // silent timer, post-chat-resolve refresh) instead of threading a
         // refresh callback through every possible Guest Link/Host Chat entry
@@ -227,11 +240,15 @@ class _DashboardScreenState extends State<DashboardScreen>
         _loadWalkthroughSeenIds();
       }
     } catch (e) {
-      // Silent refreshes must not surface SnackBar errors — they fire every
-      // 10s in the background and the user can't act on them.
-      if (mounted && !silent) {
+      debugPrint('Failed to load properties: $e');
+      // Before the first success the body itself shows the error. Silent
+      // refreshes must not surface SnackBar errors — they fire every 10s in
+      // the background and the user can't act on them.
+      if (mounted && !silent && _loadedOnce) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load properties: $e')),
+          const SnackBar(
+              content: Text(
+                  "We couldn't refresh your properties. Check your connection.")),
         );
       }
     } finally {
@@ -589,12 +606,12 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   // Shows the first-login onboarding modal at most once per app load, once
-  // BOTH _loadProperties and _loadHostAvatar have resolved at least once —
+  // BOTH _loadProperties and _loadHostAvatar have succeeded at least once —
   // whichever finishes last is the one that actually triggers it, so there's
   // no race between "do we know _properties.isEmpty" and "do we know
   // welcome_modal_seen."
   void _maybeShowWelcomeModal() {
-    if (_welcomeModalDecided || !_hostProfileLoaded || _loading) return;
+    if (_welcomeModalDecided || !_hostProfileLoaded || !_loadedOnce) return;
     _welcomeModalDecided = true;
     if (_properties.isEmpty && !_welcomeModalSeen) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -822,7 +839,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         final msg = e is ApiException ? e.userMessage : '$e';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Delete failed: $msg'),
+              content: Text('Delete failed: $msg', style: barInkStyle),
               backgroundColor: Colors.red),
         );
       }
@@ -1095,11 +1112,40 @@ class _DashboardScreenState extends State<DashboardScreen>
         intensity: 0.50,
         child: _loading
             ? Center(child: CircularProgressIndicator(color: palette.primary))
-            : RefreshIndicator(
-                color: palette.primary,
-                onRefresh: _loadProperties,
-                child: _buildBody(palette),
-              ),
+            : !_loadedOnce
+                ? _buildLoadError(palette)
+                : RefreshIndicator(
+                    color: palette.primary,
+                    onRefresh: _loadProperties,
+                    child: _buildBody(palette),
+                  ),
+      ),
+    );
+  }
+
+  Widget _buildLoadError(AppPalette palette) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cloud_off_rounded,
+                size: 48, color: palette.textSecondary),
+            const SizedBox(height: 16),
+            Text(
+              "We couldn't load your properties. Check your connection.",
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                  fontSize: 15, color: palette.textPrimary, height: 1.5),
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: _loadProperties,
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1325,7 +1371,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       }
 
       const minCardW = 240.0;
-      const minCardH = 280.0;
+      // Room for the hero, name, the "needs you" button and the action row.
+      const minCardH = 320.0;
       const gap = 18.0;
       const padH = 28.0;
       final padTop = topInsetDesktop;
@@ -1352,7 +1399,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       final maxCardH = cardW * 1.6;
       final cardH = fits
           ? (fillH > maxCardH ? maxCardH : fillH)
-          : (cardW * 340 / 280);
+          : (cardW * 340 / 280).clamp(minCardH, double.infinity);
       final aspect = cardW / cardH;
 
       return GridView.builder(

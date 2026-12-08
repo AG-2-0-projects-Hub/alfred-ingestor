@@ -17,6 +17,8 @@ import '../widgets/aurora_background.dart';
 import '../widgets/glass_panel.dart';
 import '../utils/chat_system_messages.dart';
 
+/// What the guest gets. Never an empty chat until the chat has actually opened.
+enum _ChatStatus { opening, open, brokenLink, couldNotOpen, closed }
 
 class ChatScreen extends StatefulWidget {
   final String bookingId;
@@ -30,7 +32,7 @@ class _ChatScreenState extends State<ChatScreen>
     with SingleTickerProviderStateMixin {
   String? _conversationId;
   String? _propertyName;
-  String _hostName = 'the host';
+  String _hostName = '';
   String? _guestLanguage;
   String _mode = 'autopilot';
   List<Map<String, dynamic>> _messages = [];
@@ -39,10 +41,11 @@ class _ChatScreenState extends State<ChatScreen>
   final List<Map<String, dynamic>> _optimistic = [];
   bool _isWaiting = false;
   bool _isRecording = false;
-  // Set when the booking's property has been deleted (guest-token → 410). The
-  // chat UI is replaced by a terminal "conversation closed" message.
-  bool _conversationClosed = false;
-  String _closedMessage =
+  _ChatStatus _status = _ChatStatus.opening;
+  bool _rateLimited = false;
+  // Why the held voice note did not go out; null when it simply isn't sent yet.
+  String? _voiceError;
+  final String _closedMessage =
       'This conversation is no longer active. If you still need help, '
       'please contact your host directly through the platform where you '
       'made your booking.';
@@ -101,6 +104,7 @@ class _ChatScreenState extends State<ChatScreen>
       final data = await ApiClient.postJson(
         '/api/guest-token',
         {'booking_id': widget.bookingId},
+        timeout: const Duration(seconds: 20),
       );
       _guestToken = data['access_token'] as String;
       _guestTokenExpiry = now + (data['expires_in'] as int? ?? 86400);
@@ -130,9 +134,8 @@ class _ChatScreenState extends State<ChatScreen>
       rethrow;
     } catch (_) {
       // If the refresh fails (no network, server down), return the stale
-      // token if we have one so the UI stays functional. If we have no token
-      // at all, fall through — Supabase calls will get 401s and the chat
-      // shows empty state rather than crashing.
+      // token if we have one so the UI stays functional. With no token at all
+      // the error goes up and the chat does not open.
       if (_guestToken != null) return _guestToken!;
       rethrow;
     }
@@ -170,32 +173,40 @@ class _ChatScreenState extends State<ChatScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat(reverse: true);
-    _bootstrapGuestSession();
+    if (widget.bookingId.trim().isEmpty) {
+      _status = _ChatStatus.brokenLink;
+    } else {
+      _bootstrapGuestSession();
+    }
   }
 
   // Fetches the guest JWT, authenticates the realtime socket with it (so RLS
   // lets the live messages stream through — the bare anon key carries no
-  // booking_id claim), then loads and watches the conversation.
+  // booking_id claim), then loads and watches the conversation. The chat only
+  // opens if all of that worked; also the "Try again" button.
   Future<void> _bootstrapGuestSession() async {
+    setState(() => _status = _ChatStatus.opening);
     try {
       await _getOrRefreshToken();
-    } on ConversationClosedException {
-      // The property was deleted — show the terminal closed state instead of
-      // an empty chat the guest can type into and watch fail. We keep the
-      // friendlier frontend copy rather than the terse server detail.
-      if (mounted) setState(() => _conversationClosed = true);
-      return;
-    } catch (_) {
-      // Token fetch failed (e.g. server cold-starting). Continue anyway —
-      // REST reads just return 0 rows under RLS rather than crashing.
-    }
-    if (!mounted) return;
-    if (_guestToken != null) {
+      if (!mounted) return;
       await _db.realtime.setAuth(_guestToken);
+      await _loadConversation().timeout(const Duration(seconds: 20));
+    } on ConversationClosedException {
+      // The property was deleted.
+      return _show(_ChatStatus.closed);
+    } on NotFoundException {
+      return _show(_ChatStatus.brokenLink);
+    } catch (e) {
+      _rateLimited = e is ServerException && e.statusCode == 429;
+      return _show(_ChatStatus.couldNotOpen);
     }
     if (!mounted) return;
-    _loadConversation();
+    _show(_ChatStatus.open);
     _watchConversation();
+  }
+
+  void _show(_ChatStatus status) {
+    if (mounted) setState(() => _status = status);
   }
 
   @override
@@ -318,10 +329,11 @@ class _ChatScreenState extends State<ChatScreen>
     });
   }
 
-  Future<void> _sendMessage({String? overrideText}) async {
-    final text = overrideText ?? _controller.text.trim();
+  Future<void> _sendMessage({Map<String, dynamic>? retry}) async {
+    final text =
+        retry == null ? _controller.text.trim() : retry['content'] as String;
     if (text.isEmpty || _isWaiting) return;
-    if (overrideText == null) {
+    if (retry == null) {
       _controller.clear();
       // Keep the caret in the field. Enter otherwise drops focus, so a guest
       // firing off several quick messages has to click back in each time —
@@ -332,15 +344,18 @@ class _ChatScreenState extends State<ChatScreen>
     // Optimistically render the guest's own bubble immediately so it never
     // looks like the message was dropped while Alfred is thinking. The realtime
     // messages stream later delivers the persisted row and prunes this entry.
-    final optimistic = <String, dynamic>{
-      'sender_type': 'guest',
-      'content': text,
-      'message_type': 'text',
-      '_optimistic': true,
-    };
+    final bubble = retry ??
+        <String, dynamic>{
+          'sender_type': 'guest',
+          'content': text,
+          'message_type': 'text',
+          // Rows already here, so an earlier "yes" can't stand in for this one.
+          '_before': {for (final m in _messages) m['id']},
+        };
     setState(() {
       _isWaiting = true;
-      _optimistic.add(optimistic);
+      bubble.remove('_error');
+      if (retry == null) _optimistic.add(bubble);
     });
 
     try {
@@ -348,49 +363,45 @@ class _ChatScreenState extends State<ChatScreen>
         '/api/messages/web-incoming',
         {'booking_id': widget.bookingId, 'message': text},
       );
-      if (_conversationId == null) {
-        await _loadConversation();
-      }
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _optimistic.remove(optimistic));
-      _showApiError(e, retryWith: text);
+    } on ConversationClosedException {
+      _show(_ChatStatus.closed);
+    } on NotFoundException {
+      _show(_ChatStatus.brokenLink);
     } catch (e) {
-      if (mounted) setState(() => _optimistic.remove(optimistic));
-      _showApiError(
-        NetworkException(),
-        retryWith: text,
-      );
+      // The bubble stays, says so, and offers a retry.
+      if (mounted) {
+        setState(() => bubble['_error'] =
+            e is ServerException && e.statusCode == 429 ? 'rate' : 'failed');
+      }
     } finally {
       if (mounted) setState(() => _isWaiting = false);
     }
+    if (mounted && _conversationId == null && bubble['_error'] == null) {
+      try {
+        await _loadConversation();
+      } catch (_) {
+        // Sent fine; the conversation stream picks it up.
+      }
+    }
   }
 
-  // Drops optimistic guest bubbles once the persisted row arrives via the
-  // stream, matching on (sender_type=guest, content) to avoid a brief double.
+  // Drops a guest bubble once ITS persisted row arrives via the stream: each new
+  // row takes one bubble (a pending one before a failed one).
   void _pruneOptimistic(List<Map<String, dynamic>> data) {
-    if (_optimistic.isEmpty) return;
-    final delivered = data
-        .where((m) => m['sender_type'] == 'guest')
-        .map((m) => m['content'])
-        .toSet();
-    _optimistic.removeWhere((o) => delivered.contains(o['content']));
-  }
-
-  void _showApiError(ApiException e, {required String retryWith}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(e.userMessage),
-      duration: const Duration(seconds: 8),
-      backgroundColor: context.palette.textPrimary,
-      action: e.retry
-          ? SnackBarAction(
-              label: 'Retry',
-              textColor: context.palette.accent,
-              onPressed: () => _sendMessage(overrideText: retryWith),
-            )
-          : null,
-    ));
+    for (final row in data) {
+      if (_optimistic.isEmpty) return;
+      if (row['sender_type'] != 'guest') continue;
+      bool takes(Map<String, dynamic> o) =>
+          o['content'] == row['content'] &&
+          !(o['_before'] as Set).contains(row['id']);
+      var i = _optimistic.indexWhere((o) => o['_error'] == null && takes(o));
+      if (i < 0) i = _optimistic.indexWhere(takes);
+      if (i < 0) continue;
+      _optimistic.removeAt(i);
+      for (final o in _optimistic) {
+        (o['_before'] as Set).add(row['id']);
+      }
+    }
   }
 
   Future<void> _pickAndSendImage() async {
@@ -569,6 +580,7 @@ class _ChatScreenState extends State<ChatScreen>
         _isRecording = true;
         _pendingVoiceWav = null;
         _recordSeconds = 0;
+        _voiceError = null;
       });
       _stopRecordTimer();
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -761,6 +773,7 @@ class _ChatScreenState extends State<ChatScreen>
     setState(() {
       _pendingVoiceWav = null;
       _recordSeconds = 0;
+      _voiceError = null;
     });
     const mime = 'audio/wav';
     try {
@@ -808,11 +821,19 @@ class _ChatScreenState extends State<ChatScreen>
         // Non-fatal — the voice note is delivered; only the auto-reply is missed.
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_friendlyUploadError(e, 'voice note'))),
-        );
+      final message = _friendlyUploadError(e, 'voice note');
+      if (!mounted) return;
+      if (_isRecording || _pendingVoiceWav != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+        return;
       }
+      // Keep the take: the review bar says why and Send tries again.
+      setState(() {
+        _pendingVoiceWav = bytes;
+        _recordSeconds = recordedSeconds;
+        _voiceError = message;
+      });
     }
   }
 
@@ -830,32 +851,14 @@ class _ChatScreenState extends State<ChatScreen>
           child: Column(
             children: [
               const SizedBox(height: kToolbarHeight + 24),
-              if (_mode == 'intervene') _buildInterventionBanner(),
+              if (_status == _ChatStatus.open && _mode == 'intervene')
+                _buildInterventionBanner(),
               Expanded(
-                child: _conversationClosed
-                    ? _buildClosedState()
-                    : () {
-                  final visible = [
-                    ..._dedupeSystemMarkers(_messages),
-                    ..._optimistic,
-                  ];
-                  return visible.isEmpty && !_isWaiting
-                      ? _buildEmptyState()
-                      : ListView.builder(
-                          controller: _scrollController,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
-                          itemCount: visible.length + (_isWaiting ? 1 : 0),
-                          itemBuilder: (context, index) {
-                            if (index == visible.length) {
-                              return _buildTypingIndicator();
-                            }
-                            return _buildBubble(visible[index]);
-                          },
-                        );
-                }(),
+                child: _status == _ChatStatus.open
+                    ? _buildThread()
+                    : _buildStatus(),
               ),
-              if (!_conversationClosed) _buildInputBar(),
+              if (_status == _ChatStatus.open) _buildInputBar(),
             ],
           ),
         ),
@@ -982,7 +985,13 @@ class _ChatScreenState extends State<ChatScreen>
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'The host is now attending your inquiry',
+                    ChatSystemMessages.formatForGuest(
+                      _hostIsHere
+                          ? ChatSystemMessages.hostJoined
+                          : ChatSystemMessages.intervene,
+                      hostName: _hostName,
+                      language: _guestLanguage,
+                    ),
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
@@ -1012,10 +1021,89 @@ class _ChatScreenState extends State<ChatScreen>
     );
   }
 
-  // Terminal state shown when the booking's property has been deleted. Replaces
-  // the message list + input bar so the guest gets clear guidance instead of a
-  // chat that silently fails on send.
-  Widget _buildClosedState() {
+  Widget _buildThread() {
+    final visible = [
+      ..._withHostJoined(_dedupeSystemMarkers(_messages)),
+      ..._optimistic,
+    ];
+    if (visible.isEmpty && !_isWaiting) return _buildEmptyState();
+    return ListView.builder(
+      controller: _scrollController,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      itemCount: visible.length + (_isWaiting ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index == visible.length) return _buildTypingIndicator();
+        return _buildBubble(visible[index]);
+      },
+    );
+  }
+
+  // Has the host written since the last hand-over? Same rule as the backend's
+  // _host_is_writing.
+  bool get _hostIsHere {
+    for (final m in _messages.reversed) {
+      if (m['sender_type'] == 'host') return true;
+      if (m['sender_type'] == 'system') return false;
+    }
+    return false;
+  }
+
+  // "You are now speaking with your host" belongs above the host's first reply
+  // after a hand-over, never before anyone has written.
+  List<Map<String, dynamic>> _withHostJoined(
+      List<Map<String, dynamic>> messages) {
+    final out = <Map<String, dynamic>>[];
+    var hostHere = false;
+    for (final m in messages) {
+      if (m['sender_type'] == 'system') hostHere = false;
+      if (m['sender_type'] == 'host' && !hostHere) {
+        out.add({
+          'sender_type': 'system',
+          'content': ChatSystemMessages.hostJoined,
+        });
+        hostHere = true;
+      }
+      out.add(m);
+    }
+    return out;
+  }
+
+  // Everything that replaces the chat and its input bar.
+  Widget _buildStatus() {
+    // No guest language from the server yet, so these follow the phone's.
+    final es = WidgetsBinding.instance.platformDispatcher.locale.languageCode ==
+        'es';
+    return switch (_status) {
+      _ChatStatus.closed => _buildNotice(
+          Icons.lock_outline_rounded,
+          'This conversation has ended',
+          body: _closedMessage,
+        ),
+      _ChatStatus.brokenLink => _buildNotice(
+          Icons.link_off_rounded,
+          es
+              ? 'Este enlace no funciona. Pide uno nuevo a tu anfitrión.'
+              : "This link doesn't work. Ask your host for a new one.",
+        ),
+      _ChatStatus.couldNotOpen => _buildNotice(
+          Icons.cloud_off_rounded,
+          es ? 'No pudimos abrir tu chat.' : "We couldn't open your chat.",
+          body: !_rateLimited
+              ? null
+              : es
+                  ? 'Espera unos minutos e inténtalo de nuevo.'
+                  : 'Wait a few minutes, then try again.',
+          action: FilledButton(
+            onPressed: _bootstrapGuestSession,
+            child: Text(es ? 'Reintentar' : 'Try again'),
+          ),
+        ),
+      _ => const Center(child: CircularProgressIndicator()),
+    };
+  }
+
+  Widget _buildNotice(IconData icon, String title,
+      {String? body, Widget? action}) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -1027,11 +1115,10 @@ class _ChatScreenState extends State<ChatScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.lock_outline_rounded,
-                  size: 40, color: context.palette.textSecondary),
+              Icon(icon, size: 40, color: context.palette.textSecondary),
               const SizedBox(height: 16),
               Text(
-                'This conversation has ended',
+                title,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 17,
@@ -1039,16 +1126,22 @@ class _ChatScreenState extends State<ChatScreen>
                   color: context.palette.textPrimary,
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                _closedMessage,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: context.palette.textSecondary,
+              if (body != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  body,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    height: 1.5,
+                    color: context.palette.textSecondary,
+                  ),
                 ),
-              ),
+              ],
+              if (action != null) ...[
+                const SizedBox(height: 20),
+                action,
+              ],
             ],
           ),
         ),
@@ -1150,7 +1243,7 @@ class _ChatScreenState extends State<ChatScreen>
     }
     final bg = isGuest ? context.palette.primary : context.palette.surface;
     final fg = isGuest ? Colors.white : context.palette.textPrimary;
-    return Align(
+    final bubble = Align(
       alignment: isGuest ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
@@ -1172,6 +1265,26 @@ class _ChatScreenState extends State<ChatScreen>
           style: GoogleFonts.inter(color: fg, fontSize: 14, height: 1.45),
         ),
       ),
+    );
+    final error = msg['_error'] as String?;
+    if (error == null) return bubble;
+    final es = ChatSystemMessages.isSpanish(_guestLanguage);
+    final label = error == 'rate'
+        ? (es
+            ? 'No se envió · Espera un momento y reintenta'
+            : 'Not sent · Wait a moment, then retry')
+        : (es ? 'No se envió · Toca para reintentar' : 'Not sent · Tap to retry');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Opacity(opacity: 0.6, child: bubble),
+        TextButton.icon(
+          onPressed: _isWaiting ? null : () => _sendMessage(retry: msg),
+          style: TextButton.styleFrom(foregroundColor: context.palette.danger),
+          icon: const Icon(Icons.error_outline_rounded, size: 16),
+          label: Text(label),
+        ),
+      ],
     );
   }
 
@@ -1275,9 +1388,13 @@ class _ChatScreenState extends State<ChatScreen>
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            'Voice note ready',
+            _voiceError ?? 'Voice note ready',
             style: GoogleFonts.inter(
-                fontSize: 12, color: context.palette.textMuted),
+                fontSize: 12,
+                color: _voiceError == null
+                    ? context.palette.textMuted
+                    : context.palette.danger),
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
           ),
         ),

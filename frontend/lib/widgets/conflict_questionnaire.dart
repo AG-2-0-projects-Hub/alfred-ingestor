@@ -131,7 +131,7 @@ class _ConflictQuestionnaireWidgetState
   void _showError(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: context.palette.danger));
+        SnackBar(content: Text(msg, style: barInkStyle), backgroundColor: context.palette.danger));
   }
 
   @override

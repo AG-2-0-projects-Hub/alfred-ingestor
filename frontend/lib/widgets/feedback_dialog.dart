@@ -72,7 +72,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text("Couldn't send feedback: $e"),
+            content: Text("Couldn't send feedback: $e", style: barInkStyle),
             backgroundColor: context.palette.danger,
           ),
         );

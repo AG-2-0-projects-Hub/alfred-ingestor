@@ -7,11 +7,8 @@ import 'chat_live_dialog.dart';
 /// Lists a property's conversations and opens the tapped one in
 /// [ChatLiveDialog]. Doubles as both "Chat History" (showArchived: true, the
 /// original use) and the in-app "Host Chat" entry point (showArchived:
-/// false) — the latter replaces a property-level "Host Chat" button that
-/// used to push the legacy, unstyled HostPanelScreen (plain Material
-/// colors, no glass treatment, missing this dialog's guest-link/archive
-/// context). Reusing this widget rather than building a second one keeps
-/// both lists visually and behaviorally identical.
+/// false). Reusing this widget rather than building a second one keeps both
+/// lists visually and behaviorally identical.
 class ArchivedChatsDialog extends StatefulWidget {
   final String propertyId;
   final String propertyName;
@@ -79,8 +76,7 @@ class _ArchivedChatsDialogState extends State<ArchivedChatsDialog> {
     if (bookingId.isEmpty) return;
     // Open the tapped past conversation in the same consolidated (and
     // mobile-responsive) ChatLiveDialog every other entry point uses, stacked
-    // on top of this history list so closing it returns here — instead of the
-    // old full-page HostPanelScreen → ChatLiveScreen (crushed on mobile).
+    // on top of this history list so closing it returns here.
     ChatLiveDialog.show(
       context,
       bookingId: bookingId,

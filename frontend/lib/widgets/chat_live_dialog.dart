@@ -684,7 +684,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
       if (wasStep4) _wtNext();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Issue resolved. Alfred is back on autopilot.'),
+          content: const Text('Issue resolved. Alfred is back on autopilot.', style: barInkStyle),
           backgroundColor: context.palette.success,
         ),
       );
@@ -711,7 +711,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: const Text('Issue resolved. Alfred is back on autopilot.'),
+              content: const Text('Issue resolved. Alfred is back on autopilot.', style: barInkStyle),
               backgroundColor: context.palette.success,
             ),
           );
@@ -845,7 +845,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
       if (delivery != null && delivery.isNotEmpty && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(delivery),
+            content: Text(delivery, style: barInkStyle),
             duration: const Duration(seconds: 8),
             backgroundColor: context.palette.warning,
           ),

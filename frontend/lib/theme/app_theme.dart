@@ -350,6 +350,12 @@ final AppPalette _midnightPalette = AppPalette(
   ],
 );
 
+/// Words on anything filled with success / danger / warning / accent. The
+/// theme's own text colors are only readable on the theme's own surfaces, so a
+/// message bar (or button) that picks a fill uses this ink in both themes.
+const Color barInk = Color(0xFF0A0B10);
+const TextStyle barInkStyle = TextStyle(color: barInk);
+
 class AppTheme {
   AppTheme._();
 
@@ -564,6 +570,10 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: p.surfaceAlt,
         contentTextStyle: GoogleFonts.inter(color: p.textPrimary, fontSize: 14),
+        // The default (inversePrimary) is a see-through purple here: "Undo" was
+        // nearly invisible on the bar.
+        actionTextColor:
+            brightness == Brightness.dark ? p.accent : p.primary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       chipTheme: ChipThemeData(

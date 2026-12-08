@@ -59,8 +59,9 @@ async def _notify_channel_transition(
 ) -> None:
     """Push the same transition notice the web shows to a messaging-app guest.
 
-    kind: 'intervene' (a human takes over) or 'resume' (Alfred is back). Copy
-    mirrors ChatSystemMessages.formatForGuest. Routes ONLY to the guest's ACTIVE
+    kind: 'intervene' (the host is alerted), 'joined' (the host has written) or
+    'resume' (Alfred is back). Copy mirrors
+    ChatSystemMessages.formatForGuest. Routes ONLY to the guest's ACTIVE
     channel — a web guest sees the marker via realtime, so pinging their Telegram
     or WhatsApp as well would be a duplicate notice on a channel they've left.
     No-op for 'web' and for a guest with no id on the active channel.
@@ -304,7 +305,7 @@ async def _reply_stay_ended(
     """A guest wrote after check_out + 24 h. Alfred does not answer the question;
     this follows the normal ESCALATION route (same steps as an auto-escalation in
     process_guest_message): a notice in the guest's language, the conversation
-    flagged needs-attention in intervene mode, the "now speaking with your host"
+    flagged needs-attention in intervene mode, the "your host has been alerted"
     marker, and the host's escalation alert with Mark Resolved (Telegram / e-mail,
     per their own settings). The notice is also pushed to the guest's other linked
     apps."""
@@ -757,7 +758,7 @@ async def process_guest_message(
     )
 
     # On auto-escalation, insert a system marker so the guest sees
-    # "You are now speaking with [host name]." even when the host hasn't
+    # "Your host [name] has been alerted" even when the host hasn't
     # opened the chat dialog yet. Frontend renderers expand the marker
     # per-viewer (guest vs host). Marker kept in sync with
     # frontend/lib/utils/chat_system_messages.dart.
@@ -770,7 +771,7 @@ async def process_guest_message(
             "__SYS_INTERVENE__",
         )
         # A web guest renders the marker via realtime. A Telegram guest can't,
-        # so the "You are now speaking with <host>" notice is pushed by the
+        # so the "your host has been alerted" notice is pushed by the
         # Telegram caller AFTER it delivers Alfred's reply — otherwise the notice
         # arrives first and Alfred's reply reads as if the host wrote it. Return
         # the host name so the caller can send it in the right order.
@@ -918,6 +919,26 @@ async def flush_burst(req: Request):
     return {"ok": True}
 
 
+def _host_is_writing(history: list[dict]) -> bool:
+    """True once the host has written since the last hand-over / resume marker."""
+    for row in reversed(history):
+        if row["sender_type"] in ("host", "system"):
+            return row["sender_type"] == "host"
+    return False
+
+
+async def _announce_host_joined(guest: dict, active_channel: str) -> None:
+    """Best-effort: never stops the host's own message from going out."""
+    try:
+        prop = await asyncio.to_thread(
+            supabase_client.get_property_for_chat, guest["property_id"]
+        )
+        _, host_name = _resolve_identity(prop)
+        await _notify_channel_transition(guest, host_name, "joined", active_channel)
+    except Exception as exc:
+        log.warning("host_send: joined notice failed: %s", exc)
+
+
 async def _host_send_core(conversation_id: str, message: str) -> str | None:
     """Insert the host's message, pause the AI, and deliver to the guest's
     active channel. Shared by the JWT-authenticated HTTP route and the
@@ -925,6 +946,19 @@ async def _host_send_core(conversation_id: str, message: str) -> str | None:
     which authenticates by chat_id ownership instead of a bearer token.
     Returns a WhatsApp delivery-failure explanation, or None on success/no
     delivery needed."""
+    # Read BEFORE inserting: is this the host's first reply since the last
+    # hand-over? That is when a messaging-app guest is told the host is here.
+    # ponytail: if that first reply is undeliverable (WhatsApp window), the
+    # notice is not repeated on the next one.
+    first_reply = False
+    try:
+        earlier = await asyncio.to_thread(
+            supabase_client.get_conversation_messages, conversation_id
+        )
+        first_reply = not _host_is_writing(earlier)
+    except Exception as exc:
+        log.warning("host_send: history read failed for conv=%s: %s",
+                    conversation_id, exc)
     await asyncio.to_thread(
         supabase_client.insert_message,
         conversation_id,
@@ -951,6 +985,8 @@ async def _host_send_core(conversation_id: str, message: str) -> str | None:
             guest = await asyncio.to_thread(
                 supabase_client.get_guest_by_conversation_id, conversation_id
             )
+            if first_reply and guest:
+                await _announce_host_joined(guest, active_channel)
             if active_channel == "telegram" and (guest or {}).get("telegram_chat_id"):
                 await telegram_client.send_message(
                     guest["telegram_chat_id"], message

@@ -3,6 +3,18 @@ _Discoveries logged here during sessions. Global candidates flagged for promotio
 
 ---
 
+## 2026-12-08 — Flutter web in Playwright: chat text is not in semantics; a fake clock delays sign-out
+**Context:** P0 batch scenarios C13 (guest chat) and A9 (12 h idle sign-out).
+**Discovery:** (1) Chat bubble text (selectable text) never appears in the semantics tree, so a "message is on screen" check fails while the screenshot shows it. Labels, buttons, system lines and the input do appear. (2) `page.clock.fastForward` past a token lifetime makes Supabase refresh and sign out at once; the stored session disappears a few seconds after the app already shows the sign-in screen.
+**Impact:** Assert on a widget next to the bubble (the retry button, the system line) or read the database; poll for the stored session to go instead of checking once.
+**Global Candidate:** No (Flutter web + Supabase specific).
+
+## 2026-12-08 — A crashed Playwright script printed a staging session token; cheap-model critiques need a full check
+**Context:** B1 UX audit (step session the-ingestor-31): Playwright capture script on staging + Qwen screenshot critic.
+**Discovery:** (1) An uncaught Playwright error includes the request headers, so a crash dumped the QA account's 1-hour access token (`Authorization: Bearer ...`) into a tool log. (2) Qwen produced 407 raw issues; the step session checked only those that fed its table. A main-session sample of the rest found 2 real issues missing from the table and 1 invented one.
+**Impact:** Scripts that hold a session install `uncaughtException`/`unhandledRejection` handlers that print one line only, and log the saved session out at cleanup (`_tests/runner/ux-audit/capture.ts`). On a leak: log the session out, delete the logs, tell the founder. Cheap-model findings get triaged in full, or the unreviewed remainder is named as such and sampled by the main session.
+**Global Candidate:** Yes, both the error-header leak and the "sample the unreviewed remainder" rule apply to any project.
+
 ## 2026-12-07 — A decision that changes an approved FMEA row reopens that row before building
 **Context:** web push (FIX_VERIFY). The approved FMEA row 17 said "host signs out on a shared device → that device stops getting alerts". Mid-build the founder decided the 1-hour inactivity sign-out keeps alerts on.
 **Discovery:** the step session built the decision and only flagged the side effect afterwards (another host signing in on the same browser would get the first host's alerts). The FMEA had listed "sign-out" as one state; it really was five paths (logout, inactivity, delete account, reset password, confirmation link), and only enumerating them shows the gap.

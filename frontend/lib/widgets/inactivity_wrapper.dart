@@ -4,13 +4,17 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../screens/auth_screen.dart';
 
+/// Signs the host out after [timeout] with no taps or keys. Lives above the
+/// Navigator (MaterialApp.builder), hence the [navigatorKey].
 class InactivityWrapper extends StatefulWidget {
   final Widget child;
+  final GlobalKey<NavigatorState> navigatorKey;
   final Duration timeout;
   const InactivityWrapper({
     super.key,
     required this.child,
-    this.timeout = const Duration(hours: 1),
+    required this.navigatorKey,
+    this.timeout = const Duration(hours: 12),
   });
 
   @override
@@ -42,9 +46,9 @@ class _InactivityWrapperState extends State<InactivityWrapper> {
   }
 
   Future<void> _logout() async {
-    if (!mounted) return;
+    // Also runs on the sign-in screen, where there is nobody to sign out.
+    if (!mounted || Supabase.instance.client.auth.currentSession == null) return;
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     // Phone alerts deliberately stay on (founder, 2026-12-07): the host didn't ask
     // to sign out, and an idle tab must not silently stop guest alerts.
     await Supabase.instance.client.auth.signOut();
@@ -52,7 +56,7 @@ class _InactivityWrapperState extends State<InactivityWrapper> {
     messenger.showSnackBar(
       const SnackBar(content: Text('You were signed out due to inactivity.')),
     );
-    navigator.pushAndRemoveUntil(
+    widget.navigatorKey.currentState?.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const AuthScreen()),
       (_) => false,
     );
