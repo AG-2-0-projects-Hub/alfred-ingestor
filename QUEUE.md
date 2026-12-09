@@ -14,6 +14,19 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
+- [ ] 🟠 **Scraper photo check has no time limit** (found 2026-12-09, merge-prep B1 run): the phase-1 photo
+      Gemini call took 174 s once (normally ~15 s); the backend gives up on /scrape after 120 s, so Train Now
+      ended Ingest_Error. Approved plan: wait_for cap ~45 s on phase 1 and ~30 s on phase 2, on timeout continue
+      without curated photos (existing non-fatal path); verify with an offline stuck-call test + B1 on staging.
+      Do with FIX_VERIFY after the 2026-12-09 merge.
+      touches: `scraper/main.py`
+- [ ] 🟠 **"Name guests see" field** (founder idea 2026-12-09): guests see the Airbnb title ("Private Pool I AC…")
+      while the host knows the property by their own label. Do NOT just prefer `properties.name`: all 12 prod
+      properties hold internal labels ("loft3", "Dpto 1 taxco") and the same typed name merges a new Train Now into
+      the existing property (`ingest.py:84-90`). Plan: new optional column + field on Add/Edit Property; welcome,
+      guest header and Alfred use it when set, else the Airbnb title. Plan Mode (new column).
+      touches: `backend/routers/guest_auth.py`, `frontend/lib/screens/add_property_screen.dart`, `backend/services/welcome.py`, `migrations/`
+
 - [x] ~~🔴 **Alfred claimed it alerted "emergency contacts"; silent on danger while with the host**~~ — DONE
       2026-12-08 on staging (bbd8fdf, backend rev 00062): fixed 911 line + local numbers from the home's data,
       only the host claimed, host phone hidden from the model. Open: founder's real-phone Telegram/WhatsApp

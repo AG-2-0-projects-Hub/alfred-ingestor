@@ -1543,7 +1543,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **last_tested:** 2026-12-07 — PASS, no stub: local release build (`lib/local-serve.ts`) against the deployed staging backend rev `00060-xd7` (real public-key, subscribe with test_sent=false, unsubscribe). Real phone delivery = founder's Android hand test.
 - **status:** passing
 
-### P15. The host escalation alert names the guest and is sent through Brevo
+### P16. The host escalation alert names the guest and is sent through Brevo
 - **id:** host-alert-naming-01
 - **touches:** `backend/routers/messages.py` (`_notify_host_escalation`), `backend/services/email_client.py`, `backend/services/telegram_client.py`
 - **layer:** 1 offline (`backend/venv/bin/python _tests/host_alert.py`, 16/16) + P9/P11 on staging
@@ -1813,7 +1813,7 @@ sections above, then delete the row.
 
 | Date | Commit(s) | Flow | What to assert | Group with |
 |---|---|---|---|---|
-> **PROMOTED 2026-12-09 — the queue was cleared before the `staging → main` merge of 2026-12-09.** 16 rows grouped by flow: Knowledge tab → **B18** (+ B14, B15, R9, L7 replayed); Train Now merge-parse/speed/scraper timing → **B1** (extended, passing on staging); Realtime tables → **C16**; emergency/gas wording → **C15** (+C14); P0 batch → **D10, C13, A9**; guest booking in the Brain + English-line welcome → **G9, C12, L2, O1**; live-chat layout → **P14, P13**; host alert naming the guest + Brevo email → **P15** (new, offline-verified + founder-received); web push → **H2** (new, pending live check once VAPID keys are on prod); landing shell + privacy notice → **L1**. Honest status: H2 and the prod-only Realtime/guest-dates migrations are `pending` until applied and checked on prod.
+> **PROMOTED 2026-12-09 — the queue was cleared before the `staging → main` merge of 2026-12-09.** 16 rows grouped by flow: Knowledge tab → **B18** (+ B14, B15, R9, L7 replayed); Train Now merge-parse/speed/scraper timing → **B1** (extended, passing on staging); Realtime tables → **C16**; emergency/gas wording → **C15** (+C14); P0 batch → **D10, C13, A9**; guest booking in the Brain + English-line welcome → **G9, C12, L2, O1**; live-chat layout → **P14, P13**; host alert naming the guest + Brevo email → **P16** (new, offline-verified + founder-received); web push → **P15** (existing, frontend switch) + **H2** (new, backend + real phone, pending live check on prod); landing shell + privacy notice → **L1**. Prod migrations for this merge applied 2026-12-09 (column hashes match staging); H2 stays `pending` until a real phone alert is seen on prod.
 
 > **PROMOTED 2026-10-01 — the queue was cleared before the `staging → main` merge of 2026-10-01.** All 42 rows were grouped by flow: Train Now E2E (scraper JSON rewrite, UNIVERSAL_FIELDS, photo triage, official-name fallback, model swaps) → **B1** (now automated); worker rewrite / stuck-run recovery / dropped connection / polling backstop / offline retry → **R1**; completion popups, wait-dialog and stacked-popup fixes → **R2**; scrape failsafe ×3 → **R3**; ghost-property recovery → **R4**; Submit Resolutions on prod → **R5**; audio silence → **R6**; Generate Link guards → **R7**; retrain trigger → **R8**; Dev/User split + walkthrough Parts A/B/C, replay toggle, Step 0, seen-state → **R9** (+ **D6**); Sentry → **R10**; WhatsApp prod go-live → **O1–O6** (already prod-verified). Exempt, dropped: training-tips tiers, popup/panel copy, guide.html screenshots (QUEUE item). Statuses in **R** are honest — `partial`/`pending` where no clean end-to-end pass is on record.
 
