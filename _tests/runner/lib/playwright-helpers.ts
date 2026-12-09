@@ -1,5 +1,5 @@
 import { type Page } from 'playwright';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env, stagingUrlWithBypass } from './env.ts';
@@ -88,25 +88,46 @@ export async function loginAs(
   await page.waitForTimeout(6_000); // wait for dashboard to hydrate
 }
 
-// Clicks the dashboard's "+ Add Property" tile. It sits right after the last
-// real (non-deleted) property card, so its x is computed from the live count --
-// the empty-state button DASHBOARD.addPropertyX/Y only exists on an account
-// with zero properties, which the QA account no longer is (it owns the isolated
-// QA property several scenarios depend on).
+// Clicks the dashboard's "Add Property" tile (the tile after the last real property card). By its
+// name in the semantics tree, not by position: B3b put a "New guest link" row above the grid, which
+// moved every card, so the old count-based coordinates no longer land (2026-12-09). The empty-state
+// "Add Your First Property" button only exists on an account with zero properties, which the QA
+// account no longer is (it owns the isolated QA property several scenarios depend on).
 export async function openAddPropertyFromDashboard(page: Page): Promise<void> {
-  const authRes = await fetch(`${env.supabaseUrl}/auth/v1/token?grant_type=password`, {
-    method: 'POST',
-    headers: { apikey: env.supabaseAnonKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: env.testHostEmail, password: env.testHostPassword }),
-  });
-  const { access_token } = (await authRes.json()) as { access_token: string };
-  const countRes = await fetch(`${env.supabaseUrl}/rest/v1/properties?select=id&deleted_at=is.null`, {
-    headers: { apikey: env.supabaseAnonKey, Authorization: `Bearer ${access_token}` },
-  });
-  const activeCount = ((await countRes.json()) as unknown[]).length;
-  const vp = page.viewportSize() ?? VP;
-  await page.mouse.click(vp.width * (0.11 + activeCount * 0.194), vp.height * 0.367);
+  await semantics(page);
+  await page.getByRole('button', { name: /Add Property/ }).last().click();
   await page.waitForTimeout(2_000);
+}
+
+// The first property card's "+ Guest" button, found by name (B3b moved the cards down, so the
+// CARD1 coordinates no longer land). Opens the New Guest Link form.
+export async function tapFirstCardGuest(page: Page): Promise<void> {
+  await semantics(page);
+  await page.getByRole('button', { name: '+ Guest' }).first().click();
+  await page.waitForTimeout(2_500);
+}
+
+// Taps the first property card's body (opens its popup). Found relative to its "+ Guest" button:
+// the body is the card above that row.
+export async function tapFirstCardBody(page: Page): Promise<void> {
+  await semantics(page);
+  const box = await page.getByRole('button', { name: '+ Guest' }).first().boundingBox();
+  if (!box) throw new Error('no "+ Guest" button on the dashboard');
+  await page.mouse.click(box.x + box.width / 2, box.y - 120);
+  await page.waitForTimeout(1_500);
+}
+
+// Profile dialog: "Phone alerts" (2026-12-07) sits above Telegram and Email. Scroll past it so the
+// click points below are back where they were measured. 146 px = that section's height in headless
+// Chromium, where notifications always read as blocked. Goes to the top first, so it can be repeated
+// after the dialog has scrolled itself (it does after Connect Telegram and an email-alert request).
+export async function scrollPastPhoneAlerts(page: Page): Promise<void> {
+  const vp = page.viewportSize() ?? VP;
+  await page.mouse.move(vp.width / 2, vp.height / 2);
+  await page.mouse.wheel(0, -5000);
+  await page.waitForTimeout(500);
+  await page.mouse.wheel(0, 146);
+  await page.waitForTimeout(800);
 }
 
 // Saves a full-page screenshot to the reports dir and returns its path.
@@ -115,4 +136,65 @@ export async function saveScreenshot(page: Page, label: string): Promise<string>
   const path = resolve(REPORTS_DIR, `${label}-${Date.now()}.png`);
   await page.screenshot({ path, fullPage: true });
   return path;
+}
+
+// Flutter renders to a canvas; its semantics tree (role/name per widget) is created on demand.
+export async function semantics(page: Page): Promise<void> {
+  await page.evaluate(() => (document.querySelector("flt-semantics-placeholder") as HTMLElement | null)?.click());
+  await page.waitForTimeout(1_000);
+}
+
+export const screenText = (page: Page): Promise<string> =>
+  page.evaluate(() =>
+    Array.from(document.querySelectorAll("flt-semantics"))
+      .map((e) => (e.getAttribute("aria-label") ?? "") + " " + ((e as HTMLElement).innerText ?? ""))
+      .join(" ")
+      .replace(/\s+/g, " "));
+
+// Waits up to [ms] for [text] to be on screen.
+export async function sees(page: Page, text: string | RegExp, ms = 10_000): Promise<boolean> {
+  for (let waited = 0; waited <= ms; waited += 500) {
+    const all = await screenText(page);
+    if (typeof text === "string" ? all.includes(text) : text.test(all)) return true;
+    await page.waitForTimeout(500);
+  }
+  return false;
+}
+
+// The QA host over the API, for setting up and checking data. Never log what it returns raw.
+export async function qaHost() {
+  const auth = await fetch(env.supabaseUrl + "/auth/v1/token?grant_type=password", {
+    method: "POST",
+    headers: { apikey: env.supabaseAnonKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: env.testHostEmail, password: env.testHostPassword }),
+  });
+  if (!auth.ok) throw new Error("QA host sign-in failed: " + auth.status);
+  const token = ((await auth.json()) as { access_token: string }).access_token;
+  const H = { apikey: env.supabaseAnonKey, Authorization: "Bearer " + token, "Content-Type": "application/json" };
+  const rest = (path: string, method = "GET", body?: object) =>
+    fetch(env.supabaseUrl + "/rest/v1/" + path, { method, headers: H, body: body && JSON.stringify(body) });
+  const api = (path: string, body: object) =>
+    fetch(env.stagingBackend.replace(/\/$/, "") + path, { method: "POST", headers: H, body: JSON.stringify(body) });
+  return { rest, api };
+}
+
+// The pass/fail bookkeeping a UI scenario needs: need() for checks, shot() for evidence.
+// SHOTS_DIR=… also writes the screenshots there.
+export function recorder() {
+  const notes: string[] = [];
+  const artifacts: Record<string, string> = {};
+  const need = (label: string, ok: boolean, extra = "") => {
+    const line = label + ": " + (ok ? "PASS" : "FAIL") + (extra ? " (" + extra + ")" : "");
+    notes.push(line);
+    if (!ok) throw new Error(line);
+  };
+  const shot = async (page: Page, label: string) => {
+    const png = await page.screenshot();
+    artifacts[label] = png.toString("base64");
+    const dir = process.env.SHOTS_DIR;
+    if (!dir) return;
+    await mkdir(dir, { recursive: true });
+    await writeFile(resolve(dir, label + ".png"), png);
+  };
+  return { notes, artifacts, need, shot };
 }

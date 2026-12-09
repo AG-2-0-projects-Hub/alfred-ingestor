@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/push_notification_service.dart';
 import '../theme/app_theme.dart';
 import 'auth_screen.dart';
 import 'dashboard_screen.dart';
@@ -103,14 +104,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     } on AuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: context.palette.danger),
+          SnackBar(content: Text(e.message, style: context.onFillStyle), backgroundColor: context.palette.danger),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: const Text('Something went wrong. Please try again.'),
+              content: Text('Something went wrong. Please try again.', style: context.onFillStyle),
               backgroundColor: context.palette.danger),
         );
       }
@@ -125,6 +126,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   /// left alive with no way to set a password for it) and returns to sign-in.
   Future<void> _cancel() async {
     if (_isLoading) return;
+    await PushNotificationService.disablePushForSignOut();
     await Supabase.instance.client.auth.signOut();
     if (mounted) {
       Navigator.of(context).pushReplacement(
@@ -162,9 +164,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     const SizedBox(width: 10),
                     Text(
                       'Alfred',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.marcellus(
                         fontSize: 22,
-                        fontWeight: FontWeight.w300,
+                        fontWeight: FontWeight.w400,
                         color: context.palette.primary,
                       ),
                     ),
@@ -173,16 +175,16 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 const SizedBox(height: 32),
                 Text(
                   'Set a new password',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.marcellus(
                     fontSize: 26,
-                    fontWeight: FontWeight.w300,
+                    fontWeight: FontWeight.w400,
                     color: context.palette.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'Choose a new password for your account',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                     fontSize: 14,
                     color: context.palette.textSecondary,
                   ),
@@ -241,7 +243,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   const SizedBox(height: 12),
                   Text(
                     _fieldError!,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                         fontSize: 13, color: context.palette.danger),
                   ),
                 ],
@@ -251,17 +253,17 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   child: FilledButton(
                     onPressed: _isLoading ? null : _submit,
                     child: _isLoading
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.5,
-                              color: Colors.white,
+                              color: context.palette.textMuted,
                             ),
                           )
                         : Text(
                             'Set new password',
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.manrope(
                               fontSize: 15,
                               fontWeight: FontWeight.w500,
                             ),
@@ -274,7 +276,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     onPressed: _isLoading ? null : _cancel,
                     child: Text(
                       'Cancel and sign in',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.manrope(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: context.palette.textSecondary,

@@ -32,7 +32,7 @@ pending_lines=$(awk '/^## Pending$/{flag=1; next} /^## /{flag=0} flag' CONTEXT.m
 [ "$pending_lines" -le 15 ]
 check $? "'## Pending' section is <=15 lines (currently $pending_lines)"
 
-digest_entries=$(grep -c '^## Session ' _Context/session-digest.md 2>/dev/null || echo 0)
+digest_entries=$(grep -c '^## ' _Context/session-digest.md 2>/dev/null); digest_entries=${digest_entries:-0}
 [ "$digest_entries" -le 5 ]
 check $? "session-digest.md has <=5 entries (currently $digest_entries)"
 

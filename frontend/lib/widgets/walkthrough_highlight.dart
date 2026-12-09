@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-/// The purple highlight that outlines whichever real UI element a
-/// walkthrough step is pointing at. Steady 2px border plus a soft glow that
-/// pulses continuously while active — matches the approved design artifact's
-/// `.hl` CSS class (`box-shadow: 0 0 0 4px → 7px`, 12% → 22% alpha, 1.6s
-/// ease-in-out, infinite). The border itself doesn't pulse, only the glow.
+/// The gold highlight on whichever real UI element a walkthrough step is
+/// pointing at: a steady 2px ring and a soft halo outside it that pulses once
+/// every 2.2 s. Both stand still when the user asked for reduced motion.
 class WalkthroughHighlight extends StatefulWidget {
   final bool active;
   final Widget child;
@@ -33,8 +31,20 @@ class _WalkthroughHighlightState extends State<WalkthroughHighlight>
     super.initState();
     _pulse = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1600),
-    )..repeat(reverse: true);
+      // Half of the 2.2 s cycle: it runs there and back.
+      duration: const Duration(milliseconds: 1100),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+      _pulse.stop();
+      _pulse.value = 0.5;
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
   }
 
   @override
@@ -46,39 +56,40 @@ class _WalkthroughHighlightState extends State<WalkthroughHighlight>
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return AnimatedContainer(
+    final ring = AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       padding: EdgeInsets.all(widget.padding),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(widget.borderRadius),
         border: Border.all(
-          color: widget.active ? palette.primary : Colors.transparent,
+          color: widget.active ? palette.hand : Colors.transparent,
           width: 2,
         ),
       ),
-      child: !widget.active
-          ? widget.child
-          : AnimatedBuilder(
-              animation: _pulse,
-              builder: (_, child) {
-                final t = Curves.easeInOut.transform(_pulse.value);
-                final spread = 4 + (t * 3); // 4px → 7px, matches the artifact
-                final alpha = 0.12 + (t * 0.10); // 12% → 22%
-                return DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(widget.borderRadius),
-                    boxShadow: [
-                      BoxShadow(
-                        color: palette.primary.withValues(alpha: alpha),
-                        spreadRadius: spread,
-                      ),
-                    ],
-                  ),
-                  child: child,
-                );
-              },
-              child: widget.child,
-            ),
+      child: widget.child,
+    );
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (_, child) {
+        final t = Curves.easeInOut.transform(_pulse.value);
+        // An outside border, not a shadow: a shadow would also tint the
+        // inside and swallow a gold button.
+        return DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.borderRadius),
+            border: widget.active
+                ? Border.all(
+                    color: palette.hand.withValues(alpha: 0.16 + t * 0.16),
+                    width: 4 + t * 3,
+                    strokeAlign: BorderSide.strokeAlignOutside,
+                  )
+                : null,
+          ),
+          child: child,
+        );
+      },
+      child: ring,
     );
   }
 }

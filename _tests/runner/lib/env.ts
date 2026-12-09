@@ -51,6 +51,32 @@ export const env = {
   vercelBypassToken: optional('VERCEL_BYPASS_TOKEN'),
 };
 
+// Secrets never reach the terminal or a report (2026-12-09: a failed page.goto error printed the full
+// bypass URL). Every import of this module masks them in stdout/stderr, uncaught errors and
+// report.ts; one choke point instead of a try/catch at each of the ~30 stagingUrlWithBypass call sites.
+const secrets = [
+  env.vercelBypassToken,
+  env.testHostPassword,
+  env.geminiApiKey,
+  env.openrouterApiKey,
+].filter((s): s is string => !!s && s.length >= 8);
+
+export function redact(text: string): string {
+  return secrets.reduce((t, s) => t.split(s).join('***'), text);
+}
+
+for (const stream of [process.stdout, process.stderr]) {
+  const write = stream.write.bind(stream) as (chunk: unknown, ...rest: unknown[]) => boolean;
+  stream.write = ((chunk: unknown, ...rest: unknown[]) =>
+    write(typeof chunk === 'string' ? redact(chunk) : chunk, ...rest)) as typeof stream.write;
+}
+for (const event of ['uncaughtException', 'unhandledRejection'] as const) {
+  process.on(event, (e: unknown) => {
+    console.error(e instanceof Error ? e.stack ?? e.message : String(e));
+    process.exit(1);
+  });
+}
+
 // Returns the staging frontend URL with Vercel Protection Bypass query params
 // appended when a token is configured. `set-bypass-cookie=true` means Vercel
 // sets a cookie on first response so subsequent navigations in the same

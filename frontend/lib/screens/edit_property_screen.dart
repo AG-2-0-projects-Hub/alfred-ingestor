@@ -324,7 +324,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
               child: const Text('Cancel')),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: context.palette.danger),
+            style: FilledButton.styleFrom(backgroundColor: context.palette.danger, foregroundColor: context.palette.onFill),
             child: const Text('Remove'),
           ),
         ],
@@ -494,6 +494,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
       final data = await ApiClient.postJson(
         '/api/merge/$_propertyId',
         const {},
+        bearer: Supabase.instance.client.auth.currentSession?.accessToken,
         // Merge runs Gemini conflict detection over all sources — can take >60s
         // on Render free tier first-hit, especially with multiple uploaded files.
         timeout: const Duration(seconds: 120),
@@ -529,12 +530,12 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
   void _showError(String msg, {VoidCallback? onRetry}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
+      content: Text(msg, style: context.onFillStyle),
       backgroundColor: context.palette.danger,
       action: onRetry == null
           ? null
           : SnackBarAction(
-              label: 'Retry', textColor: Colors.white, onPressed: onRetry),
+              label: 'Retry', textColor: context.palette.onFill, onPressed: onRetry),
     ));
   }
 
@@ -543,7 +544,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
   void _showInfo(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: context.palette.accent));
+        SnackBar(content: Text(msg, style: context.onFillStyle), backgroundColor: context.palette.accent));
   }
 
   // Item 1 (partial-failure summary), Phase 2, 2026-09-16 — a run can finish
@@ -581,7 +582,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
                     failedCount == 1
                         ? "1 of $total file couldn't be processed"
                         : '$failedCount of $total files couldn\'t be processed',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: palette.textPrimary),
@@ -589,7 +590,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
                   const SizedBox(height: 2),
                   Text(
                     'Alfred retried automatically before giving up on these. You can try again.',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                         fontSize: 12, color: palette.textSecondary),
                   ),
                   const SizedBox(height: 10),
@@ -610,7 +611,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
                                   strokeWidth: 2, color: palette.warning),
                             )
                           : Text('Retry',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.manrope(
                                   fontSize: 12, fontWeight: FontWeight.w600)),
                     ),
                   ),
@@ -667,9 +668,9 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
       p: TextStyle(color: palette.textPrimary, fontSize: 13, height: 1.6),
       strong: TextStyle(color: cs.primary, fontWeight: FontWeight.w700),
       em: TextStyle(color: palette.textPrimary, fontStyle: FontStyle.italic),
-      h1: GoogleFonts.plusJakartaSans(fontSize: 20, fontWeight: FontWeight.w300, color: palette.textPrimary),
-      h2: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w500, color: palette.textPrimary),
-      h3: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w500, color: palette.textPrimary),
+      h1: GoogleFonts.marcellus(fontSize: 20, fontWeight: FontWeight.w400, color: palette.textPrimary),
+      h2: GoogleFonts.marcellus(fontSize: 17, fontWeight: FontWeight.w400, color: palette.textPrimary),
+      h3: GoogleFonts.manrope(fontSize: 15, fontWeight: FontWeight.w500, color: palette.textPrimary),
       code: TextStyle(
         color: cs.secondary,
         fontFamily: 'monospace',
@@ -766,6 +767,8 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
                     child: SetupStatusBanner(
                       step: displayStep,
                       onAction: () => _handleNextStepAction(displayStep!),
+                      // The conflict answers below are the gold step there.
+                      secondary: _propertyStatus == 'Conflict_Pending',
                     ),
                   );
                 }),
@@ -954,9 +957,9 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
                 // guided banner above instead (see _handleNextStepAction).
                 if (widget.isDev) ...[
                   const SizedBox(height: 28),
-                  FilledButton(
+                  OutlinedButton(
                     onPressed: canIngest ? _startIngest : null,
-                    style: FilledButton.styleFrom(
+                    style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 18),
                       textStyle: const TextStyle(
                           fontSize: 16,
@@ -964,14 +967,14 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
                           letterSpacing: 1.4),
                     ),
                     child: _isIngesting
-                        ? const Row(
+                        ? Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               SizedBox(
                                   width: 18,
                                   height: 18,
                                   child: CircularProgressIndicator(
-                                      strokeWidth: 2.5, color: Colors.white)),
+                                      strokeWidth: 2.5, color: context.palette.textMuted)),
                               SizedBox(width: 12),
                               Text('Ingesting...'),
                             ],
@@ -1009,25 +1012,24 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
                   if (widget.isDev &&
                       _propertyStatus == 'Ingested' &&
                       (_ingestedMarkdown?.isNotEmpty ?? false)) ...[
-                    FilledButton(
+                    OutlinedButton(
                       onPressed: _isMerging ? null : _confirmAndMerge,
-                      style: FilledButton.styleFrom(
+                      style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 18),
-                        backgroundColor: context.palette.primary,
                         textStyle: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 1.4),
                       ),
                       child: _isMerging
-                          ? const Row(
+                          ? Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 SizedBox(
                                     width: 18,
                                     height: 18,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2.5, color: Colors.white)),
+                                        strokeWidth: 2.5, color: context.palette.textMuted)),
                                 SizedBox(width: 12),
                                 Text('Merging...'),
                               ],

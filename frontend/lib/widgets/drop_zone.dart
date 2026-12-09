@@ -175,18 +175,9 @@ class _DropZoneWidgetState extends State<DropZoneWidget> {
                       height: 132,
                       decoration: BoxDecoration(
                         color: _isDragging
-                            ? palette.primaryContainer.withValues(alpha: 0.55)
+                            ? palette.primaryContainer
                             : palette.glassTint,
                         borderRadius: BorderRadius.circular(14),
-                        boxShadow: _isDragging
-                            ? [
-                                BoxShadow(
-                                  color: dragColor.withValues(alpha: 0.18),
-                                  blurRadius: 24,
-                                  spreadRadius: 1,
-                                ),
-                              ]
-                            : null,
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -207,7 +198,7 @@ class _DropZoneWidgetState extends State<DropZoneWidget> {
                             _isDragging
                                 ? 'Drop files here'
                                 : 'Drag & drop or tap to browse',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.manrope(
                               fontSize: 14,
                               fontWeight: _isDragging
                                   ? FontWeight.w600
@@ -219,7 +210,7 @@ class _DropZoneWidgetState extends State<DropZoneWidget> {
                           const SizedBox(height: 3),
                           Text(
                             'PDF · DOCX · Images · Sheets · Audio · Chat exports — up to 15 MB per file',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.manrope(
                               fontSize: 11,
                               color: palette.textMuted,
                             ),
@@ -238,7 +229,7 @@ class _DropZoneWidgetState extends State<DropZoneWidget> {
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               _inlineError!,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                 fontSize: 12,
                 color: palette.danger,
                 fontWeight: FontWeight.w500,

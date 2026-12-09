@@ -137,9 +137,18 @@ class WalkthroughTipPanel extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
+        // Outer only: behind see-through glass a normal shadow turns the whole
+        // panel flat grey and the body text drops to 3.2:1.
         boxShadow: [
-          BoxShadow(color: Colors.white.withValues(alpha: 0.30), blurRadius: 18),
-          BoxShadow(color: Colors.white.withValues(alpha: 0.14), blurRadius: 40, spreadRadius: 8),
+          BoxShadow(
+              color: Colors.white.withValues(alpha: 0.30),
+              blurRadius: 18,
+              blurStyle: BlurStyle.outer),
+          BoxShadow(
+              color: Colors.white.withValues(alpha: 0.14),
+              blurRadius: 40,
+              spreadRadius: 8,
+              blurStyle: BlurStyle.outer),
         ],
       ),
       child: Material(
@@ -164,11 +173,11 @@ class WalkthroughTipPanel extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text('🤖', style: GoogleFonts.inter(fontSize: 13)),
+                  Text('🤖', style: GoogleFonts.manrope(fontSize: 13)),
                   const SizedBox(width: 5),
                   Text(
                     '${stepIndex + 1} of $stepCount',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.4,
@@ -193,7 +202,7 @@ class WalkthroughTipPanel extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   title!,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.manrope(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                     color: palette.textPrimary,
@@ -203,7 +212,7 @@ class WalkthroughTipPanel extends StatelessWidget {
               const SizedBox(height: 8),
               Text.rich(
                 body,
-                style: GoogleFonts.inter(fontSize: 12.5, height: 1.5, color: palette.textSecondary),
+                style: GoogleFonts.manrope(fontSize: 12.5, height: 1.5, color: palette.textSecondary),
               ),
               const SizedBox(height: 16),
               Row(

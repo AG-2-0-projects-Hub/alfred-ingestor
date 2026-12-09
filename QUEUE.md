@@ -14,8 +14,163 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
+- [ ] 🟠 **Scraper photo check has no time limit** (found 2026-12-09, merge-prep B1 run): the phase-1 photo
+      Gemini call took 174 s once (normally ~15 s); the backend gives up on /scrape after 120 s, so Train Now
+      ended Ingest_Error. Approved plan: wait_for cap ~45 s on phase 1 and ~30 s on phase 2, on timeout continue
+      without curated photos (existing non-fatal path); verify with an offline stuck-call test + B1 on staging.
+      Do with FIX_VERIFY after the 2026-12-09 merge.
+      touches: `scraper/main.py`
+- [ ] 🟠 **"Name guests see" field** (founder idea 2026-12-09): guests see the Airbnb title ("Private Pool I AC…")
+      while the host knows the property by their own label. Do NOT just prefer `properties.name`: all 12 prod
+      properties hold internal labels ("loft3", "Dpto 1 taxco") and the same typed name merges a new Train Now into
+      the existing property (`ingest.py:84-90`). Plan: new optional column + field on Add/Edit Property; welcome,
+      guest header and Alfred use it when set, else the Airbnb title. Plan Mode (new column).
+      touches: `backend/routers/guest_auth.py`, `frontend/lib/screens/add_property_screen.dart`, `backend/services/welcome.py`, `migrations/`
+
+- [x] ~~🔴 **Alfred claimed it alerted "emergency contacts"; silent on danger while with the host**~~ — DONE
+      2026-12-08 on staging (bbd8fdf, backend rev 00062): fixed 911 line + local numbers from the home's data,
+      only the host claimed, host phone hidden from the model. Open: founder's real-phone Telegram/WhatsApp
+      gas test. Plan: _Context/FIX_FOLLOWUPS_PLAN_2026-12-08.md.
+- [x] ~~🟠 **Host's failed reply is lost**~~ — DONE 2026-12-08 (bbd8fdf): bubble stays with "Not sent · Tap to retry".
+- [x] ~~🟡 **Chat messages invisible to screen readers**~~ — DONE 2026-12-08 (bbd8fdf), guest + both host chats.
+- [ ] 🟡 **Emergency wording leftovers** (after bf37d68, probe 2026-12-08): rarely skips the gas-valve step;
+      one "Recommend closing the valve" grammar slip; a host note saying "immediately" is passed on verbatim;
+      German gas not caught by the phrase check; the web-search second prompt's SAFETY lacks the "incendio =
+      big fire" and "never water" lines (not seen failing, not tested alone).
+      touches: backend/services/gemini_messenger.py, backend/services/emergency.py
+- [x] ~~🟡 **Dashboard live updates rely on the 10 s poll**~~ — DONE on staging 2026-12-08 (founder CONFIRM):
+      `migrations/2026-12-08_realtime_dashboard_tables.sql`, C16 passing; PROD at the merge. (found 2026-12-08, verified on staging): the
+      `supabase_realtime` publication holds only `messages`, so `conversations`/`properties` changes (a chat
+      turning red, a new chat) reach the dashboard only on its poll. Decide whether to add the two tables
+      (RLS check first; staging then prod at a merge).
+      touches: migrations/, frontend/lib/screens/dashboard_screen.dart
+- [x] ~~🔴 **Gas alert is too intense; first step should be "check the stove"**~~ — DONE 2026-12-08 on staging
+      (bf37d68, backend rev 00064-mmz), plus fire/trapped/intruder advice after Protección Civil. (founder, 2026-12-08, after
+      testing on staging). Most gas smells are a burner left on without a flame, which the guest can fix
+      themselves. Founder approved 2026-12-08; handoff `_Context/HANDOFF_FIX_GAS_TONE.md`:
+      (1) for gas, Alfred's reply leads with the practical check: is a burner on without a flame → turn it
+      off; open windows; no switches or flames; if the smell is strong or stays, leave and call 911 from
+      outside (+ local numbers);
+      (2) the fixed safety line only when Alfred will NOT answer (chat with host, model down, rate-limited,
+      not trained), not stacked on Alfred's own reply;
+      (3) calmer, danger-specific wording for the fixed line (gas version carries the stove check).
+      FIX_VERIFY, real-model probe re-run, C15 updated. Fresh step session.
+      touches: backend/services/emergency.py, backend/routers/messages.py, backend/services/gemini_messenger.py
+- [ ] 🟡 **Alert UI + "Alfred is active" pill indicator**: moved into B3 (`_Context/HANDOFF_B3_BRAND_THEME.md`).
+      touches: frontend/lib/widgets/property_card.dart, frontend/lib/widgets/property_detail_drawer.dart
+- [ ] 🟡 **Should Alfred pass on medicine instructions from the host's notes?** (found 2026-12-08: scorpion
+      sting → "take a tablet from the kit"). Now: 911/clinic first, then quotes the note as the host's, never
+      its own advice (founder approved). Revisit with real hosts if the notes themselves are risky.
+      touches: backend/services/gemini_messenger.py
+
+- [ ] 🔴 **Email moved to Brevo: staging works, prod still down** (SendGrid's 60-day trial ended; founder
+      received a real Brevo alert on 2026-12-07). Left: (1) set `BREVO_API_KEY` on prod `alfred-backend` BEFORE
+      the staging→main merge, on the founder's go (key file `brevo_key.txt` on their Desktop; delete after);
+      (2) privacy notice still names SendGrid (`landing/site/aviso-de-privacidad.html` + `NOTICE_VERSION`), fix
+      before the landing goes live; (3) a Gmail sender shows as @*.brevosend.com until a domain is authenticated;
+      (4) the key expires after 90 days unused (and on its expiry date, if one was set), and Brevo may switch on
+      IP blocking by itself; (5) a failed alert email is still only a log line.
+      touches: `backend/services/email_client.py`
+- [x] ~~🔴 **Host escalation alerts don't say which guest** (founder, 2026-12-04)~~ — DONE 2026-12-07
+      (staging backend): name + property lead the Telegram alert, email and subject, plus stay dates;
+      guarded by `_tests/host_alert.py`. Real email delivery not verified (see the SendGrid item).
+- [x] ~~🔴 **Host Live Chat is unusable on mobile** (founder screenshot 2026-12-04)~~ — DONE 2026-12-04
+      (`9792133`, staging): phone layout for `/chat-live`, reply box under the conversation, Stay in the
+      header, range calendar; guarded by P14.
+- [ ] 🟡 **Unconfirmed: an open live chat may not follow a mode change made elsewhere** (seen 2026-12-04
+      while building P14): flipping `conversations.mode` over REST did not update an already-open
+      `/chat-live` page within 2.5 s (the page's own toggle works). Check whether a Telegram "take over" /
+      resolve reaches an open dashboard chat; if not, look at the realtime subscription on `conversations`.
+      touches: `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/widgets/chat_live_dialog.dart`
+- [ ] 🟡 **"Phone alerts" label is wrong on a computer** (founder, 2026-12-07): the switch is per device
+      and works on PCs too. Rename the section, its help title ("How phone alerts work") and help lines
+      to a device-neutral name: founder suggested "Device alerts"; Claude suggests "Alerts on this device".
+      Pick in the C1 profile-screen preview (Spanish wording in C2). Copy only, no behaviour change.
+      touches: `frontend/lib/widgets/profile_dialog.dart`, `_tests/runner/scenarios/p15.ts`
+- [ ] 🟡 **Rotate the Vercel staging bypass token** (2026-12-04): it was printed once, unmasked, in a
+      Claude tool output during P14 development (not in chat or any file). Rotate in Vercel, then update
+      the runner's env. **Exposed again 2026-12-09** (Knowledge tab session): a failed `page.goto` error
+      carried the full bypass URL into tool output. Root cause: `hydratePage` and the ~30 other
+      `stagingUrlWithBypass` call sites let Playwright errors print the URL; fix = redact the token in
+      runner errors/reports before printing. Founder: rotate together with the other exposed keys below,
+      all in one go (Vercel → staging project → Deployment Protection → Protection Bypass for Automation →
+      regenerate; then `VERCEL_BYPASS_TOKEN` in `_tests/fixtures/.env.test`).
+      touches: `_tests/runner/lib/env.ts`, `_tests/runner/lib/playwright-helpers.ts`, `_tests/runner/run.ts`
+- [ ] 🟡 **Adding knowledge while Alfred is training may be lost** (2026-12-09, unconfirmed):
+      `add-knowledge` reads master_json, runs Gemini, writes it back with no status guard, so a merge writing
+      in between could overwrite it (or be overwritten). Repro on a throwaway QA- property: start a merge,
+      POST add-knowledge during it, compare master_json. If confirmed: 409 on the backend + disabled Add with
+      one line on the frontend.
+      touches: `backend/routers/ingest.py`, `frontend/lib/widgets/property_detail_drawer.dart`
+- [ ] 🟡 **B3c leftovers** (2026-12-09, from the B3c build): (a) phone popup with the keyboard open leaves
+      messages 19.6% of the screen (rule: 30%), e.g. fold the Mode caption when short, or full-screen on phones;
+      (b) the /chat-live logo uses pushNamed, so the address bar keeps /chat-live and a refresh returns to the
+      chat; (c) the popup's guest/property header texts are not in the semantics tree (pre-existing);
+      (d) DESIGN.md's LOCKED Glass section numbers disagree with the code (light .60-.44, dark lifted
+      grey-violet ~30%); (e) switching theme with a popup open keeps the old scrim until it reopens.
+      touches: `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`, `brand-assets/DESIGN.md`
+- [ ] ⚪ **Help guide still names the old Knowledge headings** (2026-12-09): "Add New Knowledge",
+      "Automated Learning", "Ask the Knowledge Base" after the minimal Knowledge tab (`02a376d`).
+      Founder: update once the design is final, not before.
+      touches: `frontend/web/guide.html`, `walkthrough.md`
+- [ ] 🟠 **Host alerts + reply on WhatsApp, same features as Telegram** (founder, 2026-12-04: few Mexican
+      hosts use Telegram). Needs: approved Meta utility template for the alert (host is usually outside
+      the 24 h window, so free-form text isn't allowed), quick-reply buttons for Mark Resolved / Take over,
+      replies from the host routed to the guest, host opt-in + number capture in settings. Per-message
+      template cost applies. Decide before beta onboarding (C10) whether it ships for beta or Telegram +
+      email stays the beta channel.
+      **Deferred (founder, 2026-12-07):** email alerts work (Brevo), so alerts in the installed app (next
+      item) come first. Read from code that day: `whatsapp_client.py` has no template or
+      button sending, and `routers/whatsapp.py` does not handle button replies. Mirror the host side of
+      `routers/telegram.py` (connect, picker, switch, reply, Mark Resolved); plan + approval before code.
+      Agreed end result: connect in Profile; alert with name · property, dates, reason, guest message,
+      draft, Mark Resolved + Reply buttons; host's typed reply goes to the guest; works alongside
+      Telegram + email. Rough estimate: two sessions (one without the guest switcher).
+      touches: `backend/routers/messages.py`, `backend/routers/whatsapp*`
+- [x] ~~🎯 **Host alerts on the phone from the installed app (web push), ASAP**~~ — shipped to staging
+      2026-12-07 (`0d3d769`), founder's Android test 7/7 PASS; prod steps in CONTEXT.md Pending. (founder, 2026-12-07). Today
+      the dashboard only shows a browser notification while the tab is open
+      (`services/push_notification_service.dart`). Needed: a push service worker, a subscriptions table,
+      VAPID keys on Cloud Run, the backend sending a push from `_notify_host_escalation`, an "Enable phone
+      alerts" switch in Profile, real PNG icons in `web/manifest.json` (founder: use the landing's doorway
+      mark, `landing/site/logo/mayordommo-mark-*.svg`). iPhone: only after "Add to Home Screen" (iOS 16.4+);
+      founder tests on Android only for now. Native Android/iOS apps are a later, separate project.
+      touches: `backend/routers/messages.py`, `frontend/web/*`, `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`
+- [ ] ⚪ Offline test `_tests/whatsapp_channel.py` seems to reach the real Sentry (one run printed "Sentry is
+      attempting to send 2 pending events"; seen 2026-12-07 by the web push step-A session, not investigated).
+      Likely fix: blank `SENTRY_DSN` in offline tests.
+      touches: `_tests/whatsapp_channel.py`
+- [x] ~~🟡 `/host-panel?property=...` return-to-link gap after sign-in (found 2026-10-14)~~ — CLOSED 2026-12-08:
+      the `/host-panel` route and screen were removed (nothing linked to it).
+- [ ] 🟡 The scraper's structuring call sometimes **drops a safety fact** from the listing (found 2026-10-15
+      during the speed work): on the Bungalow listing, "Pool/hot tub without a gate or lock" is in the raw
+      scrape but missing from the structured result in ~4 of 10 runs, identical with and without the
+      parallel change (so pre-existing, run-to-run variance in the Gemini structuring call, not a bug in
+      the code around it). Guests ask about exactly this kind of thing, and it never reaches the merge.
+      Idea to test first: a short "never drop safety/hazard items" line in the structuring prompt, or a
+      second pass that checks the safety section of the raw text against the output.
+      touches: `scraper/main.py`
+- [x] ~~🔴 The alert's "Open full conversation" link shows a **blank, misleading page** to anyone who isn't
+      signed in as the property's owner (found 2026-10-02 while verifying the email-alert gate — the
+      founder opened the escalation email's link and saw "No messages yet" + Autopilot + "Alfred is
+      handling this conversation" for a conversation that is really in `intervene` with a live
+      EMERGENCY). Reproduced: same URL as the owner = full thread, Intervene, "Mark Issue as Resolved";
+      logged out (fresh browser) = the blank screen. RLS is owner-scoped, so a non-owner/logged-out
+      viewer just reads zero rows and the page renders its empty defaults. Real-world trigger: a host
+      taps the link on a phone where they aren't signed in, or have a second account signed in — the
+      alert's own destination tells them nothing is wrong. Proposed fix (not applied — needs approval,
+      FIX_VERIFY): logged out → send to the sign-in screen and return to the same link afterwards;
+      signed in but the conversation is unreadable → say "You don't have access to this conversation —
+      are you signed in as this property's host?" instead of the empty Autopilot view.
+      touches: `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/main.dart` (routing)~~
+      — **fixed 2026-10-14 (FIX_VERIFY, P11), on staging once pushed**: logged out -> sign-in with a notice, then
+      back to the same conversation; a signed-in non-owner gets "You don't have access to this conversation.";
+      a failed load gets "Couldn't load" + Try again.
 - [ ] 🔴 Walkthrough tip bubbles read as see-through (queued 2026-10-01, founder: **do NOT attempt
-      unprompted** — a previous 2-day attempt broke other things and never landed). Known root
+      unprompted** — a previous 2-day attempt broke other things and never landed). **2026-11-09: founder
+      asked for it in the next session, with them present — FIRST show them the visual proposal
+      (before/after screenshots or a mockup of the opaque bubble) and get their approval; build/modify
+      NOTHING in the UI before that.** Known root
       cause: `BoxDecoration` paints `gradient` over `color`, so `GlassPanel`
       (`frontend/lib/widgets/glass_panel.dart`) never renders its tint (only the faint highlight
       gradient shows). It is a shared widget used in 13 places (cards, dialogs, chat), so fixing it
@@ -23,12 +178,58 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       The 2026-09-14 attempt that added `ClipPath`+`BackdropFilter`+`CustomPaint` re-triggered the
       yellow-underline text bug — screenshot-check against it before shipping anything here.
       touches: `frontend/lib/widgets/glass_panel.dart`, `frontend/lib/widgets/walkthrough_tip_panel.dart`
+- [x] 🔴 **Landing `site/` defects from the founder's first real test (2026-10-05): FIXED 2026-10-12, live as a staging draft**
+      Doctype/charset/viewport added (L1 asserts them with a charset-less server), success card hides the intro, scroll
+      video confirmed to be the local server's missing Range (Vercel serves 206, 5/5 clips scrub), copy pass done
+      (founder still reads it aloud as part of the ROADMAP Track 5 GATE). Live: https://mayordommo-landing.vercel.app.
+- [ ] 🟡 **Landing: two unconfirmed observations to measure before touching (2026-10-14)**
+      (a) The glitch detector (`landing/_tools/exc.js`) flagged 1 REAL dark frame (brightness 69) at u about 9.3 at 1280x720 on one
+      run of `landing/site`; 3 reruns (1280x720, 1366x768, original page) gave 0. Looks like a seek-timing flake: rerun it a few
+      times on the deployed URL at 1280x720 before deciding anything. (b) At a late scroll position (u 13) the rail label still read
+      "Piloto automático" while the "Entra" shot was showing: probably the existing checkpoint threshold (`cpU[4]` is the c5 midpoint,
+      `act` uses `u >= x - .4`); verify, then adjust only if it looks wrong to a visitor.
+      touches: `landing/site/index.html`, `landing/_tools/exc.js`
+- [ ] 🔴 **Aviso de privacidad page for Mayordommo** (queued 2026-10-05, founder; **FIRST DRAFT BUILT 2026-10-12**:
+      `landing/site/aviso-de-privacidad.html`, linked from the form + footer, `NOTICE_VERSION` in `waitlist.py`, L1 checks;
+      open placeholders, attorney review and the launch gate are tracked in `ROADMAP.md` Track 5 "GATE") — a BLOCKER for the live
+      waitlist: the form must not collect real e-mails from the public until the notice exists and is linked
+      (the 2025 LFPDPPP builds consent on the notice being available at collection; the confirmation e-mail
+      proves the mailbox owner agreed, the notice proves what they agreed to). Close contacts only until then.
+      What it must say, in Spanish (Mexico, tú): who is responsible (name/address/contact once the entity and
+      domain exist), what we collect (e-mail, optional number of homes, date/time, the text shown, source page),
+      the purpose (only "avisarte de tu lugar"; marketing needs separate explicit consent), who processes it
+      (SendGrid for email, Supabase for storage), how long we keep it, how to exercise ARCO rights and how to
+      unsubscribe (link in every email), and cookies/analytics (none yet). Then: link it from the form's fine print
+      and the footer, add the version tag to `waitlist_signups.notice_version` on every new signup (backend sets it
+      from one constant), have the attorney review it together with the trademark check, and reuse for the app's
+      own privacy page (`tos-draft.md` exists; ROADMAP M1 needs ToS + Privacy).
+      touches: `landing/site/index.html`, `backend/routers/waitlist.py`, `tos-draft.md`, `ROADMAP.md`
+- [ ] 🟡 **Webapp: Mayordommo brand restyle + full UX/UI audit** — one mini-project, starts after the landing
+      ships (queued 2026-10-05, founder). Apply the brand ID (Marcellus + Manrope, Aubergine/Plum/Pearl/
+      Amethyst/Celadon, Lit-room light, Alfred pixel states; `brand-assets/DESIGN.md`, `IDENTITY.md`) to the
+      Flutter app and audit UX/UI, which is "still not perfect". Suggested order: (1) Playwright baseline
+      screenshots of every screen and state at desktop + mobile (the before-image and the regression guard);
+      (2) audit FIRST (`impeccable` audit + a founder click-through) -> findings ranked P0-P3, so the restyle
+      does not polish flows that are known to be broken; (3) token layer: brand tokens into one Flutter theme
+      (`app_theme.dart`) and fix `GlassPanel`'s tint at the root before touching screens, since it is used in 13
+      places (see the walkthrough-bubble item above); (4) restyle screen by screen, each its own small commit
+      with before/after screenshots, founder checks on staging; (5) re-audit, then refresh guide.html
+      screenshots. Plan Mode + FMEA per slice; known traps: GlassPanel gradient-over-color, the yellow-underline
+      text bug. touches: `frontend/lib/theme/app_theme.dart`, `frontend/lib/widgets/glass_panel.dart`, `frontend/lib/screens/dashboard_screen.dart`, `brand-assets/DESIGN.md`
+      **MERGED INTO THIS PROJECT (founder, 2026-11-11): the former "Part 2 UI batch" — no separate UI fixes before
+      the restyle.** Absorbed: the walkthrough tip bubbles see-through item (+ the `GlassPanel` root fix = step 3),
+      the guide.html screenshot rework (= step 5), the feedback dialog item, and the `/host-panel?property=`
+      return-to-link gap (closed 2026-12-08: the route was removed). The ONLY UI
+      built beforehand is item C's stay-date fields (below), on the current theme with shared tokens so they restyle
+      with everything else.
 - [ ] 🟡 guide.html screenshot rework (carried over from the 2026-09-21 handoff, parked 2026-10-01
       as not merge-connected): highlight boxes off-target/cutting into fields, no glow, one
       lightbox opens the wrong image, Step 2 shot inside the wrong callout, Knowledge tab should be
       ONE screenshot with 3 highlights, blurry step-1 shot, step 7 crop cuts off the Send box. Full
       detail + the process lessons: `_Context/HANDOFF_guide-screenshots-and-conflict-error_2026-09-21.md`.
-      Must use FIX_VERIFY. touches: `frontend/web/guide.html`
+      Must use FIX_VERIFY. **2026-11-09: founder asked for it in the next session, with them present —
+      show them the visual checks (each new screenshot + highlight placement) for approval BEFORE
+      modifying the page.** touches: `frontend/web/guide.html`
 - [ ] 🟡 Feedback dialog (beta-tester report, 2026-07-12, triaged as FT-WF-001/002, S3): message text
       overlaps the Cancel/Send buttons; category chips unreadable in dark mode; reporter also
       suggests dropping Cancel. Detail: `_Context/feedback_triage/2026-09-28_webapp-feedback.md`.
@@ -53,7 +254,12 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       UTF-8 for txt/json/csv) and the same 15 MB cap enforced server-side. Keep the allow-list in
       one place so the frontend list can't drift from it. Needs FMEA + a scenario (B7's backend twin).
       touches: `backend/services/file_processor.py`, `backend/routers/ingest.py`, `backend/routers/ingest_worker.py`, `frontend/lib/widgets/drop_zone.dart`
-- [ ] 🟡 Auth gaps on property endpoints (found 2026-10-01 while verifying G5; **pre-existing, also on
+- [x] ~~🟡 Auth gaps on property endpoints~~ — **fixed 2026-10-15 (FIX_VERIFY, two commits `b2a02bc` frontend + `5817553` backend, staging only until the founder's merge).**
+      All 7 routes now need the owning host; anonymous `/ingest` dropped; two extra holes closed (files of another host's
+      property could be moved in via `/ingest`; `add-knowledge` `storage_path` could read another property's file).
+      Reproduced twice before, fails after; G5 automated (`g5.ts`, 59 probes) + P12; full suite 23/23 on deployed staging
+      (new frontend + backend rev `00052-s8q`). Original write-up kept below for the record.
+      (found 2026-10-01 while verifying G5; **pre-existing, also on
       `main`**, not introduced by the merge): `POST /api/merge/{id}`, `/api/resolve/{id}`,
       `/api/ingest/add-knowledge`, `/api/ingest/query-knowledge` and the `/api/ingest` dispatcher have
       no auth at all (live-confirmed: an unauthenticated call reaches the handler and gets a 404/422,
@@ -67,26 +273,21 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       it — fake door code / rules injection) and returns the whole knowledge base; `merge`/`resolve`
       return `master_json` for an already-processed property; `query-knowledge` reads it. And any
       **logged-in** host who knows another property's UUID can call `retry-scrape` to overwrite its
-      Airbnb URL and re-run it. Likelihood low (needs a tech-savvy guest/host), impact real — do it
+      Airbnb URL and re-run it. **Reproduced live on staging 2026-10-02 (FIX_VERIFY Step 0, run twice):**
+      anonymous `add-knowledge` stored a fake door code in `master_json`; anonymous `/api/ingest` with an
+      existing property's UUID overwrote its name and started a run (`insert_property` upserts name/URL
+      and the dispatcher has no ownership check); `resume` with another host's property returned 200.
+      Likelihood low (needs a tech-savvy guest/host), impact real — do it
       before the beta widens. Proposal: one shared `_require_host` + `host_owns_property` guard like
       `messages.py` already uses; keep anonymous `/ingest` only if the add-property flow truly needs it.
       Needs FMEA (the anonymous-ingest path was deliberate) + extend G5. touches: `backend/routers/ingest.py`, `backend/routers/merge_resolve.py`
-- [ ] 🔴 Escalation-email **confirmation gate + Telegram-style UI** (founder prod test 2026-10-02: alerts
-      arrive and work, but anyone can type someone else's address and that person keeps getting alerts
-      until they unsubscribe). Design: the Profile "Email alerts" section copies the Telegram row —
-      email field + a button ("Send escalation alerts via email") instead of the checkbox. Click →
-      backend stores the address as **pending** and sends a **confirmation email** with a one-time
-      link; the row shows "Waiting for confirmation — check your inbox (it may land in spam)"
-      (+ resend/cancel). Clicking the link (public token GET, like the unsubscribe one) marks it
-      confirmed + enabled and the row flips to "Email connected — you'll get an alert there when a
-      guest needs you" (+ Disconnect), like "Telegram connected". Alerts only ever go to a
-      **confirmed** address; editing the address resets it to unconfirmed. The spam tip ("mark it
-      'not spam' so you always get your alerts") goes in a "How to use" help panel, same widget as
-      Telegram's. Decisions to settle first: existing already-enabled addresses → require
-      re-confirmation (recommended, fail-safe) vs grandfather; token expiry (~24-48 h?). Needs a
-      migration (staging then prod — remember the merge doesn't carry it), FIX_VERIFY, and P9 rewritten
-      for the new flow (it currently drives the checkbox).
-      touches: `backend/routers/messages.py`, `backend/services/email_client.py`, `backend/services/supabase_client.py`, `frontend/lib/widgets/profile_dialog.dart`, `_tests/runner/scenarios/p9.ts`, `migrations/`
+- [x] ~~🔴 Escalation-email confirmation gate + Telegram-style UI~~ — **shipped to prod 2026-10-02** (PR #11
+      `203fba6`, feature `19e5a5f`; FIX_VERIFY; founder-verified on staging and prod). Double opt-in: request →
+      e-mailed one-time link → owner presses Confirm → alerts start; alerts only ever go to a confirmed address;
+      a DB trigger stops a host session writing the alert columns directly; token stored hashed; 48 h expiry;
+      60 s/host + 10 min/address cooldowns; prod's one enabled host was reset to re-confirm. P9 rewritten, P10
+      added. Leftover ceiling: confirmation mails come from a Gmail single sender, so they may land in spam until
+      the domain is authenticated (`ROADMAP.md` M2) — the "How to use" panel carries the Not-spam tip.
 - [ ] 🟡 Stay dates on a guest (founder 2026-10-02): where the host creates/handles a guest — the
       conversation window (the red-bubble live chat) — add fields to enter/display the guest's
       **check-in and check-out date**. The check-in/out *times* already come from the scraped/ingested
@@ -103,11 +304,60 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       forwarded your message directly to the host." and the host gets a Telegram "[EXPIRED] Guest X:
       <message>" via the property's host) — **the native port never carried it over**. ⚠️ Gotcha: every
       existing guest has a synthetic check_out, so enforcing the cutoff blindly would lock real
-      guests out ~5 days after link creation — enforce only for explicitly entered dates (e.g. make the
-      defaults null or add a "dates confirmed" flag). Open: enter at link-creation time or inside the
-      live-chat window (or both)?; expired-reply channels (web/Telegram/WhatsApp) and host alert
-      channel (Telegram/email); time zone of check-out. Likely needs a small `guests` migration.
-      touches: `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/widgets/generate_guest_link_dialog.dart`, `backend/routers/messages.py`, `backend/services/gemini_messenger.py`
+      guests out ~5 days after link creation — so existing guests need a backfill first (see Decided).
+      **Decided (founder, 2026-11-09):** (1) dates are entered in BOTH places: the "Generate guest link"
+      dialog and the live-chat window (editable later). (2) Expired reply = saved in the conversation
+      (web chat shows it) AND sent on every channel the guest has linked (Telegram and/or WhatsApp);
+      it goes out ONLY when the guest messages after `check_out + 24 h` — nothing is sent proactively.
+      WhatsApp's free-form window (code 131047) can refuse a send on a channel the guest hasn't written
+      on recently, so verify per channel. (3) Host alert channel = the HOST'S choice: a new per-host
+      setting (Telegram, e-mail, or both; e-mail only to a CONFIRMED address) with its own settings UI —
+      mockup approved by the founder BEFORE building. (4) Existing guests: backfill `check_out`.
+      Founder said "1 week after the guest was created"; prod check 2026-11-09 shows that would expire
+      29 of 34 prod guests the moment the migration runs, 4 of them with a message in the last 14 days
+      (staging: 109 of 111, 0 recently active). **Founder approved instead (2026-11-09):**
+      `greatest(created_at, last_message_at) + 7 days`, so a recently active guest keeps ~8 days.
+      With one uniform backfill every guest has an enforced date, so NO "dates confirmed" flag is needed.
+      **Still open (decide in Plan Mode):** time zone of check-out (does the property carry one? not
+      verified); what a new link without dates gets (default `now + 7 d` vs require dates); dates
+      entered after the guest already chatted. Needs a small `guests` migration (staging first, prod
+      only on the founder's "go" right before their merge); the hourly `auto-archive-conversations` cron
+      stays as is.
+      **Fold in (founder yes, 2026-10-15): guest-link hardening.** `booking_id` = property slug + 6 random chars
+      (~31 bits) is the only credential for `/api/guest-token` and `/api/messages/web-incoming`; nothing rate-limits
+      either (a wrong id gives a distinct 404) and links never expire. The 24 h post-check-out cutoff supplies the
+      expiry; also lengthen the suffix for NEW links (mind Telegram's 64-char `start` limit, so cap the slug, and
+      WhatsApp's parse of the id out of the prefilled text) and rate-limit `guest-token`/`web-incoming` misses.
+      **Plan Mode answers (founder, 2026-11-09):** time zone lives on the GUEST (not the property); dates required
+      in the link dialog with an optional "Add later"; a date edit applies from the guest's NEXT message; check-out
+      = END of the check-out day in the entered zone, chat closes 24 h later; host alerts REUSE the existing
+      Profile Telegram/e-mail switches (the "new settings UI" is dropped); "Add later" = provisional end
+      created + 7 d with `stay_timezone` NULL ("dates not set"); no "stay ended" notice while the host is in
+      intervene mode.
+      **STATUS 2026-11-12: backend (`42db480`) AND UI (`1b7a37d`) are on staging, full suite 26/26 (G7, G8, P13). Only
+      "Alfred knows the dates" (below) and the manual real-account check remain; the "STILL OPEN (UI ...)" paragraph
+      further down is DONE (kept for the decisions it records).**
+      **BACKEND DONE (staging rev `alfred-backend-staging-00054-bcv`, G7 passing; commit `42db480`):**
+      migration `2026-11-09_guest_stay_dates` (staging only; PROD NOT APPLIED — only on the founder's "go" right
+      before their merge), `services/stay.py`, cutoff in `process_guest_message` (follows the ESCALATION route:
+      needs-attention + intervene + `__SYS_INTERVENE__` + host alert with Mark Resolved; notice in the guest's
+      recorded en/es language, else the property's language), `POST /api/guests/{booking}/stay`,
+      10-char link suffix + capped slug, WhatsApp matcher accepts 6 or 10 chars, lookup throttle (20 misses / 10 min
+      / IP, in-process per instance; Telegram `/start` and WhatsApp link misses are NOT throttled).
+      **NOT DONE — NEXT (original purpose of C; founder approved 2026-11-11/12, new session):**
+      Alfred still doesn't KNOW the dates — `check_in`/`check_out` are not fed into the Brain's context, so
+      "when do I check out?" isn't answered from them yet. Spec + FMEA seed + checklist of everything else still open:
+      `_Context/CONTINUATION_PROMPT_2026-11-12.md` (gitignored; supersedes the 2026-11-11 file).
+      touches: `backend/services/gemini_messenger.py`, `backend/routers/messages.py`, `backend/services/stay.py`
+      **DONE 2026-11-12 (was: STILL OPEN, UI, mockups approved first):** date + time-zone fields (default = the host's browser zone) and
+      "Add later" in `generate_guest_link_dialog.dart`; the same fields editable in BOTH live-chat UIs
+      (`chat_live_dialog.dart` and `chat_live_screen.dart`), showing "dates not set" while `stay_timezone` is NULL;
+      the first-time walkthrough must prefill dates (it auto-presses Generate); a new Playwright scenario
+      (FIX_VERIFY) + `run.ts` + `scenarios.md` row. Manual real-account check DONE 2026-11-12 for the web link (founder,
+      `alonso` account, Bungalow: notice, red/intervene chat, alert all fine). Still unrun (optional): a guest
+      writing from Telegram/WhatsApp after the cutoff and the notice reaching the other linked app (Telegram needs a
+      SECOND Telegram account: a chat linked to a host acts as the host, not a guest).
+      touches: `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/widgets/generate_guest_link_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`, `backend/routers/messages.py`, `backend/services/gemini_messenger.py`
 - [ ] 🎯 PRIORITY (founder-flagged 2026-09-22): PWA redesign/reformatting/migration. Current web UI
       feels crowded, especially on mobile — a UI draft already exists in Google Stitch. Checked: the
       PWA plumbing itself is basically already in place (`frontend/web/manifest.json` has

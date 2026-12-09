@@ -23,6 +23,9 @@ WELCOME = {
     ),
 }
 
+# Appended (in English) to a non-English welcome when the full English one isn't.
+ANY_LANGUAGE = "Happy to chat in English or any language you prefer."
+
 # country (lowercased) → language. Extend as more languages are added.
 _COUNTRY_LANG = {
     "mexico": "es", "méxico": "es", "spain": "es", "españa": "es",
@@ -65,6 +68,16 @@ def build_welcome(property_name: str | None, master_json: dict | None,
     name = (property_name or "your stay").strip()
     lang = language_for_property(master_json)
     primary = WELCOME.get(lang, WELCOME[DEFAULT_LANG]).format(property=name)
-    if also_english and lang != "en":
+    if lang == "en":
+        return primary
+    if also_english:
         return f"{primary}\n\n{WELCOME['en'].format(property=name)}"
-    return primary
+    return f"{primary}\n\n{ANY_LANGUAGE}"
+
+
+if __name__ == "__main__":  # python -m services.welcome
+    mx = {"location": {"country": "Mexico"}}
+    assert build_welcome("P", mx).endswith(ANY_LANGUAGE)
+    assert build_welcome("P", mx, also_english=True).endswith(WELCOME["en"].format(property="P"))
+    assert ANY_LANGUAGE not in build_welcome("P", {"location": {"country": "USA"}})
+    print("WELCOME_TEST: PASS")

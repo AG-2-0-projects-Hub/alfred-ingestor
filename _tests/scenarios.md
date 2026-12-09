@@ -64,9 +64,9 @@ on a fixed schedule — a scenario written against old mechanics can go stale th
 | C3 | Emergency trigger escalates — safety-critical | No |
 | G2 | A guest can't read another guest's messages | Yes — `_tests/runner/scenarios/g2.ts` |
 | G4 | 🔴 Client bundle never ships a privileged key — already happened once in prod (2026-07-13) | No |
-| G5 | Host endpoints require real auth + ownership | No |
+| G5 | Host endpoints require real auth + ownership | Yes — `_tests/runner/scenarios/g5.ts` (backend API on deployed staging, 59 probes) |
 
-**6 of 9 still need real automation** (A1, B12, C1, C3, G4, G5 — B1 was automated 2026-10-01; C1, C3, G4 and G5 were each re-verified 2026-10-01 by one-off live probes against deployed staging — API/DB legs only, scripts not yet saved into the runner) — real, separate
+**5 of 9 still need real automation** (A1, B12, C1, C3, G4 — B1 was automated 2026-10-01 and G5 2026-10-15; C1, C3 and G4 were each re-verified 2026-10-01 by one-off live probes against deployed staging — API/DB legs only, scripts not yet saved into the runner) — real, separate
 effort, not yet scoped. Until that's done, this set can't run as one command; verify the
 unautomated ones manually before a `staging → main` merge.
 
@@ -201,6 +201,16 @@ unautomated ones manually before a `staging → main` merge.
 - **last_tested:** 2026-09-14 (automated Playwright, session-injected auth, assertion 1 confirmed live on staging — clicking the barrier at (100,800) left the dialog open with fields unchanged, zero console/page errors; assertions 2-3 code-verified only, not yet driven live)
 - **status:** passing (assertion 1); pending (assertions 2-3)
 
+### A9. Sign-out after 12 idle hours; /host-panel is gone
+- **id:** auth-idle-12h-01
+- **touches:** `frontend/lib/widgets/inactivity_wrapper.dart`, `frontend/lib/main.dart`
+- **layer:** 2 — `_tests/runner/scenarios/a9.ts`
+- **setup:** fake browser clock; host signs in (same page load, no reload)
+- **action:** jump 11 h 59 min idle, then past 12 h; sign in again and open `/host-panel?property=…`
+- **host_expected:** still signed in before 12 h; signed out on the sign-in screen after it; `/host-panel` just opens the dashboard
+- **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); not yet run on deployed staging
+- **status:** passing — deployed staging 2026-12-08 (e4a6fce, backend rev 00061)
+
 ---
 
 ## B. Ingestor (property creation)
@@ -220,7 +230,7 @@ unautomated ones manually before a `staging → main` merge.
 - **runs_on:** [smart, full]
 - **setup:** the QA host account; 3 real Bungalow files (docx + 2 jpg) read from the gitignored `_Context/full_fidelity_harness/real_property_files/Bungalow/`; the founder's real listing `airbnb.com/rooms/781332019922885278` (real Firecrawl, real Gemini — no mocks)
 - **action:** upload the files to `Property_assets/{id}/user_uploads/`, `POST /api/ingest`, poll the property row until a terminal status (≤ 9 min), then soft-delete the property
-- **db_expected:** status Trained/Conflict_Pending; every `ingest_files` entry `done`; `master_json.location.country` and `.city` present; a real `property_name` (never the "Not specified" placeholder); `curated_photos` non-empty (photo-triage persistence); `hero_image/main.jpg` exists in storage (even when the model omits `media.thumbnail_url`); `scraped_markdown.meta.data_completeness` ∈ High/Medium/Low; `scrape_retry` empty
+- **db_expected:** status Trained/Conflict_Pending; every `ingest_files` entry `done`; `master_json.location.country` and `.city` present; a real `property_name` (never the "Not specified" placeholder); `curated_photos` non-empty (photo-triage persistence); `hero_image/main.jpg` exists in storage (even when the model omits `media.thumbnail_url`); `scraped_markdown.meta.data_completeness` ∈ High/Medium/Low; `scrape_retry` empty; **(2026-11-12)** `GET /api/properties/{id}/stay-defaults` for the new listing returns the Mexico City zone from the listing itself (never the browser fallback) and both check-in/out times (14:00 / 11:00)
 - **covers:** the 2026-09-28 structured-JSON scraper, `UNIVERSAL_FIELDS` extraction, the Phase 2 worker rewrite (happy path), photo-triage persistence, the official-name fallback, and the Gemini model pin (a retired model fails every file)
 - **last_tested:** 2026-10-01 (automated, real staging)
 - **status:** passing — first run found the hero-image/completeness bugs (fixed the same day, see `lessons.md` 2026-10-01); re-run PASS in 188 s after the fix was deployed.
@@ -427,6 +437,28 @@ unautomated ones manually before a `staging → main` merge.
 - **status:** passing
 - **known follow-on bugs found during this same walkthrough (not yet fixed, tracked separately):** the wait dialog + toast can disappear abruptly instead of fading (likely raced by the drawer's own close happening at the same instant), and the drawer sometimes fails to auto-close after a successful retry dispatch despite the code already intending to do so — see session handoff plan.
 
+### B18. Knowledge tab: one job up front, everything else one tap away, nothing lost
+- **id:** knowledge-tab-minimal-01
+- **touches:** `frontend/lib/widgets/property_detail_drawer.dart` (`_buildKnowledgeTab`, `_buildComposer`, `_foldRow`, `_buildLearnedSection`, `_buildAskSection`, `_buildMasterJsonSection`, header ⋮ menu, `_addKnowledge`, `_queryKnowledgeBase`)
+- **layer:** 2 — `_tests/runner/scenarios/b18.ts` (the isolated QA property; learning entries invented in the browser, every browser-side write and every backend call except add/query knowledge answered locally; the one real write, Add, is restored in `finally`)
+- **setup:** QA host, ready property with knowledge; a second load with the knowledge hidden; a third as a developer account (profile copy in the browser only); a first-time walkthrough; a 390 px phone
+- **action:** open Details → Knowledge; open "Learned from chats" (Accept → Undo, Edit → Cancel, Discard → Cancel, Open Vault); open "Ask Alfred a question" and ask; header ⋮ → "Delete property" → Cancel; type a note and press Add; walkthrough Next ×4 then Done
+- **host_expected:** first screen = the writing box, Record Voice Note, a grey Add, and exactly two folded rows ("Learned from chats" with a gold dot and "N to review"; "Ask Alfred a question") — no learning entry, Vault, Ask box or Delete in sight; every one of those still works one tap deeper; Delete lives in the header ⋮ menu and still asks first; Add posts to the backend and shows "Added. Alfred will use it from now on."; with no knowledge yet, Ask is switched off and says "Alfred hasn't learned this place yet."; walkthrough steps 3-5 sit on the writing box, open the Learned row, then the Ask row, and everything folds when it ends; a developer account gets "Master JSON · Developer view" folded; at 390 px the same two rows fit
+- **not covered:** the phone keyboard sliding over the Ask box (bottom padding follows the keyboard; needs a real phone), the real Vault delete + Undo grace, Edit → Save (browser writes are blocked), Add while a training run is going (QUEUE candidate)
+- **last_tested:** 2026-12-09 — PASS on a local release build (`/api` proxied to the staging backend); not yet run on deployed staging
+- **status:** passing on staging 2026-12-09 (`02a376d`, all checks PASS, QA property knowledge restored)
+
+### B19. Live chat window (B3c): guest-first header, logo back to the dashboard, one-row issue box on a phone, soft host bubble, frosted popup
+- **id:** chat-window-b3c-01
+- **touches:** `frontend/lib/widgets/chat_live_dialog.dart` (`_buildDialogAppBar`, `_copyBookingId`, host bubble, popup glass + scrim), `frontend/lib/screens/chat_live_screen.dart` (app bar, `_BackToDashboardLogo`, host bubble), `frontend/lib/widgets/guest_stay_panel.dart`, `frontend/lib/widgets/open_issue_box.dart` (compact row under 600 px), `frontend/lib/theme/app_theme.dart` (`hostBubble`, `onHostBubble`, `hostBubbleEdge`)
+- **layer:** 2 — `_tests/runner/scenarios/b19.ts` (staging backend + a throwaway guest `QA-B19-…` on the QA property, resolved + archived in `finally`; colours and sizes read from the rendered pixels and Flutter's semantics tree)
+- **setup:** QA host; one guest with a stay in 3 days, escalated (`unknown_question`), Intervene, one host message
+- **action:** light: `/chat-live` at 1440 px and 390 px, then the dashboard popup at 1440 px and 390 px (⋮ → Copy booking id); the logo on the full page; dark: page desktop, page phone, popup desktop
+- **host_expected:** header = guest name, then one quiet line "property · dates" (reading order checked), no booking id and no "Chat closes" line anywhere on screen; the id is in the ⋮ menu ("Copy booking id" puts exactly the id on the clipboard); full page: a logo "Back to dashboard" (mark + word at 1440 px, the mark alone at 390 px, at least 44 px tall) that lands on the dashboard; the popup has no logo; phone: the Open issue box is ONE row (≤ 84 px; 54 px on the page, 70 px in the popup) and the "Mode" caption stays; desktop: the box keeps its tall form (≥ 100 px); light: the host's bubble is the soft tint #E1DBDC with a visible hairline (darker than both the fill and the glass), dark: solid pearl with no hairline; light popup: muted stay dates and the "Conversation" bar read at 4.5:1 or better on the frosted glass
+- **not covered:** how it looks (founder's eyes); a real phone; the popup's guest name and property are not in Flutter's semantics tree (they were not before B3c), so the popup header's guest name is only checked by screenshot; after the logo the browser's address bar still says `/chat-live…` (see QUEUE), a refresh returns to the chat; the Host Chat walkthrough steps 3-9 (screenshots only, `_tests/reports/b3c/after/walkthrough/`)
+- **last_tested:** 2026-12-09 — PASS (138 s) on a LOCAL release build (`/api` proxied to staging). Its first runs found two real things: the full page's app bar merged the stay-dates button into its title (so a screen reader could not reach "Dates not set"), fixed with `container: true` on the button and on the two title texts, which also keeps the names readable
+- **status:** passing on staging 2026-12-09 (`14d7057`)
+
 ---
 
 ## C. Chat lifecycle (host + guest perspectives)
@@ -498,8 +530,8 @@ unautomated ones manually before a `staging → main` merge.
 - **layer:** 2
 - **setup:** conversation in intervene mode with escalated messages
 - **action:** host clicks "Resolve" in dialog
-- **guest_expected:** orange banner disappears, __SYS_RESOLVED__ system message rendered for guest, escalated bubbles flip to resolved color
-- **host_expected:** dialog closes (or shows resolved state), bubbles flip to resolved color
+- **guest_expected:** orange banner disappears, __SYS_RESOLVED__ system message rendered for guest (the guest chat has no escalation colours)
+- **host_expected:** dialog closes (or shows resolved state), bubbles flip to resolved color (automated by C17)
 - **dashboard_expected:** property tile pill returns to neutral, conversation no longer bumped to top of requires_attention list
 - **db_expected:** conversation.mode='autopilot', requires_attention=false, escalated messages' resolution_status='resolved'
 - **status:** pending
@@ -510,8 +542,8 @@ unautomated ones manually before a `staging → main` merge.
 - **layer:** 1
 - **setup:** N/A (pure unit test)
 - **action:** call `ChatSystemMessages.formatForGuest('__SYS_INTERVENE__', hostName: 'Maria')` and `.formatForHost(..., guestName: 'Alex')`
-- **db_expected:** guest version contains "Maria is now attending" or equivalent; host version contains "Alex" reference; legacy plain-text messages render verbatim
-- **last_tested:** 2026-06-09 (automated flutter test — PASS)
+- **db_expected:** guest version of the hand-over marker says "Your host Maria has been alerted and will reply here." ("speaking with your host" is a separate, never-stored line shown once the host writes); host version contains "Alex"; legacy plain-text messages render verbatim
+- **last_tested:** 2026-12-08 (automated flutter test — PASS)
 - **status:** passing
 
 ### C7. Guest sees only their conversation, not others'
@@ -583,10 +615,10 @@ unautomated ones manually before a `staging → main` merge.
 - **layer:** 2
 - **setup:** a conversation held in **Spanish**
 - **action:** escalate it, then resolve it
-- **guest_expected:** *"Ahora estás hablando con tu anfitrión {name}."* and, on resolve, *"Alfred ha retomado la conversación."* — on **both** web and Telegram. An English conversation reads *"You are now speaking with your host {name}."* Unknown/missing language falls back to English.
-- **notes:** web is fed by the `language` field on `/api/guest-token`; both `_isSpanish` helpers match an `es`/`spa` prefix.
+- **guest_expected:** at hand-over *"Avisamos a tu anfitrión {name}. Te responderá aquí."*; once the host writes *"Ahora estás hablando con tu anfitrión {name}."*; on resolve *"Alfred ha retomado la conversación."* — on **both** web and Telegram. English: *"Your host {name} has been alerted and will reply here."* then *"You are now speaking with your host {name}."* Unknown/missing language falls back to English.
+- **notes:** web is fed by the `language` field on `/api/guest-token`; both Spanish-detection helpers match an `es`/`spa` prefix.
 - **last_tested:** 2026-07-14
-- **status:** passing
+- **status:** pending (new wording 2026-12-08; Telegram leg needs the staging backend deploy and a real phone)
 - **promoted from intake:** `13b651c`
 
 ### C12. A grounded web-search reply returns within the timeout (no 504)
@@ -602,6 +634,62 @@ unautomated ones manually before a `staging → main` merge.
 - **last_tested:** 2026-07-16 (founder — PASS: 3 back-to-back local-rec queries on `@AlfredHostW_bot`, all proper replies; only 1 cold 429, recovered on retry)
 - **status:** passing
 - **promoted from intake:** `telegram-timeout` (`d2444b1`, `a0c1fdc`)
+
+### C13. The guest chat never pretends: broken link, failed send, hand-over wording
+- **id:** guest-chat-honest-01
+- **touches:** `frontend/lib/screens/chat_screen.dart`, `frontend/lib/main.dart`, `frontend/lib/utils/chat_system_messages.dart`
+- **layer:** 2 — `_tests/runner/scenarios/c13.ts`
+- **setup:** a throwaway guest on the QA property (chat archived afterwards)
+- **action:** open a made-up link and a link with no booking; block the chat opening, then retry; block a send, then tap retry; host takes over, then writes
+- **guest_expected:** "This link doesn't work. Ask your host for a new one." with no input box (Spanish browser: Spanish); "We couldn't open your chat." + Try again; "Not sent · Tap to retry" on the message, retry stores it exactly once; "…has been alerted and will reply here" at hand-over and "You are now speaking with your host" only once the host writes
+- **by hand:** a voice note whose upload fails keeps the take in the review bar with the reason; Telegram/WhatsApp wording on a real phone (offline: `backend/venv/bin/python _tests/guest_notices.py`)
+- **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); not yet run on deployed staging
+- **status:** passing — deployed staging 2026-12-08 (e4a6fce, backend rev 00061)
+
+### C14. A failed host reply keeps its words; chat messages can be read by screen readers
+- **id:** chat-words-01
+- **touches:** `frontend/lib/widgets/chat_text.dart`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/screens/chat_screen.dart`
+- **layer:** 2 — `_tests/runner/scenarios/c14.ts`
+- **setup:** a throwaway guest on the QA property waiting for the host (chat archived afterwards)
+- **action:** on the alert-link page and in the dashboard pop-up, block the host's send, press Enter, then tap retry; open the guest chat and block one send there on a short screen
+- **host_expected:** the reply stays with "Not sent · Tap to retry" fully above the reply box; retry stores it exactly once and the line goes
+- **both_expected:** guest, host and system lines are in the browser's accessibility tree
+- **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); PASS on deployed staging (bbd8fdf, backend rev 00062)
+- **status:** passing — deployed staging 2026-12-08 (bbd8fdf)
+
+### C15. A guest in danger gets safety advice (gas: stove check first, 911 recommended); the host is told it is an emergency
+- **id:** guest-danger-01
+- **touches:** `backend/services/emergency.py`, `backend/routers/messages.py` (`process_guest_message`, `_guest_turn`, `_send_safety_line`, `_escalate_emergency`, `_reply_stay_ended`), `backend/services/gemini_messenger.py` (SAFETY AND DANGER, WHO KNOWS)
+- **layer:** 2 — `_tests/runner/scenarios/c15.ts` (API + real model, needs the backend deployed)
+- **setup:** throwaway guests on the QA property (chats archived afterwards)
+- **action:** report a gas smell while the chat is with the host, and again from a new guest while Alfred answers; report a fire in Spanish while Alfred answers; ask where the fire extinguisher is
+- **guest_expected:** with the host: the fixed gas line (stove first, 911 recommended). Alfred answering: one reply only, gas starts with the stove check, 911 is recommended (plus the home's local numbers); nobody but the host is claimed to have been contacted; the host's phone is never given; the calm question gets no 911
+- **host_expected:** the chat turns Emergency and the alert is marked 🚨
+- **offline:** `backend/venv/bin/python _tests/emergency_safety.py` (every chat state and channel, local numbers, host phone hidden)
+- **by hand:** the same gas message from Telegram and WhatsApp on a real phone
+- **last_tested:** 2026-12-08 — gas-tone fix (stove first, 911 recommended, fixed line only when Alfred will not answer): PASS on deployed staging (backend rev 00063-c84); after emergency wording round 3 (trapped, gas valve, fire size rules, softer medical, new fire phrases) PASS on rev 00064-mmz
+- **status:** passing on deployed staging 2026-12-08 (backend rev 00064-mmz, gas-tone fix + emergency wording round 3, uncommitted); by-hand Telegram/WhatsApp leg still open
+
+### C16. Dashboard tables reach the host live, and nobody else
+- **id:** realtime-live-01
+- **touches:** `migrations/2026-12-08_realtime_dashboard_tables.sql` (supabase_realtime publication), RLS on `properties` / `conversations` / `guests`, every `.stream()` on those tables in `frontend/lib`
+- **layer:** 2 — `_tests/runner/scenarios/c16.ts` (API + Supabase Realtime, staging)
+- **setup:** throwaway guests (QA-C16-…) on the QA property; the property's own name is written back unchanged
+- **action:** host, another guest's JWT and the bare anon key subscribe; a chat turns red, a guest is added, the property row changes; then the other guest's own chat changes
+- **host_expected:** each change reaches the host within 5 s (measured 0-400 ms); the other guest and anon hear nothing; the other guest does hear its own chat
+- **last_tested:** 2026-12-08 — FAIL before the migration (no event within 5 s: the 10 s poll), PASS after it on staging
+- **status:** passing on staging 2026-12-08 (migration applied to staging only; PROD at the merge)
+
+### C17. Mark Resolved turns every escalated bubble green, also after handing back to Autopilot
+- **id:** chat-resolve-colours-01
+- **touches:** `frontend/lib/utils/chat_system_messages.dart` (`escalationStates`), `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`
+- **layer:** 2 — `_tests/runner/scenarios/c17.ts` (UI + real backend + model; stored rows + bubble colours read from screenshots)
+- **setup:** a throwaway guest on the QA property (chat archived afterwards)
+- **action:** escalate with a hostile message, host replies, back to Autopilot without resolving, Alfred chats, Mark Resolved; then a second escalation, handed back, taken over again, resolved; reload; open `/chat-live`
+- **host_expected:** pop-up: every guest, host and Alfred bubble of an escalation is amber while open and green once resolved, whatever the switch did; Alfred's ordinary chat stays plain; a later escalation never repaints a resolved one. `/chat-live`: the same, except the host's own replies are never coloured (founder decision 2026-12-08)
+- **offline:** `flutter test test/utils/escalation_states_test.dart` (also: resolve line missing, old wording, no escalation)
+- **last_tested:** 2026-12-09 — FAIL on deployed staging before the fix (bubbles still amber after resolve); PASS on a local release build; PASS on deployed staging after `dc03a9b` (all 4 checkpoints, 182 s)
+- **status:** passing on staging 2026-12-09 (`dc03a9b`)
 
 ---
 
@@ -698,6 +786,16 @@ unautomated ones manually before a `staging → main` merge.
 - **last_tested:** 2026-09-19 — PASS
 - **status:** passing
 
+### D10. The guest who needs the host is tappable on the card; a failed load never reads as empty
+- **id:** dash-needs-you-01
+- **touches:** `frontend/lib/widgets/property_card.dart`, `frontend/lib/screens/dashboard_screen.dart`
+- **layer:** 2 — `_tests/runner/scenarios/d10.ts` (dashboard tables faked in the browser)
+- **setup:** host signed in
+- **action:** load with the property query failing, then "Try again"; show chats needing the host at 1280 and 400 wide, on a Ready and an error property, arriving and resolving while open; fail a later refresh; load a really empty account
+- **host_expected:** "We couldn't load your properties. Check your connection." + "Try again" (never the welcome screen), recovers by itself too; a full-width "Emergency · {guest}" / "Needs you · {guest}" button opens that chat; others counted; later failures keep the cards; an empty account still gets the welcome
+- **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); not yet run on deployed staging
+- **status:** passing — deployed staging 2026-12-08 (e4a6fce, backend rev 00061)
+
 ---
 
 ## E. Multi-property
@@ -790,9 +888,9 @@ unautomated ones manually before a `staging → main` merge.
 
 ### G5. Host endpoints require host auth + ownership
 - **id:** sec-host-endpoints-01
-- **touches:** `backend/routers/messages.py`, `backend/routers/properties.py`, `backend/services/supabase_client.py` (`_require_host*`, `host_owns_*`)
-- **layer:** 2
-- **action:** call each state-changing host endpoint (`/api/messages/host-send`, `/api/conversations/resolve`, `/api/conversations/archive`, `/api/conversations/announce-transition`, `/api/guests`, `/api/host/avatar`, `/api/host/delete-account`)
+- **touches:** `backend/routers/messages.py`, `backend/routers/properties.py`, `backend/routers/ingest.py`, `backend/routers/merge_resolve.py`, `backend/services/supabase_client.py` (`_require_host*`, `_require_property_owner`, `host_owns_*`)
+- **layer:** 2 (backend API — `_tests/runner/scenarios/g5.ts`)
+- **action:** call each state-changing host endpoint (`/api/messages/host-send`, `/api/conversations/resolve`, `/api/conversations/archive`, `/api/conversations/announce-transition`, `/api/guests`, `/api/host/avatar`, `/api/host/delete-account`, plus since 2026-10-15 `/api/ingest`, `/api/ingest/{id}/resume`, `/api/ingest/{id}/retry-scrape`, `/api/ingest/add-knowledge`, `/api/ingest/query-knowledge`, `/api/merge/{id}`, `/api/resolve/{id}`)
 - **expected:**
   1. Missing/invalid bearer token → **401**.
   2. Valid host token, but a conversation/booking/property owned by a **different** host → **403**.
@@ -801,8 +899,8 @@ unautomated ones manually before a `staging → main` merge.
 - **why:** the backend runs as **service role**, which bypasses RLS — so these endpoints must police themselves.
 - **note:** `/api/host/delete-account` needs **no** ownership check: the host being deleted *is* the token subject.
 - **last_tested:** 2026-10-01 — live probe on deployed staging: all 13 host endpoints (the 7 above plus `/host/escalation-email`, `/host/telegram/link-code`, `/property/{id}/soft-delete`, `/property/{id}/cancel-initial-train`, `/ingest/{id}/resume`, `/ingest/{id}/retry-scrape`) return **401** with no token and with a garbage token (26/26); the public `/host/escalation-email/unsubscribe` does nothing on a bad token; a valid QA-host token against another host's conversation/booking/property gets **403** on host-send, resolve, archive, announce-transition and create-guest (probed on an archived conversation of a stale test account, so a failure could not have hurt real data). The valid-token `delete-account` was deliberately never called. (Earlier: 2026-07-14.)
-- **known gaps (pre-existing, also on `main`, not introduced by the 2026-10-01 merge):** `POST /api/merge/{id}`, `/api/resolve/{id}`, `/api/ingest/add-knowledge`, `/api/ingest/query-knowledge` and the `/api/ingest` dispatcher have **no auth gate**, and `/ingest/{id}/resume` + `/retry-scrape` check the token but not ownership. Guarded only by property UUIDs being unguessable. Queued in `QUEUE.md`.
-- **status:** passing for the listed endpoints; gaps above open
+- **closed 2026-10-15 (item B, FIX_VERIFY):** the former known gaps — `merge`, `resolve`, `add-knowledge`, `query-knowledge` and the `/ingest` dispatcher had no auth gate, and `resume`/`retry-scrape` checked the token but not ownership — are now guarded like the rest. Also fixed in the same change: `/ingest` with another host's property id plus the caller's own property name could move that property's uploaded files into the caller's (the ownership check now runs first), and `add-knowledge`'s `storage_path` could read a file from another property's folder (now 422). The strict behaviour: the anonymous `/ingest` path is gone; an id with no row yet is created owned by the caller.
+- **status:** passing — `g5.ts` automates all of the above (no token / garbage token → 401 on 18 routes; a valid token against another host's soft-deleted property or booking → 403 on 15 calls, including `/ingest` with the caller's own property name; the owning host's 8 calls not refused, `storage_path` in another property's folder → 422). Run 2026-10-15 against the zero-traffic tagged revision `alfred-backend-staging-00052-s8q`: PASS (22 s, 59 probes). The anonymous-write reproduction (anonymous `add-knowledge`/`query-knowledge`/`/ingest` on an existing id/`/merge`, and `/resume` on another host's property) succeeded twice against the old revision and now fails with 401/403 on the new one. `delete-account` is still never called with a valid token
 - **promoted from intake:** `14ed3c0`
 
 ### G6. Storage buckets are scoped
@@ -818,6 +916,42 @@ unautomated ones manually before a `staging → main` merge.
 - **status:** passing
 - **promoted from intake:** `14ed3c0`
 
+### G7. A guest's chat closes 24 h after check-out; the host sets the stay dates
+- **id:** guest-stay-cutoff-01
+- **touches:** `backend/routers/messages.py` (`process_guest_message`, `_reply_stay_ended`, `create_guest`, `set_guest_stay`, `web_incoming`), `backend/services/stay.py`, `backend/services/guardrails.py` (`stay_ended_reply`, lookup throttle), `backend/routers/guest_auth.py`, `backend/routers/whatsapp.py` (`_BOOKING_RE`), `backend/services/supabase_client.py` (`create_guest`, `update_guest_stay`), migration `2026-11-09_guest_stay_dates`
+- **layer:** 2 (backend API, deployed staging — `_tests/runner/scenarios/g7.ts`)
+- **action:** create guests with past dates / no dates, write as a guest of an ended stay, move the dates as the host, write again
+- **expected:**
+  1. `POST /api/guests/{booking}/stay`: no/garbage token → 401, another host's guest → 403; partial, unknown-zone, reversed or >1-year-out dates → 422.
+  2. Dates are stored as ONE instant: check_out = END of the check-out day in the entered zone (3 Oct, Mexico City → 4 Oct 06:00 UTC). No dates ("Add later") → check_out ≈ now + 7 d and `stay_timezone` NULL. New booking ids end in a 10-char suffix, total < 64 chars.
+  3. A guest writes after check_out + 24 h → exactly one new `ai` row, the canned "stay ended" notice, no Gemini call; the guest's recorded language (en/es) wins, otherwise the property's language (country → welcome language; the QA property is in Mexico → Spanish). The message itself is kept for the host.
+  3b. It follows the ESCALATION route: conversation `requires_attention` + mode `intervene` + reason `stay_ended`, the `__SYS_INTERVENE__` marker, the host alert with Mark Resolved. A follow-up while the host is in charge gets no second notice. `stay_ended` is a hard-drop reason for learning.
+  4. The host moves the dates forward and resolves → the NEXT message gets a normal Alfred reply; the earlier notice stays.
+  5. One unknown booking id → 404 (20 misses/10 min per client IP, then 429 on `guest-token` and `web-incoming`).
+- **not automated (check by hand with real accounts):** the notice reaching the guest's OTHER linked app (Telegram/WhatsApp, incl. WhatsApp's 24 h window), the host alert arriving on the host's own Telegram/e-mail (the QA host has neither), and a guest writing from Telegram/WhatsApp after the cutoff. Stubbed-send logic for every channel combination was checked in-process (2026-11-09).
+- **last_tested:** 2026-11-11 — PASS on deployed staging rev `alfred-backend-staging-00054-bcv` (71 s; added the escalation route + property-language notice after the founder's live test on 2026-11-09 showed an English, non-escalated notice for a Spanish guest). First version: 2026-11-09 rev 00053 (48 s). Before the change the same ended-stay guest got a full Alfred answer (Wi-Fi password included) on rev 00052. The tagged zero-traffic revision could only be tested through the image-message path: the text path hands off to Cloud Tasks, whose callback goes to the live service URL, not the tag.
+- **status:** passing
+
+### G8. Stay times + the listing's time zone; the cutoff follows the check-out time
+- **id:** guest-stay-times-01
+- **touches:** `backend/services/stay.py` (`to_instants`, `describe`, `listing_times`, `zone_for`, `resolve_zone`), `backend/routers/messages.py` (`get_stay_defaults`, `get_guest_stay`, `create_guest`, `set_guest_stay`), `backend/services/supabase_client.py` (`get_guest_stay`), `backend/requirements.txt` (timezonefinder)
+- **layer:** 2 (backend API — `_tests/runner/scenarios/g8.ts`; set `G8_API_ONLY=1` to skip the Cloud-Tasks-dependent last step)
+- **action:** read the listing's defaults, create/edit guests with HH:MM times, read them back, move a check-out TIME to 25 h / 23 h ago and write as the guest
+- **expected:** (1) `GET /api/properties/{id}/stay-defaults` and `GET /api/guests/{id}/stay`: no/garbage token → 401, another host's → 403. (2) defaults for the QA property: zone `America/Mexico_City` (from the listing; wins over `browser_tz`), times 14:00 / 11:00 parsed from the listing text. (3) times without dates, `25:00`, `9:5`, same-day check-out before check-in → 422. (4) typed dates + times are stored as the exact UTC instants (UTC-6) and read back as typed, closes = check-out + 24 h. (5) no times → whole days, `check_*_time` null. (6) "Add later" → provisional, closes ≈ 8 d out. (7) edit with times applies. (8) a guest whose check-out TIME was 25 h ago gets the stay-ended notice + escalation (`stay_ended`); 23 h ago is still open.
+- **not automated:** listings without coordinates/country fall back to the browser zone (unit-asserted in `python -m services.stay`, and run over every real staging property on 2026-11-12); a NEW listing's `master_json` carrying country/coordinates/times is checked by hand after a real Train Now (see the 2026-11-12 note).
+- **last_tested:** 2026-11-12 — PASS on deployed staging rev `alfred-backend-staging-00055-9nc` (21 s, incl. the message step), after the API steps passed on the tagged zero-traffic revision (timezonefinder works in the container) and on a local backend.
+- **status:** passing
+
+### G9. Alfred answers check-in/out from the guest's own booking
+- **id:** guest-stay-brain-01
+- **touches:** `backend/routers/messages.py` (`process_guest_message`: stay block + check-time backstop skip), `backend/services/stay.py` (`prompt_block`), `backend/services/gemini_messenger.py` (`_stay_section`, both prompt builders, HIGH-STAKES rule), `backend/services/supabase_client.py` (`get_guest_by_booking_id` select)
+- **layer:** 2 (backend API + real Gemini, deployed staging — `_tests/runner/scenarios/g9.ts`; web text path = Cloud Task to the LIVE URL, so run after the traffic shift)
+- **action:** create QA guests with check-out 10:30 (listing says 11:00), ask EN/ES when check-out is; host moves it to 13:00 and the guest re-asks; a dateless ("Add later") guest asks which day; a dated guest asks for early check-in
+- **expected:** (1) EN and ES replies contain 10:30 and the check-out day, no escalation (the booking beats the listing, and the check-time backstop doesn't fire when the booking has both times). (2) after the edit the reply has 13:00 / 1 PM and not 10:30 (read fresh per message). (3) dateless guest: asked the time first, gets the listing's check-out time (11:00) without escalating; asked the day, the provisional end date is never stated. (4) early check-in → escalated to the host, no promise.
+- **why:** before 2026-12-03 the AI never saw the booking: reproduced twice on rev 00055 — "Check-out time is before 11:00 AM… I don't have your specific reservation details".
+- **last_tested:** 2026-12-03, rev `alfred-backend-staging-00057-gwq`, 2 of 2 runs PASS (EN "by 10:30 AM on Tuesday, December 8", after the edit "by 1:00 PM", ES "martes 8 de diciembre … 10:30 AM", dateless guest "Check-out time is at 11:00 AM" and never given a date, early check-in -> `host_approval_required_early_checkin`). G7 + G8 replayed PASS on the same rev.
+- **status:** passing
+
 ---
 
 ## H. Push notifications (web only)
@@ -830,6 +964,15 @@ unautomated ones manually before a `staging → main` merge.
 - **action:** guest sends emergency message (as in C3)
 - **host_expected:** browser push notification fires with title referencing the property and a click-through that opens the conversation. Payload includes conversation_id and property_id.
 - **status:** pending
+
+### H2. Phone alerts (web push): a real escalation reaches a subscribed phone; dead devices are cleaned; push never breaks other channels
+- **id:** push-backend-01
+- **touches:** `backend/services/push_client.py`, `backend/routers/push.py`, `backend/routers/messages.py`, `migrations/2026-12-07_push_subscriptions.sql`
+- **layer:** 2 (offline `_tests/web_push.py` 63/63) + manual on a real phone
+- **setup:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` set on the backend; host subscribed on a real phone via "Phone alerts"
+- **action:** a guest triggers an escalation (as in C3)
+- **host_expected:** the phone shows guest name · property + reason only; an expired device row (404/410) is deleted; a push failure never affects the Telegram or email alert; only known push services are accepted as endpoints
+- **status:** pending — offline passes; live check needs VAPID keys on the target environment (staging first, then prod after the merge)
 
 ---
 
@@ -1033,7 +1176,7 @@ mobile breakpoints so the web/desktop layout is unchanged.
 - **touches:** `frontend/lib/widgets/chat_live_dialog.dart`
 - **layer:** 4
 - **action:** keep the host chat dialog open, then have the guest send a message that auto-escalates
-- **host_expected:** "Mark Issue as Resolved" appears without reopening the dialog (fallback scans all messages for an unresolved escalation + pulls authoritative conversation flags; robust to laggy/dropped realtime and the trailing `__SYS_INTERVENE__` marker)
+- **host_expected:** "Mark as Resolved" (renamed from "Mark Issue as Resolved", 2026-12-09; now inside the Open issue box, see **T5**) appears without reopening the dialog (fallback scans all messages for an unresolved escalation + pulls authoritative conversation flags; robust to laggy/dropped realtime and the trailing `__SYS_INTERVENE__` marker)
 - **last_tested:** 2026-07-09 (user-verified live — "pass!")
 - **status:** passing
 
@@ -1338,7 +1481,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **setup:** test host reset through the backend endpoint (a DB trigger ignores the host's own direct writes to these columns)
 - **action:** open the profile dialog → type an `@example.invalid` address → "Send escalation alerts via email" → press "Resend" at once → "Cancel" → request again → open the confirm link in a second tab and press its Confirm button → wait for the dialog to flip → open the Email "How to use" panel → "Disconnect"
 - **host_expected:** the section shows an email field + button (no checkbox); after the request the response is 200 `pending`, the row is pending (address stored, `escalation_email_enabled` false, expiry set, no alert token) and the section reads "Waiting for confirmation" with Resend / Cancel; an immediate Resend answers 429 and changes nothing; Cancel clears the row and brings the field back; opening the link shows a Confirm button naming the address and confirms nothing; pressing it shows "Done"; within the dialog's 3 s poll the section flips to "Email connected" (DB: enabled, alert token minted, pending cleared); the "How to use" panel carries the Spam / "Not spam" tip and is fully visible; Disconnect clears address, flag, token and pending state. DB and network are the ground truth; the vision judge only checks what the host sees.
-- **status:** passing — rewritten 2026-10-02 for the confirmation gate (it used to drive the old checkbox). Run against a LOCAL release build of the working tree (`flutter build web --pwa-strategy=none --release`, served same-origin with `/api/*` proxied to the real staging backend `alfred-backend-staging-00047-7rc`) and the real staging DB: PASS (58 s). P1 and P8 re-run on the same build after the shared help-panel refactor: PASS. To be re-run on the Vercel staging deploy after the push.
+- **status:** passing — rewritten 2026-10-02 for the confirmation gate (it used to drive the old checkbox). Run against a LOCAL release build of the working tree (`flutter build web --pwa-strategy=none --release`, served same-origin with `/api/*` proxied to the real staging backend `alfred-backend-staging-00047-7rc`) and the real staging DB: PASS (58 s). P1 and P8 re-run on the same build after the shared help-panel refactor: PASS. Re-run on the real Vercel staging deploy after the push (2026-10-02): P9 PASS (53 s), P1 PASS, P8 PASS; full suite 19/19 on the local build (723 s).
 
 ### P10. Email-alert confirmation gate holds on the backend
 - **id:** host-esc-email-gate-01
@@ -1347,7 +1490,66 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **setup:** QA host signs in; every address is on the reserved `@example.invalid` TLD, for which the backend returns the confirm link in the response (how the test plays the mailbox owner)
 - **action:** no/garbage token → direct REST write of email/enabled/token → invalid address → request → immediate resend → GET the link → garbage tokens → POST the link → POST it again → same-address no-op → switch address → cancel → open the cancelled link
 - **host_expected:** 401 without a valid token; the direct REST write is ignored; invalid address 400; a request stores the lower-cased address as pending with alerts still OFF and stores only a 64-char hash of the token (never the raw token, which the host could otherwise read); an immediate resend is 429; GET shows a Confirm button and changes nothing (scanner-safe); garbage tokens 400 and change nothing; POST confirms exactly once (enabled, alert token minted, pending cleared) and the link is then dead; requesting the confirmed address again is a no-op; a different address switches the old one off at once and goes pending; cancel clears everything and kills the pending link
-- **status:** passing — run against staging `alfred-backend-staging-00047-7rc` 2026-10-02: PASS (23 checks, 3 s). **Verified by hand, not in the scenario** (each needs something the runner can't do): the 48 h expiry (expiry pushed into the past with SQL as the postgres role — expired link 400 on GET and POST, row stays off, a fresh request is allowed again); "confirmation email could not be sent → 502 and nothing left pending" (SendGrid accepts every address the app's regex allows, so it was forced with a deliberately broken key on a zero-traffic tagged revision `00048-yis`, tag removed afterwards, live traffic stayed 100% on `00047-7rc` throughout); and **not yet verified**: the per-address cooldown across two different hosts (needs a second host row — see CONTEXT).
+- **status:** passing — run against staging `alfred-backend-staging-00047-7rc` 2026-10-02: PASS (23 checks, 3 s). **Verified by hand, not in the scenario** (each needs something the runner can't do): the 48 h expiry (expiry pushed into the past with SQL as the postgres role — expired link 400 on GET and POST, row stays off, a fresh request is allowed again); "confirmation email could not be sent → 502 and nothing left pending" (SendGrid accepts every address the app's regex allows, so it was forced with a deliberately broken key on a zero-traffic tagged revision `00048-yis`, tag removed afterwards, live traffic stayed 100% on `00047-7rc` throughout); the per-address cooldown across two different hosts (a non-QA staging host row was given a pending marker with SQL, then restored: 429 inside the 10 min window, 200 outside); and a real mailbox end to end (confirmation delivered to spam then marked Not spam, an escalation while unconfirmed sent no alert, Confirm flipped it, the next escalation delivered the alert). Shipped to prod 2026-10-02 (PR #11) and founder-verified there.
+
+### P11. The alert email's conversation link opens the thread for the owner and tells the truth to everyone else
+- **id:** host-alert-link-01
+- **touches:** `frontend/lib/main.dart` (`/chat-live` route), `frontend/lib/screens/auth_screen.dart` (`returnTo`, notice), `frontend/lib/screens/chat_live_screen.dart` (loading / no-access / load-failed states)
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/p11.ts`)
+- **setup:** the QA host's trained staging property; a real emergency guest (`POST /api/guests` then `POST /api/messages/web-incoming`, conversation turns `intervene` in ~15 s); a second guest nobody has written to; one existing staging booking owned by another host (`bungalow-63x4ns`, opened read-only). Everything created is resolved and archived in `finally`
+- **action:** (1) owner opens the emergency link; (2) owner opens the quiet guest's link; (3) the guest lookup is aborted once, then "Try again"; (4) the same signed-in QA host opens the other host's booking, then "Back to dashboard"; (5) a fresh browser with no login opens the emergency link, signs in
+- **host_expected:** (1) full thread, red EMERGENCY bubble, Intervene, "Mark Issue as Resolved" (network: guest row 1, messages >= 3); (2) Autopilot view with Alfred's welcome message only; (3) "Couldn't load this conversation." + "Try again", and the retry shows the thread; (4) the guest read returns 0 rows (RLS) and the screen reads "You don't have access to this conversation. Are you signed in as this property's host?" with "Back to dashboard" (lands on the dashboard); (5) before sign-in NO data is read and the sign-in screen shows "Sign in to open this conversation.", after sign-in the SAME thread loads (not the dashboard). DB/network are the ground truth; the vision judge only checks the text a person would see
+- **status:** passing — 2026-10-14. FIX_VERIFY Step 0 reproduced the bug twice first (logged-out read 0 rows, blank Autopilot screen for a conversation really in `intervene`/`emergency_fire`; the RLS policies listed from `pg_policies`). Fix run on a LOCAL release build of the working tree (`flutter build web --pwa-strategy=none --release`, served same-origin with `/api/*` proxied to the staging backend): PASS (125 s, then 131 s inside the full suite). The same scenario against the currently deployed, unfixed staging frontend FAILS at the load-failure step (shows the old blank "No messages yet"), so it does detect the bug. Full suite on the local build: 18/21 — the 3 failures (B1, D8, D9) are all the staging scraper's `/scrape` answering 500 "Unauthorized: Invalid token" from Firecrawl (scraper logs 2026-10-14 17:46-17:52), not this change (B1 never touches the frontend). Not covered: the `/host-panel` route (same return-to-link gap, queued); a session expiring while the page is open; the real Vercel deploy (pending the push)
+
+### P12. Edit Property's merge and Submit Resolutions send the host token and still work; a 401 reads clearly
+- **id:** host-auth-frontend-01
+- **touches:** `frontend/lib/screens/edit_property_screen.dart` (`_runMerge`), `frontend/lib/screens/add_property_screen.dart` (`_runMerge`), `frontend/lib/widgets/conflict_questionnaire.dart` (`_submit`), `frontend/lib/services/api_client.dart` (401/403 messages), `backend/routers/merge_resolve.py`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/p12.ts`)
+- **setup:** the QA host's trained staging property (state snapshotted and restored in `finally`), put into `Conflict_Pending` with one conflict, then into `Ingested` with a fresh heartbeat; for the merge phase the QA host's own `host_profiles.is_dev` is flipped to true (Merge Now is dev-only) and restored
+- **action:** (1) open the conflict on Edit Property, pick an option, Submit Resolutions with `/api/resolve/*` answered 401 by the test; (2) Submit again for real; (3) open the Ingested property in Edit Property as a dev host, MERGE NOW
+- **host_expected:** (1) a bar reads "Your session expired. Reload the page and sign in again." (not "Request failed (401)"); (2) and (3) every `/api/resolve/*` and `/api/merge/*` request carries a Bearer token and the real calls return 200. Network headers/status are the ground truth; the vision judge only reads the message text
+- **status:** passing — 2026-10-15 (136 s). Run on a LOCAL release build of the working tree served same-origin with `/api/*` proxied to the zero-traffic tagged staging backend revision that enforces ownership (`_tests/runner/lib/local-serve.ts`): 401 message PASS, resolve 401+token then 200+token, merge 200+token. Train Now's `/api/ingest` already sent the token and is covered by B1. Not covered: the real Vercel deploy (pending the push); the add-property screen's own Merge Now button (same code shape as Edit Property's, dev-only)
+
+### P13. New Guest Link takes dates + times (listing zone); the live chat shows and edits the Stay
+- **id:** guest-stay-dates-ui-01
+- **touches:** `frontend/lib/widgets/guest_stay_fields.dart`, `frontend/lib/widgets/guest_stay_panel.dart`, `frontend/lib/widgets/generate_guest_link_dialog.dart`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/services/api_client.dart` (`getJson`, 422 detail), `backend/services/stay.py`, `backend/routers/messages.py`
+- **layer:** 2 (Playwright + REST ground truth — `_tests/runner/scenarios/p13.ts`)
+- **setup:** the QA host's trained staging property (Mexico City, 14:00 / 11:00); stray `Test walkthrough` / `QA-P13-*` guests of earlier runs are swept first; every guest it creates is resolved + archived in `finally`
+- **action:** (A) first-ever link (walkthrough) → Generate; (B) walkthrough already seen → dialog with empty dates and listing times, hover a time field, type dates, a check-out before check-in, fix it, change the check-out time, Generate; (C) "Add later"; (D) alert-link screen: "dates not set" → Set dates → type → Save; (F) dashboard live-chat dialog; (E) move the stay into the past and reload
+- **host_expected:** no time zone field; times pre-filled from the listing; dates empty at first; Generate greyed out until both dates are valid; the error line "Check-out is before check-in."; a dark hover tooltip on the time field; the guests row holds the EXACT UTC instants (listing zone, REST), "Add later" = no zone and ~7 d provisional end; the header's quiet line (property · dates) shows amber "Dates not set" → tap → Stay editor → quiet dates like "12–14 Dec" (no arrow, no times, no "Chat closes", no calendar icon), and red "Stay ended" after the cutoff, in both live-chat screens (B3c: no more Stay block or "Edit" link; the closing rule is in the walkthrough tip and a hover on the dates)
+- **not covered:** the mobile bottom-sheet copy of the Stay block (the 390 px dialog was checked by screenshot on 2026-11-12, the sheet was not reached), dark theme, a non-Mexico listing
+- **last_tested:** 2026-12-09 — PASS (190 s) on a LOCAL release build after B3c (header = guest, then property · dates; "Dates not set" / dates are the tap target). The vision judge was rate-limited (429), so it ran with `JUDGE_MANUAL`: the header screenshots (amber "Dates not set", red "Stay ended", quiet dates) were read by eye and match; the rest were not re-read this time. Before: 2026-12-04 PASS (207 s local), 2026-11-12 PASS.
+- **status:** passing on staging 2026-12-09 (`14d7057`): all scripted checks PASS; the Qwen judge failed it on misreads (P13: dates already in the expected format; P14: dates taken for a booking id, Marcellus not seen as serif, listing name read from the welcome bubble). Screenshots read by eye and correct; P14 judge text tightened (no font claim, dates spelled out)
+
+### P14. Live chat: the reply box is visible in every mode at desktop AND phone width; Stay in the header; one range calendar
+- **id:** live-chat-layout-01
+- **touches:** `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/widgets/guest_stay_panel.dart`, `frontend/lib/widgets/guest_stay_fields.dart`, `frontend/lib/widgets/generate_guest_link_dialog.dart`
+- **layer:** 2 (Playwright + REST ground truth — `_tests/runner/scenarios/p14.ts`; buttons and calendar days are found through Flutter's semantics tree)
+- **setup:** the QA host's trained staging property; three guests made over the API (`QA-P14-set` with dates, `QA-P14-later` without, `QA-P14-esc` with a real emergency message → intervene + escalation); stray `QA-P14-*` guests swept first; everything resolved + archived in `finally`
+- **action:** `/chat-live` at 1440 px then 400 px: autopilot → click Intervene → escalated → click Autopilot (needs attention) → dates not set; stay moved to the past (both widths, plus the phone link sheet); stay moved to next month → Edit → Stay dialog → check-in calendar → tap the 20th, then the 23rd → Done → Save dates; dashboard → + Guest → type dates → calendar → 14th → 16th → Generate Link → Open Host Chat → Intervene, at 1440 px then 400 px
+- **host_expected:** the "Reply to guest…" box + send button sits under the conversation and is fully visible in every Intervene/escalated state at both widths (never in the side panel); no reply box in Autopilot; on a phone the conversation is full width (no 320 px side panel) with guest links behind the link icon; the header shows the guest, then one quiet line "property · dates" (quiet dates, amber "Dates not set", red "Stay ended"; on a phone the property name is cut with "…" before the dates are); the range calendar is a dialog-sized window on desktop with the stay's days highlighted as a band; the mode clicks and both picked ranges are stored exactly (REST)
+- **not covered:** dark theme; the range calendar at phone width (full-screen by design, not screenshotted); the Host Chat walkthrough steps 3-9 (P13 (A) covers steps 1-2)
+- **last_tested:** 2026-12-09 — PASS (268 s) on a LOCAL release build after B3c (header = guest, then property · dates; phone header wraps nothing, the property name is cut with "…"). Judge rate-limited (429), so it ran with `JUDGE_MANUAL`: the phone "Stay ended" header and the popup header screenshots were read by eye and match; the others were not re-read this time. Before: 2026-12-04 PASS (238 s).
+- **status:** passing on staging 2026-12-09 (`14d7057`): all scripted checks PASS; the Qwen judge failed it on misreads (P13: dates already in the expected format; P14: dates taken for a booking id, Marcellus not seen as serif, listing name read from the welcome bubble). Screenshots read by eye and correct; P14 judge text tightened (no font claim, dates spelled out)
+
+### P15. Phone alerts (web push): the Profile switch, the push worker, one alert per device, sign-out
+- **id:** web-push-01
+- **touches:** `frontend/web/push_sw.js`, `frontend/web/manifest.json`, `frontend/web/icons/`, `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/screens/dashboard_screen.dart`, `frontend/lib/screens/reset_password_screen.dart`, `frontend/lib/widgets/inactivity_wrapper.dart`, `frontend/lib/main.dart`, `backend/routers/push.py`, `backend/services/push_client.py`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/p15.ts`; only `pushManager.subscribe`/`getSubscription` are stubbed, headless Chromium has no push service; pushes reach the real worker over CDP)
+- **setup:** QA host signed in, notifications granted
+- **action:** switch on → "Send a test alert" → off → on with the real backend answering `test_sent: false` → retry → deliver pushes (normal, same guest again, broken payload) and tap one → an escalation arrives on the open dashboard with phone alerts off, then on → blocked tab → unsupported tab → app start by the same host, then with another host's subscription on this browser → turn on again → Logout → sign in over another host's subscription
+- **host_expected:** ON only on `test_sent: true`, and subscribe carries endpoint + both keys + token; OFF unsubscribes this device only; `test_sent: false` → "Couldn't turn on phone alerts", unsubscribed on both sides; one notification per guest, replaced on repeat; a broken payload still shows "A guest needs you"; tapping opens that guest's chat; no in-tab alert while phone alerts are on; blocked/unsupported are greyed with the reason; a subscription left by another host is dropped on app start and on sign-in (switch reads Off), the same host's stays on; Logout unsubscribes
+- **not covered:** a real push through FCM to a real phone with Chrome closed (hand test); the 1-hour inactivity sign-out keeps alerts ON by founder decision (2026-12-07) and is not automated
+- **last_tested:** 2026-12-07 — PASS, no stub: local release build (`lib/local-serve.ts`) against the deployed staging backend rev `00060-xd7` (real public-key, subscribe with test_sent=false, unsubscribe). Real phone delivery = founder's Android hand test.
+- **status:** passing
+
+### P16. The host escalation alert names the guest and is sent through Brevo
+- **id:** host-alert-naming-01
+- **touches:** `backend/routers/messages.py` (`_notify_host_escalation`), `backend/services/email_client.py`, `backend/services/telegram_client.py`
+- **layer:** 1 offline (`backend/venv/bin/python _tests/host_alert.py`, 16/16) + P9/P11 on staging
+- **action:** trigger an escalation from each trigger type; a refused email send
+- **host_expected:** Telegram, email body and subject start with guest name · property; stay dates only when set; "Guest" when unnamed; a refused send is logged and never breaks the guest reply
+- **status:** passing — offline 16/16; P9 + P11 PASS on staging; founder received the real staging alert (2026-12-07). Email now needs `BREVO_API_KEY` on prod.
 
 ---
 
@@ -1361,6 +1563,77 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **action:** load the dashboard; tap "Maybe later"; reload
 - **host_expected:** modal appears with all 5 steps, an all-caps "ADD YOUR FIRST PROPERTY" button, and a "Maybe later" link; dismissing it clears the overlay immediately; `host_profiles.welcome_modal_seen` flips to `true`; reloading does NOT show it again
 - **status:** passing — real Playwright run against staging, 2026-09-24 (PASS on all 4 assertions: modal render, dismiss, no-reappear-after-reload, DB flag). guide.html's Add Property tab had claimed this modal existed since some earlier session, but a full git-history search found it had never actually been built — see `C:\Users\San_8\.claude\plans\snoopy-spinning-spindle.md` for the full investigation. Not yet exercised: tapping "ADD YOUR FIRST PROPERTY" itself (routes through the same already-covered `_openAddProperty()`/AddPropertyScreen path as every other entry point, so not independently re-verified here)
+
+---
+
+## L. Landing (Mayordommo, pre-launch)
+
+### L1. The waitlist (double opt-in) stores one signup per email and never fakes success
+- **id:** landing-waitlist-01
+- **touches:** `landing/site/index.html` (waitlist script, `#wl` form, log-in pill, noindex), `landing/site/vercel.json`, `backend/routers/waitlist.py`, `backend/services/supabase_client.py` (waitlist_* helpers), `backend/services/email_client.py`, `migrations/2026-10-05_waitlist_signups.sql`, `migrations/2026-10-05_waitlist_double_opt_in.sql`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/l1.ts`, `npm run landing` in `_tests/runner`; `L1_BACKEND=http://localhost:8099` points it at a local backend)
+- **setup:** the landing served from disk by a throwaway local server; staging Supabase with both migrations applied; the staging backend deployed with `routers/waitlist.py` (or a local backend on the staging database). Staging only: prod is applied on launch day, on the founder's explicit go. QA addresses end in `@example.invalid`, so the backend returns the confirm/unsubscribe links instead of sending email
+- **action:** invalid email; QA address + homes "2 a 5"; GET the confirm link twice, POST it, POST it again; the same address again in capitals with spaces; unsubscribe (GET, POST, POST again) and sign up again; honeypot filled; click + Enter on a slow call; request aborted; submit inside 2.5 s of load; backend called directly with a bad email / bad homes / garbage tokens; with the public key only: read the table, insert into it, call the old `join_waitlist`
+- **host_expected:** n/a (visitor-facing). Visitor: invalid shows the inline error and sends nothing; valid shows "Revisa tu correo" with the address (one call, 200, links handed back for QA addresses); GET confirm is a read-only page with a button (twice), POST confirms, a second POST and GET after use are refused (400); a confirmed address asking again gets the same ok and NO new link; unsubscribe is a button page then a POST (idempotent) and a later signup mints a NEW link; honeypot and instant submit show the same success screen but send nothing; double submit sends exactly one call; a network failure shows the inline error, keeps the address and re-enables the button; the nav has a log-in pill pointing at the app; the page is noindex (meta + `X-Robots-Tag` in vercel.json); the backend answer carries `Access-Control-Allow-Origin: *`
+- **db_expected:** public key cannot read, insert, or call `join_waitlist`; after one run a real SQL query on staging shows exactly two rows for the run (emailA with homes `2-5`, pending after the re-signup; emailC pending), addresses lower-cased, `source` = `landing-site`, `consent_text` = the fine print shown, `confirm_hash`/`unsub_token`/`confirm_sent_at` set, `confirmed_at` and `unsubscribed_at` null; none for the honeypot, instant, aborted, direct or old-function cases. This runner has no service-role key, so that query is run through the Supabase MCP, not from the scenario
+- **status:** passing, 2026-10-05: PASS against a local backend on the staging database (15 s) and again against the DEPLOYED staging backend `alfred-backend-staging-00049-jvr` (12 s); the SQL check matched both times (two rows, flags as above). Local failure path (no email config, real address): 502 and no valid token left, a retry is not swallowed by the cooldown. **Real mailbox by hand, founder, 2026-10-05:** signup on the page -> confirmation email delivered (SendGrid) -> "Confirmar mi lugar" -> SQL shows the row confirmed (`confirmed_at` set, `confirm_hash` cleared, homes 2-5); the unsubscribe link was not pressed by hand. That test also found page defects the scenario cannot see (garbled accents because the page has no charset/doctype, the intro text staying above the success card, copy quality); logged in QUEUE.md. Not covered: prod (not migrated), a phone, the per-minute and per-day caps under a real flood, spam-folder placement of the Gmail sender
+
+---
+
+## T. Brand theme
+
+### T1. Dark on a first visit, a gold walkthrough that rests under reduced motion, readable muted text
+- **id:** theme-brand-01
+- **touches:** `frontend/lib/theme/app_theme.dart`, `frontend/lib/theme/theme_controller.dart`, `frontend/lib/widgets/walkthrough_highlight.dart`, `frontend/lib/widgets/reduced_motion.dart`, `frontend/lib/widgets/glass_panel.dart`, `frontend/lib/widgets/walkthrough_tip_panel.dart`, `frontend/lib/widgets/aurora_background.dart`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/t1.ts`; reads colours from the rendered pixels; the dashboard's tables are faked in the browser)
+- **setup:** QA host
+- **action:** first visit on a device that prefers light; save light and reload; open "+ Guest" with the walkthrough not seen, in dark, in light and with reduced motion
+- **host_expected:** first visit dark, saved light kept; the main button and the walkthrough ring are gold; the ring pulses, and does not move under reduced motion; muted text at 4.5:1 or better on sign-in, dashboard and the guest-link tip, both themes
+- **b3c addition (2026-12-09):** the background's spots are drawn at random once per app launch, in BOTH themes, so the dashboard is loaded four times per theme (a reload is a new launch) and muted text must read at 4.5:1 or better on every load
+- **not covered:** how it looks (founder's eyes), a real phone, the other screens' contrast, and only 4 draws per theme (the random zones were also checked by computing 200 draws, worst case 4.8:1 in light)
+- **status:** passing on staging 2026-12-09 (`14d7057`)
+
+### T2. Guest states on the dashboard: colours, Alfred-active glow, Daylight, and a steady chat order
+- **id:** guest-states-01
+- **touches:** `frontend/lib/utils/guest_state.dart`, `frontend/lib/widgets/conversation_pill.dart`, `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/property_expanded_view.dart`, `frontend/lib/widgets/alfred_writing.dart`, `frontend/lib/screens/dashboard_screen.dart`, `frontend/lib/theme/app_theme.dart`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/t2.ts`; colours read from rendered pixels; dashboard tables faked in the browser, plus one live leg with a throwaway guest on staging)
+- **setup:** QA host; faked rows for emergency / needs-you / Alfred-active / in-stay / messaged / quiet, and one property with three chats of the same colour
+- **action:** open the dashboard dark and light; wait out the 30 s Alfred-active window; flip a stay into Daylight in place; poll several times with the conversation rows delivered in a different order each time; live leg: a real guest message turns a pill purple, then back to its stay colour
+- **host_expected:** each state shows its own colour and glow on the pill and card (red > amber > green > messaged > neutral); the Alfred-active glow and dots show only while the guest waits and fall back to the stay colour after ~30 s; purple does not move a chat in the list; chats sort by colour group, then newest message first, then booking id, and stay in that order across every poll and click; Daylight flips in place with no reload
+- **b3c addition (2026-12-09):** muted text on the dashboard reads at 4.5:1 or better in each theme and after the in-place flip, so a random background draw can neither hide a state colour nor wash out the small text
+- **not covered:** how it looks (founder's eyes), a real phone, a stay crossing a time-zone change
+- **status:** passing on staging 2026-12-09 (`14d7057`)
+
+### T3. One gold action at a time, and the "New guest link" menu
+- **id:** gold-ladder-01
+- **touches:** `frontend/lib/utils/guest_state.dart`, `frontend/lib/utils/property_phase.dart`, `frontend/lib/screens/dashboard_screen.dart`, `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/property_expanded_view.dart`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/t3.ts`; tables faked in the browser, colours read from pixels)
+- **setup:** QA host; faked properties covering calm / needs-you / conflicts / stalled / ingest error / only-processing / single property
+- **action:** open the dashboard in each situation at desktop and phone width; open the "New guest link" button
+- **host_expected:** a calm dashboard (no guest needs you, no setup step waiting) shows the "New guest link" button in gold; when a guest needs the host nothing else is gold; conflicts / stalled / error put the gold on that property's own action; only-processing leaves Add Property gold; with one property the button opens the form directly, with several it opens a menu of properties; the button is full-width on a phone
+- **not covered:** how it looks (founder's eyes), a real phone
+- **status:** passing on staging 2026-12-09 (`4eca3a3`, 115 s)
+
+### T4. Guest Links: one Copy per channel, a fallback when the browser blocks copying
+- **id:** guest-links-01
+- **touches:** `frontend/lib/widgets/guest_links.dart`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/widgets/generate_guest_link_dialog.dart`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/t4.ts`; staging backend, throwaway guest; one check uses the Qwen vision judge)
+- **setup:** QA host, throwaway guest on staging
+- **action:** open the guest link form, make a link, open the live chat as popup and as full page at desktop and phone width; press each Copy with the clipboard allowed, then with it blocked
+- **host_expected:** the Guest Links block lists "Guest chat web link" (and WhatsApp / Telegram when set up), each with one Copy button, in the side panel (popup, page) or a sheet on a phone; the clipboard holds the exact link; with the clipboard blocked the link is shown to select by hand; "Copy guest link" is gold after a link is made; there is no row for the host's own link
+- **not covered:** a real WhatsApp / Telegram message with the copied link, a real phone
+- **status:** passing on staging 2026-12-09 (`4eca3a3`, 125 s; the blocked-clipboard check ran with JUDGE_MANUAL because OpenRouter was 429, screenshot checked by eye and matches; rerun with the judge when it recovers)
+
+### T5. Open issue box: plain words, red for emergencies, reply box stays visible
+- **id:** open-issue-01
+- **touches:** `frontend/lib/widgets/open_issue_box.dart`, `frontend/lib/utils/escalation_reason.dart`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/t5.ts`; staging backend + DB ground truth, throwaway guest)
+- **setup:** QA host; throwaway guest with an escalated conversation (several reason codes, including an unknown one)
+- **action:** open the chat as page and popup, desktop and phone; Autopilot and Intervene; with and without an open issue; press Mark as Resolved
+- **host_expected:** the box sits in the side panel under the Mode switch (phone: under the Mode switch above the thread) with a plain sentence, never a code or anything with underscores — unknown codes and free text without spaces read "Alfred needs you to look at this chat"; emergencies use the red alert style, other issues the amber one; Autopilot + issue: gold "Mark as Resolved"; Intervene + issue: outlined "Mark as Resolved" and the gold Send; no "Step in and reply"; the reply box stays visible at 400x640; no box without an issue; pressing the button clears `requires_attention` in the DB
+- **b3c additions (2026-12-09):** on a phone (under 600 px) the box is ONE row — 84 px or less in every phone look (54 px on the full page, 70 px in the popup), the emergency keeps its red edge on that row, and on desktop it stays the tall box (100 px or more); the "Mode" caption stays
+- **not covered:** the amber bubbles after Mark Resolved (C17, handled separately), a real phone
+- **status:** passing on staging 2026-12-09 (`14d7057`)
 
 ---
 
@@ -1540,6 +1813,7 @@ sections above, then delete the row.
 
 | Date | Commit(s) | Flow | What to assert | Group with |
 |---|---|---|---|---|
+> **PROMOTED 2026-12-09 — the queue was cleared before the `staging → main` merge of 2026-12-09.** 16 rows grouped by flow: Knowledge tab → **B18** (+ B14, B15, R9, L7 replayed); Train Now merge-parse/speed/scraper timing → **B1** (extended, passing on staging); Realtime tables → **C16**; emergency/gas wording → **C15** (+C14); P0 batch → **D10, C13, A9**; guest booking in the Brain + English-line welcome → **G9, C12, L2, O1**; live-chat layout → **P14, P13**; host alert naming the guest + Brevo email → **P16** (new, offline-verified + founder-received); web push → **P15** (existing, frontend switch) + **H2** (new, backend + real phone, pending live check on prod); landing shell + privacy notice → **L1**. Prod migrations for this merge applied 2026-12-09 (column hashes match staging); H2 stays `pending` until a real phone alert is seen on prod.
 
 > **PROMOTED 2026-10-01 — the queue was cleared before the `staging → main` merge of 2026-10-01.** All 42 rows were grouped by flow: Train Now E2E (scraper JSON rewrite, UNIVERSAL_FIELDS, photo triage, official-name fallback, model swaps) → **B1** (now automated); worker rewrite / stuck-run recovery / dropped connection / polling backstop / offline retry → **R1**; completion popups, wait-dialog and stacked-popup fixes → **R2**; scrape failsafe ×3 → **R3**; ghost-property recovery → **R4**; Submit Resolutions on prod → **R5**; audio silence → **R6**; Generate Link guards → **R7**; retrain trigger → **R8**; Dev/User split + walkthrough Parts A/B/C, replay toggle, Step 0, seen-state → **R9** (+ **D6**); Sentry → **R10**; WhatsApp prod go-live → **O1–O6** (already prod-verified). Exempt, dropped: training-tips tiers, popup/panel copy, guide.html screenshots (QUEUE item). Statuses in **R** are honest — `partial`/`pending` where no clean end-to-end pass is on record.
 
@@ -1612,7 +1886,5 @@ Founder ran a live Gate-1 pass on staging after the security-hardening commit, b
 - **Conflict resolution / merge flows** — touches `backend/routers/merge_resolve.py`, `backend/services/gemini_merge_resolve.py`, `frontend/lib/widgets/conflict_questionnaire.dart`. Add when that feature is in active use.
 - **Archived chats flow** — touches `frontend/lib/widgets/archived_chats_dialog.dart`
 - **Setup status banner** — touches `frontend/lib/widgets/setup_status_banner.dart`, `frontend/lib/utils/setup_status.dart`
-- **Inactivity wrapper** — touches `frontend/lib/widgets/inactivity_wrapper.dart`
-- **Host panel** — touches `frontend/lib/screens/host_panel_screen.dart`
 
 When you review this draft, flag any of the above you want included in v1, plus anything else I missed.

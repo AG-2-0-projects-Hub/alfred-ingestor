@@ -14,9 +14,12 @@ import 'package:web/web.dart' as web;
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../widgets/aurora_background.dart';
+import '../widgets/chat_text.dart';
 import '../widgets/glass_panel.dart';
 import '../utils/chat_system_messages.dart';
 
+/// What the guest gets. Never an empty chat until the chat has actually opened.
+enum _ChatStatus { opening, open, brokenLink, couldNotOpen, closed }
 
 class ChatScreen extends StatefulWidget {
   final String bookingId;
@@ -30,7 +33,7 @@ class _ChatScreenState extends State<ChatScreen>
     with SingleTickerProviderStateMixin {
   String? _conversationId;
   String? _propertyName;
-  String _hostName = 'the host';
+  String _hostName = '';
   String? _guestLanguage;
   String _mode = 'autopilot';
   List<Map<String, dynamic>> _messages = [];
@@ -39,10 +42,11 @@ class _ChatScreenState extends State<ChatScreen>
   final List<Map<String, dynamic>> _optimistic = [];
   bool _isWaiting = false;
   bool _isRecording = false;
-  // Set when the booking's property has been deleted (guest-token → 410). The
-  // chat UI is replaced by a terminal "conversation closed" message.
-  bool _conversationClosed = false;
-  String _closedMessage =
+  _ChatStatus _status = _ChatStatus.opening;
+  bool _rateLimited = false;
+  // Why the held voice note did not go out; null when it simply isn't sent yet.
+  String? _voiceError;
+  final String _closedMessage =
       'This conversation is no longer active. If you still need help, '
       'please contact your host directly through the platform where you '
       'made your booking.';
@@ -101,6 +105,7 @@ class _ChatScreenState extends State<ChatScreen>
       final data = await ApiClient.postJson(
         '/api/guest-token',
         {'booking_id': widget.bookingId},
+        timeout: const Duration(seconds: 20),
       );
       _guestToken = data['access_token'] as String;
       _guestTokenExpiry = now + (data['expires_in'] as int? ?? 86400);
@@ -130,9 +135,8 @@ class _ChatScreenState extends State<ChatScreen>
       rethrow;
     } catch (_) {
       // If the refresh fails (no network, server down), return the stale
-      // token if we have one so the UI stays functional. If we have no token
-      // at all, fall through — Supabase calls will get 401s and the chat
-      // shows empty state rather than crashing.
+      // token if we have one so the UI stays functional. With no token at all
+      // the error goes up and the chat does not open.
       if (_guestToken != null) return _guestToken!;
       rethrow;
     }
@@ -164,38 +168,58 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The hand-over banner's dot holds still under reduced motion.
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+      _pulseCtrl.stop();
+      _pulseCtrl.value = 0.5;
+    } else if (!_pulseCtrl.isAnimating) {
+      _pulseCtrl.repeat(reverse: true);
+    }
+  }
+
+  @override
   void initState() {
     super.initState();
     _pulseCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
-    )..repeat(reverse: true);
-    _bootstrapGuestSession();
+    );
+    if (widget.bookingId.trim().isEmpty) {
+      _status = _ChatStatus.brokenLink;
+    } else {
+      _bootstrapGuestSession();
+    }
   }
 
   // Fetches the guest JWT, authenticates the realtime socket with it (so RLS
   // lets the live messages stream through — the bare anon key carries no
-  // booking_id claim), then loads and watches the conversation.
+  // booking_id claim), then loads and watches the conversation. The chat only
+  // opens if all of that worked; also the "Try again" button.
   Future<void> _bootstrapGuestSession() async {
+    setState(() => _status = _ChatStatus.opening);
     try {
       await _getOrRefreshToken();
-    } on ConversationClosedException {
-      // The property was deleted — show the terminal closed state instead of
-      // an empty chat the guest can type into and watch fail. We keep the
-      // friendlier frontend copy rather than the terse server detail.
-      if (mounted) setState(() => _conversationClosed = true);
-      return;
-    } catch (_) {
-      // Token fetch failed (e.g. server cold-starting). Continue anyway —
-      // REST reads just return 0 rows under RLS rather than crashing.
-    }
-    if (!mounted) return;
-    if (_guestToken != null) {
+      if (!mounted) return;
       await _db.realtime.setAuth(_guestToken);
+      await _loadConversation().timeout(const Duration(seconds: 20));
+    } on ConversationClosedException {
+      // The property was deleted.
+      return _show(_ChatStatus.closed);
+    } on NotFoundException {
+      return _show(_ChatStatus.brokenLink);
+    } catch (e) {
+      _rateLimited = e is ServerException && e.statusCode == 429;
+      return _show(_ChatStatus.couldNotOpen);
     }
     if (!mounted) return;
-    _loadConversation();
+    _show(_ChatStatus.open);
     _watchConversation();
+  }
+
+  void _show(_ChatStatus status) {
+    if (mounted) setState(() => _status = status);
   }
 
   @override
@@ -271,7 +295,7 @@ class _ChatScreenState extends State<ChatScreen>
           if (mounted) {
             setState(() {
               _messages = data;
-              _pruneOptimistic(data);
+              pruneSent(_optimistic, data, 'guest');
             });
             _scrollToBottom();
             _syncModeFromMessageStream(data);
@@ -318,10 +342,11 @@ class _ChatScreenState extends State<ChatScreen>
     });
   }
 
-  Future<void> _sendMessage({String? overrideText}) async {
-    final text = overrideText ?? _controller.text.trim();
+  Future<void> _sendMessage({Map<String, dynamic>? retry}) async {
+    final text =
+        retry == null ? _controller.text.trim() : retry['content'] as String;
     if (text.isEmpty || _isWaiting) return;
-    if (overrideText == null) {
+    if (retry == null) {
       _controller.clear();
       // Keep the caret in the field. Enter otherwise drops focus, so a guest
       // firing off several quick messages has to click back in each time —
@@ -332,65 +357,47 @@ class _ChatScreenState extends State<ChatScreen>
     // Optimistically render the guest's own bubble immediately so it never
     // looks like the message was dropped while Alfred is thinking. The realtime
     // messages stream later delivers the persisted row and prunes this entry.
-    final optimistic = <String, dynamic>{
-      'sender_type': 'guest',
-      'content': text,
-      'message_type': 'text',
-      '_optimistic': true,
-    };
+    final bubble = retry ??
+        <String, dynamic>{
+          'sender_type': 'guest',
+          'content': text,
+          'message_type': 'text',
+          // Rows already here, so an earlier "yes" can't stand in for this one.
+          '_before': {for (final m in _messages) m['id']},
+        };
     setState(() {
       _isWaiting = true;
-      _optimistic.add(optimistic);
+      bubble.remove('_error');
+      if (retry == null) _optimistic.add(bubble);
     });
+    _scrollToBottom();
 
     try {
       await ApiClient.postJson(
         '/api/messages/web-incoming',
         {'booking_id': widget.bookingId, 'message': text},
       );
-      if (_conversationId == null) {
-        await _loadConversation();
-      }
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _optimistic.remove(optimistic));
-      _showApiError(e, retryWith: text);
+    } on ConversationClosedException {
+      _show(_ChatStatus.closed);
+    } on NotFoundException {
+      _show(_ChatStatus.brokenLink);
     } catch (e) {
-      if (mounted) setState(() => _optimistic.remove(optimistic));
-      _showApiError(
-        NetworkException(),
-        retryWith: text,
-      );
+      // The bubble stays, says so, and offers a retry.
+      if (mounted) {
+        setState(() => bubble['_error'] =
+            e is ServerException && e.statusCode == 429 ? 'rate' : 'failed');
+        _scrollToBottom();
+      }
     } finally {
       if (mounted) setState(() => _isWaiting = false);
     }
-  }
-
-  // Drops optimistic guest bubbles once the persisted row arrives via the
-  // stream, matching on (sender_type=guest, content) to avoid a brief double.
-  void _pruneOptimistic(List<Map<String, dynamic>> data) {
-    if (_optimistic.isEmpty) return;
-    final delivered = data
-        .where((m) => m['sender_type'] == 'guest')
-        .map((m) => m['content'])
-        .toSet();
-    _optimistic.removeWhere((o) => delivered.contains(o['content']));
-  }
-
-  void _showApiError(ApiException e, {required String retryWith}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(e.userMessage),
-      duration: const Duration(seconds: 8),
-      backgroundColor: context.palette.textPrimary,
-      action: e.retry
-          ? SnackBarAction(
-              label: 'Retry',
-              textColor: context.palette.accent,
-              onPressed: () => _sendMessage(overrideText: retryWith),
-            )
-          : null,
-    ));
+    if (mounted && _conversationId == null && bubble['_error'] == null) {
+      try {
+        await _loadConversation();
+      } catch (_) {
+        // Sent fine; the conversation stream picks it up.
+      }
+    }
   }
 
   Future<void> _pickAndSendImage() async {
@@ -569,6 +576,7 @@ class _ChatScreenState extends State<ChatScreen>
         _isRecording = true;
         _pendingVoiceWav = null;
         _recordSeconds = 0;
+        _voiceError = null;
       });
       _stopRecordTimer();
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -761,6 +769,7 @@ class _ChatScreenState extends State<ChatScreen>
     setState(() {
       _pendingVoiceWav = null;
       _recordSeconds = 0;
+      _voiceError = null;
     });
     const mime = 'audio/wav';
     try {
@@ -808,11 +817,19 @@ class _ChatScreenState extends State<ChatScreen>
         // Non-fatal — the voice note is delivered; only the auto-reply is missed.
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_friendlyUploadError(e, 'voice note'))),
-        );
+      final message = _friendlyUploadError(e, 'voice note');
+      if (!mounted) return;
+      if (_isRecording || _pendingVoiceWav != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+        return;
       }
+      // Keep the take: the review bar says why and Send tries again.
+      setState(() {
+        _pendingVoiceWav = bytes;
+        _recordSeconds = recordedSeconds;
+        _voiceError = message;
+      });
     }
   }
 
@@ -830,32 +847,14 @@ class _ChatScreenState extends State<ChatScreen>
           child: Column(
             children: [
               const SizedBox(height: kToolbarHeight + 24),
-              if (_mode == 'intervene') _buildInterventionBanner(),
+              if (_status == _ChatStatus.open && _mode == 'intervene')
+                _buildInterventionBanner(),
               Expanded(
-                child: _conversationClosed
-                    ? _buildClosedState()
-                    : () {
-                  final visible = [
-                    ..._dedupeSystemMarkers(_messages),
-                    ..._optimistic,
-                  ];
-                  return visible.isEmpty && !_isWaiting
-                      ? _buildEmptyState()
-                      : ListView.builder(
-                          controller: _scrollController,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
-                          itemCount: visible.length + (_isWaiting ? 1 : 0),
-                          itemBuilder: (context, index) {
-                            if (index == visible.length) {
-                              return _buildTypingIndicator();
-                            }
-                            return _buildBubble(visible[index]);
-                          },
-                        );
-                }(),
+                child: _status == _ChatStatus.open
+                    ? _buildThread()
+                    : _buildStatus(),
               ),
-              if (!_conversationClosed) _buildInputBar(),
+              if (_status == _ChatStatus.open) _buildInputBar(),
             ],
           ),
         ),
@@ -881,12 +880,10 @@ class _ChatScreenState extends State<ChatScreen>
                   height: 32,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [context.palette.primary, context.palette.accent],
-                    ),
+                    color: context.palette.brand,
                   ),
-                  child: const Icon(Icons.support_agent,
-                      color: Colors.white, size: 18),
+                  child: Icon(Icons.support_agent,
+                      color: context.palette.onFill, size: 18),
                 ),
                 const SizedBox(width: 10),
                 // When the official listing name is known, lead with it as the
@@ -902,7 +899,7 @@ class _ChatScreenState extends State<ChatScreen>
                               _propertyName!,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.manrope(
                                   fontWeight: FontWeight.w500,
                                   fontSize: 16,
                                   height: 1.1,
@@ -910,7 +907,7 @@ class _ChatScreenState extends State<ChatScreen>
                             ),
                             Text(
                               'Alfred · Concierge',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.manrope(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
                                   color: context.palette.primary),
@@ -918,8 +915,8 @@ class _ChatScreenState extends State<ChatScreen>
                           ]
                         : [
                             Text('Alfred',
-                                style: GoogleFonts.plusJakartaSans(
-                                    fontWeight: FontWeight.w300,
+                                style: GoogleFonts.marcellus(
+                                    fontWeight: FontWeight.w400,
                                     fontSize: 18,
                                     color: context.palette.primary)),
                           ],
@@ -934,7 +931,7 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Widget _buildInterventionBanner() {
-    final amber = context.palette.warning;
+    final amber = context.palette.hand;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: ClipRRect(
@@ -982,8 +979,14 @@ class _ChatScreenState extends State<ChatScreen>
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'The host is now attending your inquiry',
-                    style: GoogleFonts.inter(
+                    ChatSystemMessages.formatForGuest(
+                      _hostIsHere
+                          ? ChatSystemMessages.hostJoined
+                          : ChatSystemMessages.intervene,
+                      hostName: _hostName,
+                      language: _guestLanguage,
+                    ),
+                    style: GoogleFonts.manrope(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: context.palette.textPrimary,
@@ -1005,17 +1008,96 @@ class _ChatScreenState extends State<ChatScreen>
         child: Text(
           'Send a message to start the conversation.',
           textAlign: TextAlign.center,
-          style: GoogleFonts.inter(
+          style: GoogleFonts.manrope(
               color: context.palette.textSecondary, fontSize: 14, height: 1.5),
         ),
       ),
     );
   }
 
-  // Terminal state shown when the booking's property has been deleted. Replaces
-  // the message list + input bar so the guest gets clear guidance instead of a
-  // chat that silently fails on send.
-  Widget _buildClosedState() {
+  Widget _buildThread() {
+    final visible = [
+      ..._withHostJoined(_dedupeSystemMarkers(_messages)),
+      ..._optimistic,
+    ];
+    if (visible.isEmpty && !_isWaiting) return _buildEmptyState();
+    return ListView.builder(
+      controller: _scrollController,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      itemCount: visible.length + (_isWaiting ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index == visible.length) return _buildTypingIndicator();
+        return _buildBubble(visible[index]);
+      },
+    );
+  }
+
+  // Has the host written since the last hand-over? Same rule as the backend's
+  // _host_is_writing.
+  bool get _hostIsHere {
+    for (final m in _messages.reversed) {
+      if (m['sender_type'] == 'host') return true;
+      if (m['sender_type'] == 'system') return false;
+    }
+    return false;
+  }
+
+  // "You are now speaking with your host" belongs above the host's first reply
+  // after a hand-over, never before anyone has written.
+  List<Map<String, dynamic>> _withHostJoined(
+      List<Map<String, dynamic>> messages) {
+    final out = <Map<String, dynamic>>[];
+    var hostHere = false;
+    for (final m in messages) {
+      if (m['sender_type'] == 'system') hostHere = false;
+      if (m['sender_type'] == 'host' && !hostHere) {
+        out.add({
+          'sender_type': 'system',
+          'content': ChatSystemMessages.hostJoined,
+        });
+        hostHere = true;
+      }
+      out.add(m);
+    }
+    return out;
+  }
+
+  // Everything that replaces the chat and its input bar.
+  Widget _buildStatus() {
+    // No guest language from the server yet, so these follow the phone's.
+    final es = WidgetsBinding.instance.platformDispatcher.locale.languageCode ==
+        'es';
+    return switch (_status) {
+      _ChatStatus.closed => _buildNotice(
+          Icons.lock_outline_rounded,
+          'This conversation has ended',
+          body: _closedMessage,
+        ),
+      _ChatStatus.brokenLink => _buildNotice(
+          Icons.link_off_rounded,
+          es
+              ? 'Este enlace no funciona. Pide uno nuevo a tu anfitrión.'
+              : "This link doesn't work. Ask your host for a new one.",
+        ),
+      _ChatStatus.couldNotOpen => _buildNotice(
+          Icons.cloud_off_rounded,
+          es ? 'No pudimos abrir tu chat.' : "We couldn't open your chat.",
+          body: !_rateLimited
+              ? null
+              : es
+                  ? 'Espera unos minutos e inténtalo de nuevo.'
+                  : 'Wait a few minutes, then try again.',
+          action: FilledButton(
+            onPressed: _bootstrapGuestSession,
+            child: Text(es ? 'Reintentar' : 'Try again'),
+          ),
+        ),
+      _ => const Center(child: CircularProgressIndicator()),
+    };
+  }
+
+  Widget _buildNotice(IconData icon, String title,
+      {String? body, Widget? action}) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -1027,28 +1109,33 @@ class _ChatScreenState extends State<ChatScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.lock_outline_rounded,
-                  size: 40, color: context.palette.textSecondary),
+              Icon(icon, size: 40, color: context.palette.textSecondary),
               const SizedBox(height: 16),
               Text(
-                'This conversation has ended',
+                title,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.marcellus(
                   fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w400,
                   color: context.palette.textPrimary,
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                _closedMessage,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: context.palette.textSecondary,
+              if (body != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  body,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.manrope(
+                    fontSize: 14,
+                    height: 1.5,
+                    color: context.palette.textSecondary,
+                  ),
                 ),
-              ),
+              ],
+              if (action != null) ...[
+                const SizedBox(height: 20),
+                action,
+              ],
             ],
           ),
         ),
@@ -1125,9 +1212,9 @@ class _ChatScreenState extends State<ChatScreen>
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Center(
-          child: SelectableText(
+          child: MessageText(
             text,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
               fontSize: 11,
               color: context.palette.textMuted,
               fontStyle: FontStyle.italic,
@@ -1148,9 +1235,13 @@ class _ChatScreenState extends State<ChatScreen>
         isGuest: isGuest,
       );
     }
-    final bg = isGuest ? context.palette.primary : context.palette.surface;
-    final fg = isGuest ? Colors.white : context.palette.textPrimary;
-    return Align(
+    final p = context.palette;
+    final (bg, fg) = switch (msg['sender_type']) {
+      'guest' => (p.surface, p.textPrimary),
+      'host' => (p.textPrimary, p.background),
+      _ => (p.brand, p.onFill),
+    };
+    final bubble = Align(
       alignment: isGuest ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
@@ -1164,14 +1255,32 @@ class _ChatScreenState extends State<ChatScreen>
             bottomLeft: Radius.circular(isGuest ? 16 : 4),
             bottomRight: Radius.circular(isGuest ? 4 : 16),
           ),
-          border: isGuest ? null : Border.all(color: context.palette.border),
+          border: isGuest ? Border.all(color: context.palette.border) : null,
           boxShadow: context.palette.cardShadow,
         ),
-        child: SelectableText(
+        child: MessageText(
           msg['content'] as String,
-          style: GoogleFonts.inter(color: fg, fontSize: 14, height: 1.45),
+          style: GoogleFonts.manrope(color: fg, fontSize: 14, height: 1.45),
         ),
       ),
+    );
+    final error = msg['_error'] as String?;
+    if (error == null) return bubble;
+    final es = ChatSystemMessages.isSpanish(_guestLanguage);
+    final label = error == 'rate'
+        ? (es
+            ? 'No se envió · Espera un momento y reintenta'
+            : 'Not sent · Wait a moment, then retry')
+        : (es ? 'No se envió · Toca para reintentar' : 'Not sent · Tap to retry');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Opacity(opacity: 0.6, child: bubble),
+        RetryLine(
+          label: label,
+          onPressed: _isWaiting ? null : () => _sendMessage(retry: msg),
+        ),
+      ],
     );
   }
 
@@ -1182,8 +1291,7 @@ class _ChatScreenState extends State<ChatScreen>
         margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: context.palette.surface,
-          border: Border.all(color: context.palette.border),
+          color: context.palette.brand,
           borderRadius: BorderRadius.circular(16),
           boxShadow: context.palette.cardShadow,
         ),
@@ -1208,7 +1316,7 @@ class _ChatScreenState extends State<ChatScreen>
         const SizedBox(width: 12),
         Text(
           _clock(_recordSeconds),
-          style: GoogleFonts.inter(
+          style: GoogleFonts.manrope(
             fontSize: 15,
             fontWeight: FontWeight.w600,
             fontFeatures: const [FontFeature.tabularFigures()],
@@ -1221,7 +1329,7 @@ class _ChatScreenState extends State<ChatScreen>
             nearLimit
                 ? '${remaining}s left'
                 : 'Recording — max ${_clock(_maxRecordSeconds)}',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
               fontSize: 12,
               color: nearLimit ? danger : context.palette.textMuted,
             ),
@@ -1247,7 +1355,7 @@ class _ChatScreenState extends State<ChatScreen>
         const SizedBox(width: 12),
         Text(
           'Preparing voice note…',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.manrope(
               fontSize: 13, color: context.palette.textSecondary),
         ),
       ],
@@ -1265,7 +1373,7 @@ class _ChatScreenState extends State<ChatScreen>
         const SizedBox(width: 10),
         Text(
           _clock(_recordSeconds),
-          style: GoogleFonts.inter(
+          style: GoogleFonts.manrope(
             fontSize: 15,
             fontWeight: FontWeight.w600,
             fontFeatures: const [FontFeature.tabularFigures()],
@@ -1275,9 +1383,13 @@ class _ChatScreenState extends State<ChatScreen>
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            'Voice note ready',
-            style: GoogleFonts.inter(
-                fontSize: 12, color: context.palette.textMuted),
+            _voiceError ?? 'Voice note ready',
+            style: GoogleFonts.manrope(
+                fontSize: 12,
+                color: _voiceError == null
+                    ? context.palette.textMuted
+                    : context.palette.danger),
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -1295,8 +1407,8 @@ class _ChatScreenState extends State<ChatScreen>
           tooltip: 'Send voice note',
           icon: const Icon(Icons.send, size: 20),
           style: IconButton.styleFrom(
-            backgroundColor: context.palette.primary,
-            foregroundColor: Colors.white,
+            backgroundColor: context.palette.brand,
+            foregroundColor: context.palette.onFill,
             disabledBackgroundColor: context.palette.border,
             padding: const EdgeInsets.all(12),
           ),
@@ -1338,9 +1450,9 @@ class _ChatScreenState extends State<ChatScreen>
                       vertical: 12,
                     ),
                     hintStyle:
-                        GoogleFonts.inter(color: context.palette.textMuted, fontSize: 14),
+                        GoogleFonts.manrope(color: context.palette.textMuted, fontSize: 14),
                   ),
-                  style: GoogleFonts.inter(fontSize: 14),
+                  style: GoogleFonts.manrope(fontSize: 14),
                   onSubmitted: (_) => _sendMessage(),
                   textInputAction: TextInputAction.send,
                 ),
@@ -1368,8 +1480,8 @@ class _ChatScreenState extends State<ChatScreen>
                 onPressed: _isWaiting ? null : _sendMessage,
                 icon: const Icon(Icons.send, size: 20),
                 style: IconButton.styleFrom(
-                  backgroundColor: context.palette.primary,
-                  foregroundColor: Colors.white,
+                  backgroundColor: context.palette.brand,
+                  foregroundColor: context.palette.onFill,
                   disabledBackgroundColor: context.palette.border,
                   padding: const EdgeInsets.all(12),
                 ),
@@ -1449,7 +1561,7 @@ class _StopRecordingButtonState extends State<_StopRecordingButton>
             icon: const Icon(Icons.stop_rounded, size: 20),
             style: IconButton.styleFrom(
               backgroundColor: danger,
-              foregroundColor: Colors.white,
+              foregroundColor: context.palette.onFill,
               padding: const EdgeInsets.all(12),
             ),
           ),
@@ -1578,9 +1690,9 @@ class _AudioBubbleState extends State<_AudioBubble> {
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: widget.isGuest ? context.palette.primary : context.palette.surface,
+          color: context.palette.surface,
           borderRadius: BorderRadius.circular(16),
-          border: widget.isGuest ? null : Border.all(color: context.palette.border),
+          border: Border.all(color: context.palette.border),
           boxShadow: context.palette.cardShadow,
         ),
         child: Row(
@@ -1593,16 +1705,16 @@ class _AudioBubbleState extends State<_AudioBubble> {
                 size: 22,
               ),
               tooltip: _playing ? 'Pause' : 'Play',
-              color: widget.isGuest ? Colors.white : context.palette.primary,
+              color: context.palette.primary,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             ),
             const SizedBox(width: 6),
             Text(
               'Voice message',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                 fontSize: 13,
-                color: widget.isGuest ? Colors.white : context.palette.textPrimary,
+                color: context.palette.textPrimary,
               ),
             ),
           ],
@@ -1630,7 +1742,17 @@ class _TypingDotsState extends State<_TypingDots>
     _ctrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+      _ctrl.stop();
+    } else if (!_ctrl.isAnimating) {
+      _ctrl.repeat();
+    }
   }
 
   @override
@@ -1659,8 +1781,7 @@ class _TypingDotsState extends State<_TypingDots>
                   height: 8,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: context.palette.textSecondary
-                        .withValues(alpha: opacity),
+                    color: context.palette.onFill.withValues(alpha: opacity),
                   ),
                 ),
               );

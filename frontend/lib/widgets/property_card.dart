@@ -2,20 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/app_theme.dart';
+import '../utils/guest_state.dart';
+import '../utils/property_phase.dart';
+import 'alfred_writing.dart';
 import 'conversation_pill.dart';
 import 'glass_panel.dart';
 import 'walkthrough_tip_panel.dart';
-
-// Matches ingest_worker.py's STALE_HEARTBEAT_S (Phase 2, 2026-09-16) — same
-// threshold the backend watchdog uses to decide a run is genuinely stuck,
-// not just slow, so the dashboard and the automatic recovery agree.
-bool _isHeartbeatStale(String? heartbeatIso) {
-  if (heartbeatIso == null) return true;
-  final ts = DateTime.tryParse(heartbeatIso);
-  if (ts == null) return true;
-  return DateTime.now().toUtc().difference(ts.toUtc()) >
-      const Duration(seconds: 90);
-}
 
 class PropertyCard extends StatelessWidget {
   final Map<String, dynamic> property;
@@ -37,6 +29,9 @@ class PropertyCard extends StatelessWidget {
   // Part A of the User-mode post-training walkthrough — Step 0's nudge on
   // the +Guest/Settings buttons. Always false for Dev accounts.
   final bool showStep0Hint;
+  // The dashboard picked this card (or, on the Add tile, the tile) for the one
+  // gold button: its setup action is drawn gold. See pickGold().
+  final bool gold;
 
   const PropertyCard({
     super.key,
@@ -54,11 +49,13 @@ class PropertyCard extends StatelessWidget {
     this.hasEmergency = false,
     this.conversationPreviews = const [],
     this.showStep0Hint = false,
+    this.gold = false,
   });
 
   const PropertyCard.add({
     super.key,
     required this.onAddProperty,
+    this.gold = false,
   })  : property = const {},
         onOpenChat = _noopChat,
         onOpenExpanded = _noop,
@@ -80,7 +77,7 @@ class PropertyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (_isAddCard) return _AddPropertyCard(onTap: onAddProperty);
+    if (_isAddCard) return _AddPropertyCard(onTap: onAddProperty, gold: gold);
     return _PropertyCard(
       property: property,
       activeChatCount: activeChatCount,
@@ -95,88 +92,66 @@ class PropertyCard extends StatelessWidget {
       onCalendar: onCalendar,
       onDeleteProcessing: onDeleteProcessing,
       showStep0Hint: showStep0Hint,
+      gold: gold,
     );
   }
 }
 
 // ── Add Property Card ─────────────────────────────────────────────────────
-class _AddPropertyCard extends StatefulWidget {
+class _AddPropertyCard extends StatelessWidget {
   final VoidCallback onTap;
-  const _AddPropertyCard({required this.onTap});
-
-  @override
-  State<_AddPropertyCard> createState() => _AddPropertyCardState();
-}
-
-class _AddPropertyCardState extends State<_AddPropertyCard> {
-  bool _hovered = false;
+  // Only processing properties exist, so this is the one next step: gold.
+  final bool gold;
+  const _AddPropertyCard({required this.onTap, this.gold = false});
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      cursor: SystemMouseCursors.click,
-      // Was a bare GestureDetector, unreachable by keyboard. InkWell gives
-      // real button semantics plus focus/Enter/Space activation for free —
-      // no custom press animation here to preserve, unlike the main card.
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            decoration: BoxDecoration(
-              color: _hovered ? palette.primaryContainer : palette.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: _hovered ? palette.primary : palette.primaryHover,
-                width: _hovered ? 1.5 : 1,
-                style: BorderStyle.solid,
+    // A frosted panel like every other: no solid fill, no purple border. It is
+    // a GlassPanel so it gets the same blur, grain, rim and hover as the rest,
+    // plus a real button (focus, Enter/Space) for free.
+    return GlassPanel(
+      radius: 14,
+      hoverable: true,
+      onTap: onTap,
+      child: SizedBox.expand(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: palette.primaryContainer,
+                shape: BoxShape.circle,
               ),
-              boxShadow: _hovered ? palette.cardShadowHover : [],
+              child: Icon(
+                Icons.add_rounded,
+                size: 32,
+                color: palette.primary,
+              ),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: _hovered
-                        ? palette.primary.withValues(alpha: 0.12)
-                        : palette.primaryContainer,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.add_rounded,
-                    size: 32,
-                    color: palette.primary,
-                  ),
+            const SizedBox(height: 16),
+            if (gold)
+              FilledButton(onPressed: onTap, child: const Text('Add Property'))
+            else
+              Text(
+                'Add Property',
+                style: GoogleFonts.manrope(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w400,
+                  color: palette.primary,
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  'Add Property',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w400,
-                    color: palette.primary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Connect your Airbnb listing',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    color: palette.textMuted,
-                  ),
-                ),
-              ],
+              ),
+            const SizedBox(height: 6),
+            Text(
+              'Connect your Airbnb listing',
+              style: GoogleFonts.manrope(
+                fontSize: 12,
+                color: palette.textMuted,
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -198,6 +173,7 @@ class _PropertyCard extends StatefulWidget {
   final VoidCallback onCalendar;
   final VoidCallback onDeleteProcessing;
   final bool showStep0Hint;
+  final bool gold;
 
   const _PropertyCard({
     required this.property,
@@ -213,6 +189,7 @@ class _PropertyCard extends StatefulWidget {
     required this.onCalendar,
     required this.onDeleteProcessing,
     this.showStep0Hint = false,
+    this.gold = false,
   });
 
   @override
@@ -260,39 +237,25 @@ class _PropertyCardState extends State<_PropertyCard> {
     );
   }
 
-  List<BoxShadow> _statusGlow(AppPalette p) {
-    if (widget.hasEmergency) {
-      return [
-        BoxShadow(
-          color: p.danger.withValues(alpha: 0.40),
-          blurRadius: 18,
-          spreadRadius: 2,
-        ),
-      ];
-    }
-    if (widget.hasEscalation) {
-      return [
-        BoxShadow(
-          color: p.warning.withValues(alpha: 0.35),
-          blurRadius: 16,
-          spreadRadius: 2,
-        ),
-      ];
-    }
-    if (widget.activeChatCount > 0) {
-      return [
-        BoxShadow(
-          color: p.success.withValues(alpha: 0.25),
-          blurRadius: 14,
-          spreadRadius: 1,
-        ),
-      ];
-    }
-    return [];
-  }
+  // Only a card with someone waiting glows (amber/red skins carry the glow).
+  StateSkin _skin(StateSkins k, CardState s) => switch (s) {
+        CardState.neutral => k.cardNeutral,
+        CardState.messaged => k.cardMessaged,
+        CardState.green => k.cardGreen,
+        CardState.amber => k.cardAmber,
+        CardState.red => k.cardRed,
+      };
 
+  // Rebuilds when Alfred's activity changes, so the card can turn green while
+  // Alfred is writing and back when the 30 s are up.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<Map<String, ConvActivity>>(
+        valueListenable: AlfredActivity.instance,
+        builder: (context, _, __) => _buildCard(context),
+      );
+
+  Widget _buildCard(BuildContext context) {
     final palette = context.palette;
     final status = widget.property['status'] as String? ?? '';
     // Scrape-quality failsafe (2026-09-17): status may genuinely be
@@ -315,21 +278,33 @@ class _PropertyCardState extends State<_PropertyCard> {
     final masterJson = widget.property['master_json'] as Map<String, dynamic>?;
     final media = masterJson?['media'] as Map<String, dynamic>?;
     final thumbnailUrl = media?['thumbnail_url'] as String?;
-    // Computed once here (not re-derived inside _buildActions) so the
-    // whole-card tap gate below and the action row's own branching can never
+    // One shared rule (utils/property_phase.dart) so the whole-card tap gate,
+    // the action row, the New guest link menu and the gold picker can never
     // disagree on what counts as Ready.
-    final wasTrainedBefore = masterJson != null;
-    final isReady = status == 'Trained' ||
-        status == 'Active' ||
-        status == 'Resolved' ||
-        status == 'Merged' ||
-        (wasTrainedBefore && status == 'Ingested');
+    final phase = propertyPhase(widget.property);
+    final isReady = phase == PropertyPhase.ready;
+    final now = DateTime.now();
+    final cs = cardState(widget.conversationPreviews,
+        alfredActive: (id) => AlfredActivity.instance.isActive(id, now),
+        now: now);
+    final skins = palette.skins;
+    final skin = _skin(skins, cs);
+    final loud = cs == CardState.amber || cs == CardState.red;
+    final base = skin.fill.withValues(alpha: skins.cardFillAlpha);
+    final sheenBump = _hovered ? 0.05 : 0.0;
     // A first-run Stop clears status/ingest_run_id but never soft-deletes the
     // row (2026-09-19) -- the only way a never-trained property ends up with
     // an empty status. Distinct from "processing" (which always has a real
     // in-flight status) and from a genuinely unrecognized status (which
     // would still be non-empty).
-    final isGhost = status.isEmpty && !wasTrainedBefore;
+    final isGhost = phase == PropertyPhase.stopped;
+    // Already sorted by urgency by the dashboard (emergency first).
+    final needsYou = widget.conversationPreviews
+        .where((c) => c['requires_attention'] == true)
+        .firstOrNull;
+    final others = widget.conversationPreviews
+        .where((c) => !identical(c, needsYou))
+        .toList();
 
     return Stack(
       clipBehavior: Clip.none,
@@ -371,26 +346,40 @@ class _PropertyCardState extends State<_PropertyCard> {
                 onTapUp: isReady ? (_) => setState(() => _pressed = false) : null,
                 onTapCancel: isReady ? () => setState(() => _pressed = false) : null,
                 child: AnimatedScale(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 100),
                   curve: AppTheme.standardEasing,
                   scale:
                       _pressed ? AppTheme.pressScale : (_hovered ? 1.012 : 1.0),
-                  child: AnimatedContainer(
+                  // Grain only: the coloured edge below replaces the rim light.
+                  child: GlassRim(
+                    radius: 14,
+                    show: false,
+                    // One fill colour per state, partly see-through, with a
+                    // soft white sheen top-left → bottom-right. No per-card
+                    // blur: the background behind is already smooth.
+                    child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     decoration: BoxDecoration(
-                      color: _hovered
-                          ? palette.glassTintStrong
-                          : palette.glassTint,
-                      gradient: AppTheme.glassInnerHighlight,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _hovered
-                            ? palette.primaryHover.withValues(alpha: 0.5)
-                            : palette.glassBorderStrong,
-                        width: 1,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color.alphaBlend(
+                              Colors.white.withValues(
+                                  alpha: skins.sheenStart + sheenBump),
+                              base),
+                          Color.alphaBlend(
+                              Colors.white.withValues(
+                                  alpha: skins.sheenEnd + sheenBump),
+                              base),
+                        ],
                       ),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color: skin.line, width: loud ? 1.5 : 1),
+                      // Outer shadows only, so nothing floods the glass.
                       boxShadow: [
-                        ..._statusGlow(palette),
+                        ...skin.glow,
                         ...(_hovered
                             ? palette.cardShadowHover
                             : palette.cardShadow),
@@ -413,15 +402,16 @@ class _PropertyCardState extends State<_PropertyCard> {
                                 left: 0,
                                 right: 0,
                                 bottom: 0,
-                                height: 56,
+                                height: 70,
+                                // The photo melts into the card's state colour.
                                 child: DecoratedBox(
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
                                       begin: Alignment.bottomCenter,
                                       end: Alignment.topCenter,
                                       colors: [
-                                        Colors.black.withValues(alpha: 0.28),
-                                        Colors.transparent,
+                                        skin.fill.withValues(alpha: 0.95),
+                                        skin.fill.withValues(alpha: 0.0),
                                       ],
                                     ),
                                   ),
@@ -455,37 +445,30 @@ class _PropertyCardState extends State<_PropertyCard> {
                               children: [
                                 Text(
                                   name,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w400,
+                                  style: GoogleFonts.manrope(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
                                     color: palette.textPrimary,
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 4),
-                                if (widget.hasEmergency) ...[
-                                  const SizedBox(height: 6),
-                                  _AlertPill(
-                                    label: 'Emergency',
-                                    icon: Icons.warning_amber_rounded,
-                                    bg: palette.dangerContainer,
-                                    fg: palette.danger,
-                                  ),
-                                ] else if (widget.hasEscalation) ...[
-                                  const SizedBox(height: 6),
-                                  _AlertPill(
-                                    label: 'Needs Attention',
-                                    icon: Icons.notifications_active_rounded,
-                                    bg: palette.warningContainer,
-                                    fg: palette.warning,
+                                // The guest who needs the host has a reserved
+                                // place; only the other chats compete for what
+                                // is left of the fixed-height card.
+                                if (needsYou != null) ...[
+                                  const SizedBox(height: 4),
+                                  _NeedsYouButton(
+                                    conv: needsYou,
+                                    onOpenChat: widget.onOpenChat,
                                   ),
                                 ],
-                                if (widget.conversationPreviews.isNotEmpty) ...[
-                                  const SizedBox(height: 8),
+                                if (others.isNotEmpty) ...[
+                                  SizedBox(height: needsYou == null ? 8 : 4),
                                   Expanded(
                                     child: _PillPreviewList(
-                                      previews: widget.conversationPreviews,
+                                      previews: others,
                                       onOpenChat: widget.onOpenChat,
                                       onOpenAll: widget.onOpenExpanded,
                                     ),
@@ -495,19 +478,18 @@ class _PropertyCardState extends State<_PropertyCard> {
                                   // as the space allows), so its last line — often
                                   // "+N more active" — otherwise lands flush against
                                   // the action row below with no breathing room.
-                                  const SizedBox(height: 8),
+                                  SizedBox(height: needsYou == null ? 8 : 4),
                                 ] else
                                   const Spacer(),
-                                _buildActions(context, status, palette,
-                                    scrapeLinkNeedsAttention,
-                                    wasTrainedBefore: wasTrainedBefore,
-                                    isReady: isReady),
+                                _buildActions(context, phase, palette,
+                                    scrapeLinkNeedsAttention),
                               ],
                             ),
                           ),
                         ),
                       ],
                     ),
+                  ),
                   ),
                 ),
               ),
@@ -519,196 +501,163 @@ class _PropertyCardState extends State<_PropertyCard> {
     );
   }
 
-  Widget _buildActions(BuildContext context, String status, AppPalette palette,
-      bool needsAttention,
-      {required bool wasTrainedBefore, required bool isReady}) {
-    // A first-time 'Ingested' property (no prior master_json) is still
-    // mid-chain toward merge, same as the badge above treats it — without
-    // this it fell through to a clickable "Details" button on a property
-    // that isn't actually ready to view yet.
-    final isProcessing = status == 'Ingesting' ||
-        status == 'Training' ||
-        status == 'Merging' ||
-        (status == 'Ingested' && !wasTrainedBefore);
-    final isConflict = status == 'Conflict_Pending';
-    final isError = status.contains('Error');
-
-    if (isProcessing) {
-      // Phase 2 (2026-09-16): this card used to show a bare "Processing…"
-      // spinner with nothing clickable for however long a run actually took
-      // — a genuinely stalled run (the background worker gone quiet) left
-      // the host with zero way back in from the dashboard (confirmed live:
-      // a property stuck here had status correctly "Ingested" but merge had
-      // silently never fired, and there was no path to notice or fix it
-      // short of finding the row by hand). Reuses onOpenSettings — the same
-      // action "Settings" already uses — since that's where the real Resume
-      // action lives (property_detail_drawer -> edit_property_screen).
-      final heartbeatIso = widget.property['ingest_heartbeat_at'] as String?;
-      final stalled = _isHeartbeatStale(heartbeatIso);
-      // A processing property that isn't obviously stuck still has no way to
-      // back out from the dashboard (2026-09-19) -- maybe the host wants to
-      // add a file they forgot, or it really is stuck and heartbeat just
-      // hasn't gone stale yet. Kills the run + wipes the property either
-      // way; shown for BOTH the stalled and the plain-spinner case below.
-      final deleteBtn = _TinyIconBtn(
-        icon: Icons.close_rounded,
-        tooltip: 'Cancel training and delete this property',
-        onTap: widget.onDeleteProcessing,
-      );
-      if (stalled) {
+  Widget _buildActions(BuildContext context, PropertyPhase phase,
+      AppPalette palette, bool needsAttention) {
+    final inks = palette.skins;
+    // Cancel + delete: the host's way out of a run that is stuck or that they
+    // simply want to abandon (2026-09-19). Shown for stalled, plain-spinner and
+    // stopped runs; always a full soft-delete.
+    Widget deleteBtn(String tooltip) => _TinyIconBtn(
+          icon: Icons.close_rounded,
+          tooltip: tooltip,
+          onTap: widget.onDeleteProcessing,
+        );
+    switch (phase) {
+      case PropertyPhase.stalled:
+        // Phase 2 (2026-09-16): a stalled run (the worker went quiet) used to
+        // leave the host no way back in from the dashboard. Reuses
+        // onOpenSettings; that is where the real Resume action lives.
         return Row(children: [
           Expanded(
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _SetupAction(
+                label: 'Resume training',
+                icon: Icons.refresh_rounded,
+                ink: inks.warningInk,
+                gold: widget.gold,
                 onTap: widget.onOpenSettings,
-                borderRadius: BorderRadius.circular(6),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.refresh_rounded, size: 15, color: palette.warning),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Resume training',
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: palette.warning,
-                    ),
-                  ),
-                ]),
               ),
             ),
           ),
-          deleteBtn,
+          deleteBtn('Cancel training and delete this property'),
         ]);
-      }
-      return Row(children: [
-        Expanded(
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: palette.accent,
+      case PropertyPhase.processing:
+        return Row(children: [
+          Expanded(
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: palette.accent,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'Processing…',
-              style: GoogleFonts.inter(fontSize: 12, color: palette.textSecondary),
-            ),
-          ]),
-        ),
-        deleteBtn,
-      ]);
-    }
-
-    // Re-ingest/Resolve conflicts were GestureDetector-wrapped Text — no
-    // hover/focus affordance or button semantics, easy to miss exactly when
-    // a host needs a recovery action most. InkWell gives both, plus real
-    // keyboard access, for a couple of lines each.
-    if (isError) {
-      return Row(children: [
-        Icon(Icons.error_outline_rounded, size: 15, color: palette.danger),
-        const SizedBox(width: 6),
-        Material(
-          type: MaterialType.transparency,
-          child: InkWell(
+              const SizedBox(width: 8),
+              Text(
+                'Processing…',
+                style: GoogleFonts.manrope(
+                    fontSize: 12, color: palette.textSecondary),
+              ),
+            ]),
+          ),
+          deleteBtn('Cancel training and delete this property'),
+        ]);
+      case PropertyPhase.error:
+        return Row(children: [
+          _SetupAction(
+            label: 'Re-ingest',
+            icon: Icons.error_outline_rounded,
+            ink: inks.dangerInk,
+            gold: widget.gold,
             onTap: widget.onOpenSettings,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text(
-                'Re-ingest',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: palette.danger,
-                ),
-              ),
-            ),
           ),
-        ),
-      ]);
-    }
-
-    if (isConflict) {
-      return Row(children: [
-        Icon(Icons.warning_amber_rounded, size: 15, color: palette.warning),
-        const SizedBox(width: 6),
-        Material(
-          type: MaterialType.transparency,
-          child: InkWell(
+        ]);
+      case PropertyPhase.conflict:
+        return Row(children: [
+          _SetupAction(
+            label: 'Resolve conflicts',
+            icon: Icons.warning_amber_rounded,
+            ink: inks.warningInk,
+            gold: widget.gold,
             onTap: widget.onOpenSettings,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text(
-                'Resolve conflicts',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: palette.warning,
-                ),
+          ),
+        ]);
+      case PropertyPhase.ready:
+        return _ReadyActions(
+          onGuestLink: widget.onGuestLink,
+          onOpenSettings: widget.onOpenSettings,
+          onArchivedChats: widget.onArchivedChats,
+          onCalendar: widget.onCalendar,
+          highlightHint: widget.showStep0Hint,
+          step0Link: widget.showStep0Hint ? _step0Link : null,
+          settingsNeedsAttention: needsAttention,
+        );
+      case PropertyPhase.stopped:
+        // Stop was clicked on the first-ever run and the host navigated away
+        // without retrying (2026-09-19): status/ingest_run_id were cleared but
+        // the row was never soft-deleted. Two ways out: resume or delete.
+        return Row(children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _SetupAction(
+                label: 'Resume Training',
+                icon: Icons.pause_circle_outline_rounded,
+                ink: inks.warningInk,
+                gold: widget.gold,
+                onTap: widget.onOpenSettings,
               ),
             ),
           ),
-        ),
-      ]);
-    }
-
-    if (isReady) {
-      return _ReadyActions(
-        onGuestLink: widget.onGuestLink,
-        onOpenSettings: widget.onOpenSettings,
-        onArchivedChats: widget.onArchivedChats,
-        onCalendar: widget.onCalendar,
-        highlightHint: widget.showStep0Hint,
-        step0Link: widget.showStep0Hint ? _step0Link : null,
-        settingsNeedsAttention: needsAttention,
-      );
-    }
-
-    // Stop was clicked on the first-ever run and the host navigated away
-    // without retrying (2026-09-19) -- status/ingest_run_id were cleared but
-    // the row was never soft-deleted. Only two ways out: resume (opens the
-    // drawer, which shows the matching SetupStatusBanner and its own route
-    // into EditPropertyScreen) or delete outright.
-    if (status.isEmpty && !wasTrainedBefore) {
-      return Row(children: [
-        Icon(Icons.pause_circle_outline_rounded, size: 15, color: palette.warning),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: widget.onOpenSettings,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Text(
-                  'Resume Training',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: palette.warning,
-                  ),
-                ),
-              ),
-            ),
+          deleteBtn('Delete this incomplete property'),
+        ]);
+      case PropertyPhase.other:
+        return Align(
+          alignment: Alignment.centerRight,
+          child: _CardAction(
+            icon: Icons.open_in_new_rounded,
+            label: 'Details',
+            onTap: widget.onOpenSettings,
           ),
-        ),
-        _TinyIconBtn(
-          icon: Icons.close_rounded,
-          tooltip: 'Delete this incomplete property',
-          onTap: widget.onDeleteProcessing,
-        ),
-      ]);
+        );
     }
+  }
+}
 
-    return Align(
-      alignment: Alignment.centerRight,
-      child: _CardAction(
-        icon: Icons.open_in_new_rounded,
-        label: 'Details',
-        onTap: widget.onOpenSettings,
+/// The card's one setup action (Resume training / Re-ingest / Resolve
+/// conflicts). Gold when the dashboard picked this card for the gold button,
+/// otherwise a text link in the card's warning/danger ink.
+class _SetupAction extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color ink;
+  final bool gold;
+  final VoidCallback onTap;
+  const _SetupAction({
+    required this.label,
+    required this.icon,
+    required this.ink,
+    required this.gold,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final color = gold ? palette.onHand : ink;
+    final content = Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 15, color: color),
+      const SizedBox(width: 6),
+      Text(
+        label,
+        style: GoogleFonts.manrope(
+            fontSize: 12, fontWeight: FontWeight.w700, color: color),
+      ),
+    ]);
+    return Material(
+      color: gold ? palette.hand : Colors.transparent,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: gold
+              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 7)
+              : const EdgeInsets.symmetric(vertical: 2),
+          child: content,
+        ),
       ),
     );
   }
@@ -794,7 +743,7 @@ class _CardAction extends StatelessWidget {
   final bool accent;
   final bool highlighted;
   // Warning-color glow for "this needs your attention" (the scrape-link
-  // failsafe) -- same visual language as _StatusBadge's glowAlpha, not a new
+  // failsafe) -- the same "your turn" glow as every other alert, not a new
   // effect. Independent of `highlighted` (the Step 0 hint), which uses the
   // primary color -- the two aren't expected to co-occur, but keeping them
   // separate avoids one silently overriding the other if they ever did.
@@ -812,7 +761,8 @@ class _CardAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final color = accent ? palette.accent : palette.primary;
+    // Readable on every card tint (the plain accent/primary are not).
+    final color = palette.skins.chipInk;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
@@ -822,27 +772,11 @@ class _CardAction extends StatelessWidget {
           color: color.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(8),
           border: highlighted
-              ? Border.all(color: palette.primary, width: 1.5)
+              ? Border.all(color: palette.hand, width: 2)
               : glow
-                  ? Border.all(color: palette.warning, width: 1.5)
+                  ? Border.all(color: palette.skins.warningInk, width: 1.5)
                   : null,
-          boxShadow: highlighted
-              ? [
-                  BoxShadow(
-                    color: palette.primary.withValues(alpha: 0.30),
-                    blurRadius: 10,
-                    spreadRadius: 1,
-                  ),
-                ]
-              : glow
-                  ? [
-                      BoxShadow(
-                        color: palette.warning.withValues(alpha: 0.35),
-                        blurRadius: 10,
-                        spreadRadius: 1,
-                      ),
-                    ]
-                  : null,
+          boxShadow: highlighted || glow ? palette.glowNeedsYou : null,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -851,7 +785,7 @@ class _CardAction extends StatelessWidget {
             const SizedBox(width: 5),
             Text(
               label,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: color,
@@ -899,7 +833,7 @@ class _Step0Tip extends StatelessWidget {
                 const SizedBox(width: 5),
                 Text(
                   'STEP 0',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.4,
@@ -911,7 +845,7 @@ class _Step0Tip extends StatelessWidget {
             const SizedBox(height: 8),
             SelectableText.rich(
               TextSpan(
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                     fontSize: 12.5, height: 1.5, color: palette.textSecondary),
                 children: [
                   const TextSpan(text: "You've got two shortcuts here — "),
@@ -993,15 +927,13 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    // Status → (label, bg, fg, glowAlpha). glowAlpha == 0 means no glow.
-    // "Active" uses the vapor-blue accent (autopilot signal); Ready uses
-    // bioluminescent mint; emergencies/errors get warm red glow.
-    final (label, bg, fg, glowAlpha) = retrying
-        ? ('Processing', p.accentContainer, p.accent, 0.25)
+    // Status → (label, bg, fg).
+    final (label, bg, fg) = retrying
+        ? ('Processing', p.accentContainer, p.accent)
         : isGhost
-        ? ('Training incomplete', p.warningContainer, p.warning, 0.30)
+        ? ('Training incomplete', p.warningContainer, p.warning)
         : needsAttention
-        ? ('Needs Attention', p.warningContainer, p.warning, 0.35)
+        ? ('Needs Attention', p.warningContainer, p.warning)
         : switch (status) {
       // 'Ingested' is a mid-chain state, not a milestone the host should see
       // as its own word — non-dev auto-merges straight through it, and dev
@@ -1010,28 +942,24 @@ class _StatusBadge extends StatelessWidget {
       'Ingesting' || 'Training' || 'Ingested' || 'Merging' => (
           'Processing',
           p.accentContainer,
-          p.accent,
-          0.25
+          p.accent
         ),
       'Merged' || 'Trained' || 'Resolved' => (
           'Ready',
           p.successContainer,
-          p.success,
-          0.35
+          p.success
         ),
-      'Active' => ('Active', p.accentContainer, p.accent, 0.30),
-      'Conflict_Pending' => ('Conflicts', p.warningContainer, p.warning, 0.35),
+      'Active' => ('Active', p.accentContainer, p.accent),
+      'Conflict_Pending' => ('Conflicts', p.warningContainer, p.warning),
       String s when s.contains('Error') => (
           'Error',
           p.dangerContainer,
-          p.danger,
-          0.40
+          p.danger
         ),
       _ => (
           status.isNotEmpty ? status : 'Unknown',
           p.surfaceAlt,
-          p.textSecondary,
-          0.0,
+          p.textSecondary
         ),
     };
 
@@ -1046,19 +974,10 @@ class _StatusBadge extends StatelessWidget {
         // else it's used.
         color: Color.alphaBlend(bg, p.surface),
         borderRadius: BorderRadius.circular(100),
-        boxShadow: glowAlpha > 0
-            ? [
-                BoxShadow(
-                  color: fg.withValues(alpha: glowAlpha),
-                  blurRadius: 8,
-                  spreadRadius: 0,
-                ),
-              ]
-            : null,
       ),
       child: Text(
         label,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.manrope(
           fontSize: 10,
           fontWeight: FontWeight.w700,
           color: fg,
@@ -1069,45 +988,53 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
-// ── Alert pill (escalation / emergency) ───────────────────────────────────
-class _AlertPill extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final Color bg;
-  final Color fg;
+// ── The guest who needs the host (escalation / emergency) ─────────────────
+class _NeedsYouButton extends StatelessWidget {
+  final Map<String, dynamic> conv;
+  final void Function(String bookingId) onOpenChat;
 
-  const _AlertPill({
-    required this.label,
-    required this.icon,
-    required this.bg,
-    required this.fg,
-  });
+  const _NeedsYouButton({required this.conv, required this.onOpenChat});
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 11, color: fg),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: GoogleFonts.inter(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: fg,
-                letterSpacing: 0.2,
-              ),
-            ),
-          ],
+    final reason = conv['escalation_reason'] as String?;
+    final emergency = reason?.startsWith('emergency_') == true;
+    final guest = conv['guestName'] as String? ?? 'Guest';
+    final palette = context.palette;
+    // Not a Container: it would inset the child by the border and leave a
+    // 42 px tap target.
+    return DecoratedBox(
+      decoration:
+          palette.alert(emergency: emergency, radius: AppTheme.pillRadius),
+      child: SizedBox(
+        width: double.infinity,
+        height: 44,
+        child: FilledButton.icon(
+          onPressed: () => onOpenChat(conv['booking_id'] as String),
+          icon: Icon(
+              emergency
+                  ? Icons.warning_amber_rounded
+                  : Icons.notifications_active_rounded,
+              size: 17),
+          label: Text(
+            '${emergency ? 'Emergency' : 'Needs you'} · $guest',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.transparent,
+            foregroundColor: palette.textPrimary,
+            iconColor: emergency
+                ? palette.skins.dangerInk
+                : palette.skins.warningInk,
+            minimumSize: const Size.fromHeight(44),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppTheme.pillRadius)),
+            textStyle:
+                GoogleFonts.manrope(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
         ),
       ),
     );
@@ -1124,20 +1051,21 @@ class _ChatBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: context.palette.success,
+        color: context.palette.surface,
+        border: Border.all(color: context.palette.success),
         borderRadius: BorderRadius.circular(100),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.circle, size: 6, color: Colors.white),
+          Icon(Icons.circle, size: 6, color: context.palette.success),
           const SizedBox(width: 5),
           Text(
             '$count ${count == 1 ? 'chat' : 'chats'}',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: context.palette.success,
             ),
           ),
         ],
@@ -1221,8 +1149,8 @@ class _HeroImageState extends State<_HeroImage> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            palette.primary,
-            palette.background,
+            palette.primaryDark,
+            AppTheme.heroArtEnd,
           ],
         ),
       ),
@@ -1230,7 +1158,7 @@ class _HeroImageState extends State<_HeroImage> {
         child: Icon(
           Icons.home_outlined,
           size: 48,
-          color: Colors.white.withValues(alpha: 0.7),
+          color: AppTheme.onHeroArt.withValues(alpha: 0.7),
         ),
       ),
     );
@@ -1275,9 +1203,23 @@ class _PillPreviewList extends StatelessWidget {
       if (maxFit > 5) maxFit = 5;
       final shown = previews.take(maxFit).toList();
       final overflow = previews.length - shown.length;
+      // Hidden chats that also need the host are counted apart, on the same
+      // line: there is no room on the card for two.
+      final hiddenNeedYou = previews
+          .skip(maxFit)
+          .where((c) => c['requires_attention'] == true)
+          .length;
+      final more = [
+        if (hiddenNeedYou > 0)
+          '+$hiddenNeedYou more ${hiddenNeedYou == 1 ? 'needs' : 'need'} you',
+        if (overflow > hiddenNeedYou)
+          '+${overflow - hiddenNeedYou} more active',
+      ].join(' · ');
       // ClipRect guarantees the pills can never paint over the action row,
-      // even if the height estimate is a pixel off.
+      // even if the height estimate is a pixel off. The clip leaves room at the
+      // sides for a pill's glow.
       return ClipRect(
+        clipper: const GlowRoom(),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1291,7 +1233,7 @@ class _PillPreviewList extends StatelessWidget {
                 pending: c['has_guest_message'] != true,
                 onTap: () => onOpenChat(c['booking_id'] as String),
               ),
-            if (overflow > 0)
+            if (more.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: InkWell(
@@ -1301,11 +1243,15 @@ class _PillPreviewList extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     child: Text(
-                      '+$overflow more active',
-                      style: GoogleFonts.inter(
+                      more,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.manrope(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
-                        color: ctx.palette.textSecondary,
+                        color: hiddenNeedYou > 0
+                            ? ctx.palette.textPrimary
+                            : ctx.palette.textSecondary,
                       ),
                     ),
                   ),

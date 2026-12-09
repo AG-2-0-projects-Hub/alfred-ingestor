@@ -47,19 +47,19 @@ class _FileThumbnailState extends State<FileThumbnail> {
   ({IconData icon, Color color}) _iconFor(BuildContext context, String ext) {
     switch (ext) {
       case 'pdf':
-        return (icon: Icons.picture_as_pdf_rounded, color: const Color(0xFFEF4444));
+        return (icon: Icons.picture_as_pdf_rounded, color: context.palette.danger);
       case 'doc':
       case 'docx':
-        return (icon: Icons.description_rounded, color: const Color(0xFF3B82F6));
+        return (icon: Icons.description_rounded, color: context.palette.primary);
       case 'csv':
       case 'xlsx':
       case 'xls':
-        return (icon: Icons.table_chart_rounded, color: const Color(0xFF10B981));
+        return (icon: Icons.table_chart_rounded, color: context.palette.success);
       case 'm4a':
       case 'mp3':
       case 'wav':
       case 'ogg':
-        return (icon: Icons.audiotrack_rounded, color: const Color(0xFFA78BFA));
+        return (icon: Icons.audiotrack_rounded, color: context.palette.brand);
       case 'txt':
       case 'md':
         return (icon: Icons.notes_rounded, color: context.palette.textSecondary);

@@ -87,7 +87,7 @@ class _TrainingWaitDialogState extends State<TrainingWaitDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('🤖', style: GoogleFonts.inter(fontSize: 34)),
+              Text('🤖', style: GoogleFonts.manrope(fontSize: 34)),
               const SizedBox(height: 14),
               const SizedBox(
                 width: 26,
@@ -98,9 +98,9 @@ class _TrainingWaitDialogState extends State<TrainingWaitDialog> {
               Text(
                 widget.headline,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.marcellus(
                   fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w400,
                   color: palette.textPrimary,
                 ),
               ),
@@ -108,7 +108,7 @@ class _TrainingWaitDialogState extends State<TrainingWaitDialog> {
               Text(
                 widget.subtext,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(fontSize: 12, color: palette.textMuted),
+                style: GoogleFonts.manrope(fontSize: 12, color: palette.textMuted),
               ),
               const SizedBox(height: 22),
               AnimatedSwitcher(
@@ -127,7 +127,7 @@ class _TrainingWaitDialogState extends State<TrainingWaitDialog> {
                     children: [
                       Text(
                         'DID YOU KNOW',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.manrope(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.2,
@@ -137,7 +137,7 @@ class _TrainingWaitDialogState extends State<TrainingWaitDialog> {
                       const SizedBox(height: 6),
                       Text(
                         trainingWaitFacts[_factIndex],
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.manrope(
                           fontSize: 13,
                           height: 1.5,
                           color: palette.textPrimary,
@@ -156,7 +156,7 @@ class _TrainingWaitDialogState extends State<TrainingWaitDialog> {
                   },
                   child: Text(
                     'Continue in background',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: palette.textMuted,

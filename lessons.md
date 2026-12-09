@@ -3,6 +3,256 @@ _Discoveries logged here during sessions. Global candidates flagged for promotio
 
 ---
 
+## 2026-12-09 — Orchestrator: stale tabs, judge misreads, and secrets in Playwright errors
+**Context:** Orchestrated B3b/B3c/Knowledge-tab rounds; founder retests on staging between deploys.
+**Discovery:** (1) The founder saw the "unfixed" bug once because their tab predated the deploy; Flutter web keeps the old `main.dart.js` until a hard reload. (2) The small Qwen vision judge, when not rate-limited, still fails correct screens on misreads (dates taken for an id, Marcellus not seen as serif, text read from a different element); font claims and ambiguous nouns in expectations make it worse. (3) A failed `page.goto` error carries the full URL, so the Vercel bypass token leaked into tool output; masking once in `lib/env.ts` (stdout/stderr + uncaught + reports) covers every call site. (4) Step sessions editing from the Windows side flipped LF files to CRLF (800 noise lines); `git diff --stat --ignore-cr-at-eol` catches it. (5) A handoff that paraphrased founder feedback ("flat card fill disliked") inverted their wish; quote feedback verbatim in handoffs.
+**Impact:** Every founder checklist starts with "hard reload"; judge expectations avoid fonts and spell out what looks similar; runner output is masked centrally; check CRLF before every commit; handoffs link the verbatim feedback file.
+**Global Candidate:** Yes, (3) and (4) apply to any Playwright/WSL project.
+
+## 2026-12-08 — Orchestrator: green tests are not "done" for safety wording; checklists must say what is already verified
+**Context:** Main Orchestrator trial. The P0 batch and the emergency follow-ups were verified on deployed staging (all scenarios PASS), then the founder tested them.
+**Discovery:** (1) The emergency fix passed every check (911 in 31/31 danger runs) and was still wrong for the real case: a gas smell is usually a burner left on, so the first step is "check the stove", and an automatic "call 911 now, do not wait" stacked on Alfred's own reply felt alarming. The probe measured presence of 911, not whether the advice fit the most likely situation. (2) The founder's 8-item staging checklist had only 1 item that truly needed them (Telegram/WhatsApp on a real phone); the rest were already covered by scenarios. (3) Driving WSL from the Bash tool: Git Bash rewrites `/home/...` arguments to `C:/Program Files/Git/home/...` (use the PowerShell tool for `wsl bash -l /home/...`), and `flutter analyze` exits 1 on info-only notes, so a `set -e` script stops there (`|| true`).
+**Impact:** For safety copy, ask "what is the most likely real cause, and what should the guest do first?" before writing the FMEA, and put the proposed wording in front of the founder before a probe run decides it. Every founder checklist is split into "You must check" (first) and "Already checked (how)" (memory `feedback_checklist_mark_verified_vs_manual`, also written into the B3 and gas handoffs).
+**Global Candidate:** Yes (checklist split and the safety-wording question apply to any project).
+
+## 2026-12-08 — master_json is free-form: a field's name does not say whose phone number it holds
+**Context:** Emergency follow-up: giving a guest the home's local emergency numbers.
+**Discovery:** On 17 trained staging homes the same facts sit under many different keys, and the "universal" `emergency_contact` string is the gate guard on 3 homes and the host's own private phone on 1. The model handed out the host's phone in 2 of 29 probe runs.
+**Impact:** Judge a number by the whole path it sits on (host/guard/cleaner paths are never public), trust only service-named fields (police, bomberos, Cruz Roja), and remove the host's number from the data BEFORE it reaches the model instead of asking the model not to say it (`backend/services/emergency.py`).
+**Global Candidate:** No (this project's data shape).
+
+## 2026-12-08 — Flutter web: SelectableText is invisible to screen readers (and to Playwright); a fake clock delays sign-out
+**Context:** P0 batch scenarios C13 and A9, then the follow-up that fixed the chat text (C14).
+**Discovery:** (1) `SelectableText` content never reaches the browser's accessibility tree (confirmed with a throwaway app), so screen readers got no chat messages and text checks failed while the screenshot showed them. `Semantics(label: t, child: ExcludeSemantics(child: SelectableText(t)))` is exposed (`widgets/chat_text.dart`). A message with a button under it shows up as a named group, not plain text. (2) Content added under the last bubble (a retry line) is off-screen unless the list is scrolled again. (3) `page.clock.fastForward` past a token lifetime makes Supabase refresh and sign out at once; the stored session disappears a few seconds after the app already shows the sign-in screen.
+**Impact:** Use `MessageText` for chat words; check the real tree with CDP `Accessibility.getFullAXTree`; scroll after anything grows the thread; poll for the stored session to go instead of checking once.
+**Global Candidate:** No (Flutter web + Supabase specific).
+
+## 2026-12-08 — A crashed Playwright script printed a staging session token; cheap-model critiques need a full check
+**Context:** B1 UX audit (step session the-ingestor-31): Playwright capture script on staging + Qwen screenshot critic.
+**Discovery:** (1) An uncaught Playwright error includes the request headers, so a crash dumped the QA account's 1-hour access token (`Authorization: Bearer ...`) into a tool log. (2) Qwen produced 407 raw issues; the step session checked only those that fed its table. A main-session sample of the rest found 2 real issues missing from the table and 1 invented one.
+**Impact:** Scripts that hold a session install `uncaughtException`/`unhandledRejection` handlers that print one line only, and log the saved session out at cleanup (`_tests/runner/ux-audit/capture.ts`). On a leak: log the session out, delete the logs, tell the founder. Cheap-model findings get triaged in full, or the unreviewed remainder is named as such and sampled by the main session.
+**Global Candidate:** Yes, both the error-header leak and the "sample the unreviewed remainder" rule apply to any project.
+
+## 2026-12-07 — A decision that changes an approved FMEA row reopens that row before building
+**Context:** web push (FIX_VERIFY). The approved FMEA row 17 said "host signs out on a shared device → that device stops getting alerts". Mid-build the founder decided the 1-hour inactivity sign-out keeps alerts on.
+**Discovery:** the step session built the decision and only flagged the side effect afterwards (another host signing in on the same browser would get the first host's alerts). The FMEA had listed "sign-out" as one state; it really was five paths (logout, inactivity, delete account, reset password, confirmation link), and only enumerating them shows the gap.
+**Impact:** in the FMEA, split a "state" into every real path that reaches it; when a later decision changes an approved row, re-run that row (who else is affected, on which device) and get it approved before code. Main-orchestrator handoffs say so.
+**Global Candidate:** Yes. Applies to any FMEA-gated change.
+
+## 2026-12-07 — Testing web notifications: Playwright's default headless always says "denied"; use `channel: 'chromium'` and push over CDP
+**Context:** testing the "Phone alerts" switch and `frontend/web/push_sw.js` (P15) without a real phone.
+**Discovery:** the default headless shell reports `Notification.permission === 'denied'` even with `permissions: ['notifications']`. `chromium.launch({channel: 'chromium'})` grants it, registers the real worker, and `ServiceWorker.deliverPushMessage` (CDP) reaches its `push` handler. There is no push service, so only `pushManager.subscribe`/`getSubscription` need stubbing. Also: a section added to a dialog shifts older pixel-coordinate scenarios (P1/P8/P9); scrolling by its exact height puts every point back.
+**Impact:** notification tests run in full Chromium; a "blocked" screen in an old scenario's screenshot is expected there, not a bug.
+**Global Candidate:** Yes. Applies to any web app tested with Playwright.
+
+## 2026-12-07 — A URL allowlist checked with `urllib.parse` can be bypassed: `requests` reads a backslash differently
+**Context:** web push `subscribe` must accept only real push services, because the backend POSTs to the saved address (`backend/routers/push.py`).
+**Discovery:** for `https://evil.com\.push.apple.com/x`, `urlsplit().hostname` is `evil.com\.push.apple.com` (passes an "ends with .push.apple.com" check) while `requests` sends it to `evil.com`. `urlsplit` also silently drops tabs and newlines. Confirmed by running both in the backend venv.
+**Impact:** any allowlist on a user-supplied URL also requires printable ASCII with no backslash and a netloc of only `host` or `host:443`, and its tests include the backslash and tab cases, not just lookalike domains.
+**Global Candidate:** Yes. Applies to any Python service that fetches or posts to a user-supplied URL.
+
+## 2026-12-07 — SendGrid was a 60-day trial that silently ended; when picking a provider, compare free tiers and name the expiry
+**Context:** host alert emails (and waitlist mail) stopped on 2026-12-04; SendGrid answered 401 "Maximum credits exceeded". The founder had picked SendGrid with Claude after Gmail and Resend, and the free options were never compared nor the trial limit flagged.
+**Discovery:** SendGrid's free plan is a 60-day trial, then paid (~US$20/month). Brevo's free plan is 300 emails/day with no time limit and took minutes to switch to (`POST https://api.brevo.com/v3/smtp/email`, header `api-key`, 201 on success; `email_client.py` swap only). Brevo gotchas: a Gmail sender shows as `@*.brevosend.com` until a domain is authenticated; API keys expire after 90 days unused; Brevo can switch on unknown-IP blocking by itself (Cloud Run has no fixed IP, keep it off); a key restricted to "Transactional email" is enough.
+**Impact:** for any paid-or-free external service: compare 2-3 free tiers in one line each, and state the trial/expiry and the monthly price after it, before the founder picks. Put a reminder in QUEUE for any known expiry.
+**Global Candidate:** Yes. Applies to any third-party service choice.
+
+## 2026-12-04 — Adding one box to a fixed-height side panel hid the host's reply box; a UI change is checked in every mode at desktop and phone width
+**Context:** item C's Stay box (`1b7a37d`) went into the Live Chat's right-hand panel, a fixed-height `Column` that also held the links, mode toggle and (in Intervene mode) the reply box.
+**Discovery:** with the Stay box added, Intervene mode showed no reply box at all on desktop: the host could not answer the guest. The `/chat-live` page has no narrow layout, so on a phone a 320 px panel crushed the chat. P13 screenshotted the Stay box but never Intervene mode or a phone width, so the vision judge never saw either. The founder found both in a live check.
+**Impact:** every UI change now gets an FMEA line "every mode x desktop/phone: is the primary action reachable?" and screenshots of each mode at 1280 px and ~400 px. Prefer layouts that cannot overflow (the chat input under the conversation, scrollable side panels). Memory `feedback_ux_check_every_state`.
+**Global Candidate:** Yes. Applies to any UI in any project.
+
+## 2026-11-12 — Host Telegram connect codes live 10 minutes and are single-use, and one Telegram chat belongs to ONE role (one host, or a guest), never both
+
+**Context:** the founder's real-account check of item C; "Connect Telegram" on their own account answered "This connection link has expired or was already used".
+**Discovery:** Profile -> Connect Telegram mints a code valid 10 min (`_HOST_LINK_CODE_TTL_MIN`) that is cleared on use. A masked SQL check (who is linked, is a code present, its expiry; never the code itself) showed the account unlinked with its code still stored and 10 min past expiry, so it was a stale link, not a reuse. `link_host_telegram` moves a chat away from any other host ("move, don't duplicate"): one Telegram used for two host accounts means the last connected gets the alerts and the other loses them. In `_dispatch` a plain-text message from a chat linked to a host is a host reply, so that chat cannot also act as a guest.
+**Impact:** Generate a fresh link and open it within 10 minutes; reconnect when switching host accounts; run guest-side Telegram checks from a second Telegram account.
+**Global Candidate:** No — project behaviour.
+
+## 2026-11-12 — A feature that mirrors an existing flow must copy the WHOLE route, and must reuse how the app already picks the language; the suite passed while the founder's live test found both gaps
+
+**Context:** item C backend: the "stay ended" cutoff mirrors the existing escalation (needs-attention, intervene, system marker, host alert).
+**Discovery:** The first cut copied only part of the escalation route and invented its own notice language; every automated check passed. The founder's live test on staging caught both. The app already has a rule for language (the guest's recorded language, else `welcome.language_for_property` from the property's country).
+**Impact:** The cutoff now follows the whole escalation route and picks the language the way the rest of the app does; G7 asserts the notice, the escalation and the host alert.
+**Global Candidate:** Yes — when a new path is "like X", diff it step by step against X's whole route and grep how the app already decides things like language before inventing a rule.
+
+## 2026-11-12 — Cloud Tasks calls back the LIVE service URL, so a tagged zero-traffic revision cannot verify the web text/burst path
+
+**Context:** testing the cutoff on a 0%-traffic tagged revision before shifting traffic.
+**Discovery:** The web chat's burst worker is enqueued as a Cloud Task whose callback URL is the live service, not the tag URL, so the tagged revision only proves the media path and the synchronous endpoints; the web text path is exercised by the OLD revision until traffic shifts.
+**Impact:** Test everything synchronous (and the media path) on the tag, then shift and run the web-text steps in full on the live revision (G8 does: API steps on the tag, the message step after the shift).
+**Global Candidate:** Yes — any Cloud Run + Cloud Tasks service: a tag URL cannot test task-driven paths.
+
+## 2026-11-12 — Environment traps met during item C: local Gemini key is out of credits, `pkill -f` kills its own shell, Git Bash expands variables before `wsl`, background servers die with the WSL command
+
+**Context:** running a local backend and local release build for FIX_VERIFY.
+**Discovery:** (1) the local `backend/.env` Gemini key is an AI Studio key with no credits (HTTP 402) while deployed staging uses Vertex, so replies cannot be tested locally; (2) `pkill -f uvicorn` matches the shell that runs it, use `[u]vicorn`; (3) the Bash tool is Git Bash and expands `$VARS`, `$PATH` and loops BEFORE `wsl` sees them, so anything with variables goes in a script file written to `\\wsl.localhost\Ubuntu\tmp\` and run with `wsl bash -l /tmp/x.sh` from PowerShell; (4) servers started from a `wsl` command die when it returns unless launched as `setsid nohup cmd > log 2>&1 < /dev/null &`; (5) the auto-mode classifier blocks reading the live SendGrid key for diagnostics, so ask the founder to check their inbox and spam first.
+**Impact:** The local recipe (uvicorn :8099, `local-serve.ts` :3000) is in the continuation file; Gemini-dependent steps run only against deployed staging.
+**Global Candidate:** Yes — items 2-4 apply to any WSL2 + Windows-shell session.
+
+## 2026-11-12 — Check the next free scenario id before naming a scenario, and time-filter any cleanup lookup in a UI test
+
+**Context:** adding G8 and P13 to `_tests/scenarios.md`; P13's first run.
+**Discovery:** Ids collide silently (the "G6" clash happened once), so grep `scenarios.md` for the next free id first. P13's first run found "the guest named Test walkthrough" and cleaned up a September guest of the same name because the lookup was not time-filtered; the stale test chat got archived (reversible) before it was fixed.
+**Impact:** The scenario filters `created_at >= test start` and sweeps known stray test names explicitly at the start.
+**Global Candidate:** No — project QA hygiene.
+
+## 2026-11-12 — UI scenario traps: the vision judge cannot do date/time arithmetic, and a popup's coordinates drift with its content
+
+**Context:** P13 (Flutter canvas UI driven by coordinates + keyboard, qwen3-vl-8b judging screenshots).
+**Discovery:** The judge nitpicked arithmetic ("13:30 is earlier than 14:00", "two days after") and flaked; the popup's "New Guest Link" button moves with the number of conversations in the list, so fixed coordinates broke.
+**Impact:** Judge expectations stay structural (what is shown), numbers are asserted over REST (ground truth); the dialog opens from the property card's "+ Guest" button and row y is computed from the conversation count.
+**Global Candidate:** No — specific to this runner.
+
+## 2026-11-12 — `ApiClient` swallowed the backend's 422 reason text, so the host saw "Request failed (422)"
+
+**Context:** wiring the stay fields to endpoints that return plain-language 422 `detail` strings.
+**Discovery:** a 422 with a string `detail` reached the host as the generic "Request failed (422)", hiding "Check-out is before check-in." and the time-format hint.
+**Impact:** A 422 with a string `detail` now throws a `ServerException` carrying it; P13 asserts the visible error line. When adding an endpoint with human 422 messages, check the client renders them.
+**Global Candidate:** No — project client behaviour.
+
+## 2026-11-12 — Run a new parser or resolver over EVERY real record before shipping, and assert on a created test listing inside its scenario (soft-delete tombstones `master_json`)
+
+**Context:** zone and check-in/out time resolution from `master_json` (item C).
+**Discovery:** Running `stay.resolve_zone`/`listing_times` over all 26 real staging properties was cheap and showed every one resolves a zone and that 3 have no times (so "empty = whole days" is a real, common case, not an edge). B1 soft-deletes its property and the soft-delete tombstones `master_json`, so the new listing cannot be inspected afterwards.
+**Impact:** The new-listing check (zone from coordinates = America/Mexico_City, both times present) lives INSIDE B1, before cleanup.
+**Global Candidate:** Yes — a real-data run of any new parser over all existing records before shipping; and assert on a test-created record before the scenario's own cleanup removes it.
+
+## 2026-11-09 — Service-role routes must police ownership themselves: an unguessable id is not auth, and the ownership check runs before any upsert or file move
+
+**Context:** item B (auth gaps on property endpoints), FIX_VERIFY, staging.
+**Discovery:** The backend uses the service-role Supabase client (RLS bypassed), so a route with no check serves anyone. "UUIDs are unguessable" fails because a guest's own RLS-readable `guests`/`conversations` row carries `property_id`. Reproduced twice: anonymous `add-knowledge` wrote and `query-knowledge` read `master_json`, anonymous `/ingest` on an existing id overwrote its name and started a run. Reading the code found two more holes the report missed: `/ingest` reached `move_files_in_storage` (files of another host's property could be moved into the caller's), and `add-knowledge` trusted a client-supplied `storage_path`.
+**Impact:** One shared `_require_property_owner` (token → host → `host_owns_property`, 401/403) on every route; `/ingest` compares the owner BEFORE the canonical-name branch; `storage_path` must start with the property's own folder. Probes for every route (no token, garbage token, other host's property, owner) live in G5 (59 probes).
+**Global Candidate:** Yes — any service-role API: authorize before the first side effect, validate client-supplied storage paths against the resource id, and treat "unguessable id" as no protection when another role can read the id.
+
+## 2026-11-09 — Tightening an API contract: test new frontend × new backend before pushing (local release build against a zero-traffic tagged revision), ship the client first
+
+**Context:** item B makes three frontend calls send a bearer and makes the backend reject calls without one.
+**Discovery:** Order matters: backend first breaks every deployed client (3 calls had no token); client first is harmless (an extra header). `_tests/runner/lib/local-serve.ts` serves `frontend/build/web` on :3000 same-origin, proxies `/api/*` to a backend URL (the tag URL of a 0%-traffic revision) and rewrites `/assets/.env` (the CORS allow-list has no localhost), so G5/P12 exercise both new halves before anything is pushed. Then: push → Vercel build → traffic shift → full suite on the real pair. Flutter web caches aggressively, so old tabs see a brief 401 window after the merge; the new plain 401/403 messages make that readable.
+**Impact:** No broken window on staging; the founder's merge carries both commits together.
+**Global Candidate:** Yes — contract-tightening changes: client first (or together), test the pair on a tagged revision, and give old clients a readable error.
+
+## 2026-11-09 — Count what a rule would hit on real data before choosing the backfill for existing rows
+
+**Context:** planning item C (chat cut off 24 h after check-out); the founder proposed backfilling existing guests with `check_out = created_at + 7 days`.
+**Discovery:** Read-only counts: prod 34 guests, 29 older than 8 days, 4 of those messaged in the last 14 days, 1 in the last 3 (staging 109 of 111 older, 0 active). A blind created+7 d would have cut off 29 prod guests the moment the migration ran.
+**Impact:** The founder approved `greatest(created_at, last_message_at) + 7 days` instead; with one uniform backfill there is no need for a "dates confirmed" flag.
+**Global Candidate:** Yes — before any rule that applies to existing rows (expiry, quota, cutoff), run a read-only count of the rows and of the recently active ones it would affect, then pick the backfill.
+
+## 2026-10-15 — One Secret Manager value was shared by both scrapers (staging and prod) and read as `latest`; a key rotation in another project killed Train Now everywhere with HTTP 401
+
+**Context:** the full QA suite failed B1/D8/D9 after the item-D work; they looked like regressions of my change.
+**Discovery:** Not my change: the root cause was `FIRECRAWL_API_KEY` (secret v1, 2026-07-12) returning 401 from Firecrawl directly (reproduced with the secret value, never printed). Both `alfred-scraper-staging` and `alfred-scraper` read the same secret as `latest`, and the founder had rotated that key while working in another project. Adding v2 is not enough: a Cloud Run revision resolves `latest` at start, so each scraper needed a new revision (`gcloud run services update <svc> --revision-suffix=...`) to pick it up. Keys are entered with a hidden-prompt script (`_scripts/set_scraper_firecrawl_key.sh`: strips whitespace, requires the `fc-` prefix, validates against Firecrawl's credit endpoint, then adds the secret version, printing only the length). Old dead version 1 is still enabled.
+**Impact:** A failing E2E on unrelated work: reproduce the failing dependency directly before suspecting your diff. A third-party key shared across environments (and with a dev MCP) is one revoke away from an outage on prod too; give the scraper its own dedicated key and consider pinning secret versions.
+**Global Candidate:** Yes — shared secrets read as `latest` need a revision roll after rotation, and an E2E red after unrelated work is often an expired dependency.
+
+## 2026-10-15 — Gemini 3.x call time is mostly thinking tokens, and re-emitting a whole JSON is what makes a critique slow: cap thinking per call and make the checker return edits, then gate on a real-data comparison
+
+**Context:** Train Now took ~110 s; stage timing showed the merge step (~61 s) as the bottleneck; scraper phases were measured first with `TIMING` log lines.
+**Discovery:** In the freeform merge 5.8-7.7k thinking tokens vs 3.6-5.5k output tokens; the grounding critique re-emitted the full ~4.6k-token output (22-30 s). Measured per variant on 3 real properties (9 runs each): freeform at thinking MINIMAL 20 s vs 42 s default with number recall 0.937 vs 0.921 (LOW lost recall, 0.881); critique as edits-only at LOW 9 s vs 30 s, 27/27 planted fabrications removed, 0 collateral. The same MINIMAL on the full-rewrite critique damaged 6/787 real values, so the variant has to be judged per call, not per model. Final check on the real `run_merger`, old module (`git show HEAD:...`) against the new one: median 82 s -> 22 s, recall equal within noise, one low-value detail lost (2/3 old vs 0/3 new). Scraper: structuring and photo phase 1 are independent, running them in parallel cut 45 -> ~25 s; Flash-Lite for photos (~5 s) and for structuring (dropped facts) were rejected for quality. Applying LLM edits safely: map shown paths to key tuples in code, reject unknown or ambiguous paths (a key containing `.`), allow only shrinking a string or deleting a value.
+**Impact:** For slow Gemini steps, first time each call, then lower thinking and shrink the output; keep every shipped variant behind a planted-error and recall comparison on real data. Per-run variance is large (a vision call spiked to 50 s), so use medians over several runs.
+**Global Candidate:** Yes — thinking-token budget and edit-style outputs apply to any Gemini 3.x pipeline.
+
+## 2026-10-15 — I scored model output against ambiguous listing text and wrongly blamed Flash-Lite for a "bedroom numbering" error; the founder's own ground truth showed it was right
+
+**Context:** comparing scrape variants on the Bungalow listing.
+**Discovery:** I assumed `bedroom_1` for the two-single-beds room from ambiguous text; the founder said the second room is `bedroom_2`. I had retracted a claim and a queue idea because of it. Related find, same session: the unchanged structuring call drops "Pool/hot tub without a gate or lock" in ~4 of 10 runs (queued).
+**Impact:** Ask the founder for the real facts of a test property before scoring against them (memory `feedback_ask_founder_ground_truth`).
+**Global Candidate:** No — project-specific habit, already a memory.
+
+## 2026-10-15 — Tooling traps in this environment: `Start-Sleep` chains are blocked, WSL needs script files, no `jq`, no Windows Python
+
+**Context:** long background experiments and many WSL calls.
+**Discovery:** A foreground `Start-Sleep` chain is rejected; use a background command plus an `until`/`for ... sleep` loop inside Bash. Inline `wsl bash -lc '...'` breaks on `$()`, `;` and quotes when issued from PowerShell: write a `.sh` file and run `wsl bash -l <path>` (Bash tool cannot see `/tmp`; keep scripts under the project). Do not override `PATH` in those scripts (node tools break); for Flutter use `PATH=/snap/bin:/usr/local/bin:/usr/bin:/bin` and `XDG_RUNTIME_DIR=$HOME/.cache/xdg-runtime`. No `jq` in WSL and no Python on Windows: use WSL `python3` or `backend/venv/bin/python`. Running a module inside `backend/services/` directly needs `PYTHONPATH=backend`. `gcloud logging read` ignores `--freshness` when mixed with `--order=asc` in some cases: pin `timestamp>="..."` in the filter. A `cd` in Git Bash changes the tool's working directory.
+**Impact:** Saves several failed calls per session; recipes also live in `_Context/CONTINUATION_PROMPT_2026-10-15.md`.
+**Global Candidate:** No — environment specifics of this machine.
+
+## 2026-10-14 — An RLS-backed screen cannot tell "empty" from "not yours": zero rows rendered the empty Autopilot defaults for a live emergency; probe with a row that always exists for the owner
+
+**Context:** FIX_VERIFY of QUEUE item D, the escalation alert's "Open full conversation" link (`/chat-live`).
+**Discovery:** Reproduced twice on staging: owner sees the thread, a logged-out viewer sees "No messages yet / Autopilot / Alfred is handling this conversation" because the owner-scoped policies on `guests`/`conversations`/`messages` return 200 with `[]` (no error). The screen had no state for "I could not read this", so defaults looked like facts. The guest row is the right access probe: it exists for every real booking and only the owner can read it, so `maybeSingle() == null` means "not yours or not there" (a guest who hasn't written yet still has the row, plus Alfred's welcome message, so the legit quiet case is not mistaken for no-access). Distinguish a thrown/timed-out read ("couldn't load, retry") from a null row ("no access"); a spinner covers the in-flight gap. A logged-out deep link needs the sign-in screen to land back on the link: `AuthScreen.returnTo` (a widget) replaces the hard `pushReplacement(Dashboard)`; `/host-panel` still has the old behaviour (queued, not fixed). Also: `create_guest` inserts an Alfred welcome message, so no real guest link is ever "No messages yet".
+**Impact:** Any screen fed by RLS-filtered reads needs an explicit access/loading/error state before it renders defaults, especially behind a link sent during an emergency. Test it with the three viewers (owner, logged out, other signed-in host) plus a forced read failure (`page.route` abort once), and check the new scenario FAILS on the old build.
+**Global Candidate:** Yes — the "zero rows is not an error" trap applies to any Supabase/RLS client UI.
+
+## 2026-10-14 — Vercel's GitHub import only shows the default branch, so a folder that exists only on `staging` cannot be picked; the CLI deploys it without touching the repo
+
+**Context:** Putting `landing/site` (exists only on `staging`) on Vercel as a new project; the founder wanted no change to `main`, the default branch or the two existing projects.
+**Discovery:** The import "Root Directory" picker lists the repo tree of `main`, so `landing/` was missing. My first answer (change GitHub's default branch to `staging`, import, change back) was rejected by the founder as needless repo-wide risk; the better route existed all along: `npx vercel@latest login` (device URL + code, founder approves in the browser, read from the background output file), then `vercel link --yes --project <name>` and `vercel deploy --yes` from the folder. The first deploy of a project becomes production by itself. Auto-mode blocks `--prod` and the first backend deploy until the founder says so explicitly in chat. The CLI writes `.vercel/` and `.env.local` (OIDC token) into the folder: add a `.gitignore` with both. The project is not Git-connected, so pushes do not update it. Vercel clean URLs 308 `/page.html` to `/page`.
+**Impact:** For a static folder on a non-default branch offer the CLI route FIRST, and say plainly what it does not touch; do not send the founder through dashboard steps I can run myself. Verify the live URL in a real browser (accents, Range 206, real cross-origin signup) before reporting it done.
+**Global Candidate:** Yes — any Vercel project whose source folder is not on the default branch.
+
+## 2026-10-14 — Asked "summary first, before executing", I wrote a summary and kept executing in the same turn; and I called "Entrenar ahora" a real app label without checking (the app UI is English)
+
+**Context:** Start of the landing session and the copy pass.
+**Discovery:** The founder's instruction to give a concise summary and confirm we were aligned BEFORE running anything was met with a summary plus immediate tool calls (edits, a screenshot run, a long detector run). They had to repeat it mid-turn. Separately I rejected a model suggestion with the reason "it is the real button name in the app"; a grep of `frontend/lib` showed the app has no Spanish at all ("Train Now", "Autopilot", "Intervene"), so the claim was false (the decision itself, keep the term, stood on other grounds).
+**Impact:** When the user asks for a checkpoint before acting, stop after the checkpoint and wait for their reply, however clear the next step looks. Check a claim about another part of the product with a grep before using it as a reason (existing memory `feedback_verify_before_stating`). The landing's Spanish terms (En automático, Piloto automático, Entrenar ahora, Entra) are the seed glossary for the app's later Spanish.
+**Global Candidate:** No — behavioural, already covered by memory (`feedback_verify_before_stating`, `feedback_collaborative_advisory_stance`).
+
+## 2026-10-05 — A Cloud Run service template can still carry a deliberately broken test env var from an earlier zero-traffic revision; a plain `gcloud run deploy` would have shipped it
+
+**Context:** Deploying the waitlist backend to staging (`alfred-backend-staging`).
+**Discovery:** The 2026-10-02 failure test (broken `SENDGRID_API_KEY` on tagged revision `00048-yis`, traffic left pinned to `00047-7rc`) left the SERVICE TEMPLATE with a 20-char key that does not start with `SG.`. `gcloud run deploy --source` copies the template, so the new revision would have inherited the broken key and every email (host alerts and the new confirmation) would have failed with 502. Also: with traffic pinned to a named revision the new revision serves 0% until moved by hand, and `status.latestReadyRevisionName` still named the broken `00048` revision, so `--to-latest` would have been wrong.
+**Impact:** Before a staging deploy: diff the live revision's env against the service template (names, and shape checks like length/prefix, never print values); pass the real value from the live revision in-process via `--update-env-vars` (script file, not nested quotes); tag the new revision and test it on its own URL; move traffic with `--to-revisions=<new>=100`; remove the tag; re-check key shape on the new revision. Scripts: `gc_deploy.sh`, `gc_traffic.sh`, `gc_shift.sh` in that session's scratchpad (recipe is in the continuation file).
+**Global Candidate:** Yes — any Cloud Run project that tests failure paths with tagged zero-traffic revisions.
+
+## 2026-10-05 — The scroll "glitches" (arch still, key-door still flashing, pixel/sharp pumping) were deterministic layering bugs, not video-seek blanks; the answer came from stepping the pinned timeline, not from theorising about the browser
+
+**Context:** Landing v4.1/v4.2 (pacing retime); three rounds of "fixes" (canvas frame buffer, 1080p re-encode) did nothing and I twice claimed a fix without measuring.
+**Discovery:** Setting the pinned GSAP timeline directly in small steps (`ScrollTrigger.getAll().find(s=>s.pin).animation.time(u,false)`), grabbing small screenshots and flagging A-B-A excursions (cream flare/flood excluded) reproduced exactly the founder's two flashes on v4.2 (u 2.48-2.54 and 16.60-16.64) and 0 on v4. Causes: `.story.is-scrub .shot{isolation:auto}` (to put cards above the clip) made shots stop being stacking contexts while two shots were visible for 0.25 screens, and a 0.2-screen gap showed the sharp still between two soft clips. Fix: no gap, the next clip fades in OVER the previous (which stays opaque), exactly one shot visible at a time: 0 real events at 1280x720, 1440x900, 1920x1080.
+**Impact:** For scroll-scrubbed pages build a deterministic detector first and claim a fix only at measured zero; reproduce with the page's own state before blaming browser behaviour. Detector recipe is in the continuation file (`exc.js`, `audit.js`, `at.js` in the scratchpad).
+**Global Candidate:** Yes — GSAP/ScrollTrigger pinned timelines with layered media.
+
+## 2026-10-05 — A 12 fps AVIF frame sequence passed every headless metric (3.6 MB, zero blank frames, identical seams, 99% exact frames under CPU throttle) and the founder still rejected it by eye as stop-motion and blurry
+
+**Context:** Exploring "video to stills on a canvas" as the fix for the scrub glitches and the 18 MB weight.
+**Discovery:** AVIF 1280x720 crf38-40 at 12 fps with blended frames measured great (total 3.2-3.6 MB, decode 4-6 ms, SSIM about 0.95-0.97), yet in the founder's browser it looked low-res and like stop motion. The committed 720p `-g 8` mp4 set (about 5 MB) looked better and stays.
+**Impact:** For media-quality decisions put the real thing in the founder's hands early (an artifact link) before building the integration; metrics do not predict taste. Do not propose frame sequences again unless at higher fps/resolution inside a weight budget he accepts.
+**Global Candidate:** No — a taste decision for this brand (the process point is generic but already in memory).
+
+## 2026-10-05 — A standalone page needs its own doctype, charset and viewport (artifact previews got them from the publisher), and a naive local server hides or creates bugs (no charset header, no HTTP Range for video)
+
+**Context:** First real-browser test of `landing/site` by the founder served by `python3 -m http.server`.
+**Discovery:** Accents rendered as "sesiÃ³n"/"Â¿CuÃ¡ntas": the page has no `<!doctype html>`, no `<meta charset>`, no viewport meta; my Playwright scenario's own server sent `charset=utf-8`, so every headless check passed. The scroll video also did not play there, likely because that server does not support HTTP Range (`<video>` cannot seek). The success card also left the "Pide tu lugar / Déjanos tu correo" intro above it.
+**Impact:** Assert document basics (doctype, charset, viewport) in the scenario; test through the host a visitor gets (Vercel or a Range-capable server); do a real-browser look before calling a page done. Logged as one red item in `QUEUE.md`.
+**Global Candidate:** Yes — any static page developed first as an artifact preview.
+
+## 2026-10-02 — RLS is row-level only: a consent/gate column enforced just in the backend is bypassable with a free account
+
+**Context:** Adding a confirmation step (double opt-in) before host escalation alerts go to an e-mail address. The obvious design was "backend endpoint stores the address as pending; the confirm link flips the flag".
+**Discovery:** `host_profiles` has an owner-only UPDATE policy (`id = auth.uid()`) and `authenticated` holds UPDATE on every column, so any logged-in host can PATCH `notification_email` / `escalation_email_enabled` / the unsubscribe token straight through the REST API — never touching the backend. Reproduced live on staging (the write was accepted) before designing the fix; the alert sender only checks those three columns, so the gate would have been decorative. Fix: a BEFORE INSERT/UPDATE trigger that keeps the old values when `current_user in ('authenticated','anon')` (backend = `service_role`, SQL editor/migrations = `postgres`, both pass), plus storing only a hash of the confirmation token because the host can also *read* their own row.
+**Impact:** For any column that gates an outbound or privileged action, ask "can the row's owner write/read this directly through PostgREST?" — row policies don't protect columns. Prefer a trigger over enumerating column grants (the app legitimately writes many other columns of the same row). Secrets the owner must not know (confirm tokens) go in as hashes, since owner-readable rows leak raw values.
+**Global Candidate:** Yes — any AG project with RLS where a user owns a row that also carries gating state.
+
+---
+
+## 2026-10-02 — FIX_VERIFY Step 0 means reproducing, and reading the protocol file first; my "verified facts" were code reads
+
+**Context:** Starting the continuation prompt's three items. I answered Step 1 ("write back what you understood") with findings from reading code/grants, without having opened `FIX_VERIFY_PROTOCOL.md` (the prompt's own Step 0 list) — the founder had to ask whether I was applying it.
+**Discovery:** Once I actually reproduced against staging with throwaway data (QA host row, throwaway properties, restore + soft-delete afterwards), the picture changed in two places the code-read had missed or understated: the direct-REST write bypass of any backend-only gate, and `/api/ingest` overwriting another property's name and starting a run with only its UUID. Each was a hypothesis until a probe ran it twice.
+**Impact:** At the start of any FIX_VERIFY item: read the protocol file, then label each claim "reproduced" vs "read from code" and only call the former a fact. Probe scripts that must not leak values print booleans/lengths, guard on the staging project ref, and clean up in `finally`.
+**Global Candidate:** No — process point for this project's protocol (already enforced mechanically by `wrap_up.sh`).
+
+---
+
+## 2026-10-02 — Pre-commit UI testing without a push: serve the release build locally and proxy `/api` to staging; force failure paths with a zero-traffic tagged revision
+
+**Context:** Verifying a Flutter change with Playwright before committing, when Vercel only builds on a pushed branch and the staging backend's CORS allow-list (`FRONTEND_URL`) has no localhost.
+**Discovery:** (1) `flutter build web --pwa-strategy=none --release`, then a ~40-line Node server that serves `build/web` and forwards `/api/*` to the staging backend on the same origin — it also rewrites `assets/.env` on the fly so the app calls the local origin; the on-disk build stays untouched. Run the suite with `STAGING_FRONTEND_URL=http://localhost:3000` (dotenv won't override an already-set env var). Supabase itself allows any origin. (2) A path that only fails with a broken dependency (e.g. SendGrid down) can be exercised for real with `gcloud run services update … --no-traffic --tag=<x> --update-env-vars=KEY=bad`, hitting the tag URL, then `update-traffic --remove-tags=<x>`; live traffic stays pinned to the good revision throughout. (3) Reserved `.invalid` addresses make a safe test seam. (4) The vision judge false-FAILed twice on expectations phrased as negations ("the X text is gone") and on states that legitimately differ from my assumption — look at the screenshot yourself, and phrase judge expectations as positive content.
+**Impact:** Reuse (1)–(4) instead of pushing WIP just to get a preview. After (2), `gcloud run deploy` later re-points traffic to its new revision as usual.
+**Global Candidate:** Yes — Flutter-web + Cloud Run + Playwright projects.
+
+---
+
+## 2026-10-02 — Auto mode's "Production Reads" block applies even to read-only prod MCP queries, and a chat "yes" does not clear it
+
+**Context:** Needed one `count(*)` on prod `host_profiles` to size the re-confirmation of already-enabled addresses.
+**Discovery:** The auto-mode classifier denied a plain SELECT through the prod Supabase MCP twice, including after the founder said "yes" in chat; switching Claude Code to accept-edits mode let the same read run. (Writes to prod were previously cleared by an explicit chat instruction — reads are classified separately.)
+**Impact:** If a prod read is needed, say so up front and ask the founder to change the permission mode or run the query themselves; don't try workarounds.
+**Global Candidate:** No — Claude Code harness behaviour, project-specific wording.
+
+---
+
 ## 2026-10-02 — "The ID is unguessable" is not a defence when RLS shows that ID to a lower-trust user (and I called it one before checking)
 
 **Context:** After the G5 probes found endpoints (`merge`, `resolve`, `add-knowledge`, `query-knowledge`, `ingest`) with no auth gate, I told the founder the only protection was that property UUIDs are unguessable and the risk was "someone burning Gemini calls".
@@ -1094,3 +1344,121 @@ needs WSL's own SSH identity — worth stating explicitly rather than leaving "g
 WSL-only tool, since that overstates the restriction and undersells why push specifically fails.
 
 ---
+
+## 2026-10-02 — The public name collided with a same-category product only after much direction work; name clearance must be the first gate
+**Context:** Mayordommo brand + landing proof of concept (first run of `BRAND_IDENTITY_PROTOCOL.md`). The working name "Always Alfred" was already driving the first palette and logo ideas.
+**Discovery:** A Firecrawl name check, run only at the smoke-test stage, found Alfred Hospitality AI (alfredco.host / alfredhospitalityai.com): same category, same function. The public brand pivoted (Alfred stays the in-product butler persona; public name Mayordommo). Domain (RDAP), USPTO (Justia) and IMPI (MARCia, automatable with Playwright) checks then took minutes.
+**Impact:** Protocol v1.1 now has a name-clearance gate before any logo or image spend. A trademark attorney check is still deferred and is required before launch, filing or scaled paid assets.
+**Global Candidate:** Yes — already encoded in `BRAND_IDENTITY_PROTOCOL.md` v1.1 (Initialization item 5).
+
+---
+
+## 2026-10-02 — The palette lock forgot semantic states (emergency red) and needs a separate light-theme treatment
+**Context:** Five artifact rounds locked the palette and logo; after the lock the founder noticed there was no colour for urgent or failed states.
+**Discovery:** A Step 3 lock that lists only brand colours misses success/warning/danger/info. The red then took three rounds (rose/scarlet/garnet read "watermelon"; earthy terracotta variants; Óxido `#DB6D63` / `#A6382E` chosen). Light-theme lessons from the same rounds: gold fails contrast as text on bone (use a gold chip with dark text, never brass or ochre text); a purple glow looks dirty on light surfaces (use hairline outlines); the logo arch follows the text colour, not the brand purple.
+**Impact:** In the full run, lock semantic states and both themes up front, contrast-checked, with a one-line meaning for every colour in `palette.md`.
+**Global Candidate:** Yes — proposed Step 3 checklist tweak for `BRAND_IDENTITY_PROTOCOL.md`.
+
+---
+
+## 2026-10-02 — Image models do not control type weight, hex text or multi-change edits; fix those outside the model
+**Context:** Brand concept board (Nano Banana Pro) and a v2 edit pass that attached the v1 board as a reference.
+**Discovery:** v2 ignored "make the wordmark bolder" and "leave a gap under the reflection", regressed the panel the founder loved (the embossed arch lost its ink), and mistyped a swatch hex (#BCABD5 instead of #BCA9D5). Single-asset prompts follow exclusions and composition far better than a sheet edit; a locked logo passed as a reference PNG was reproduced faithfully; palette adherence has to be checked by sampling pixels, not by eye.
+**Impact:** Wordmark, tagline and any hex or label text are real type in code (previewed in a free local type study); fixes go through single-asset prompts; QA samples colours (median tone, light-source hue, share of red pixels).
+**Global Candidate:** Yes.
+
+---
+
+## 2026-10-02 — Vertex ADC image generation facts (Nano Banana Pro) and the cost shape
+**Context:** First paid image generation for the project; the root `.env` Gemini key returned 429 on generation although listing models worked.
+**Discovery:** (1) Use Vertex ADC (`genai.Client(vertexai=True, project=<proj>, location="global")`, model `gemini-3-pro-image`; the `-preview` alias 404s on Vertex); gcloud's default project here is `reflip-mvp`, so pass the Alfred project and `x-goog-user-project` on REST calls. (2) Smoke tests must really generate, not just list models: two API keys had different quota. (3) 1K and 2K cost the same ($0.134 per image, 4K $0.24, per the Google Cloud pricing page), so a low-resolution draft pass saves nothing; for look development generate ONE contact sheet of all shots (about $0.13). (4) A burst of 8-9 sequential 2K generations hit `429 RESOURCE_EXHAUSTED`; retrying after 1-2 minutes worked and the failed calls produced no image.
+**Impact:** Full run: Vertex ADC engine, contact-sheet draft first, sequential generation with backoff, the approved anchor image attached as a reference to every asset.
+**Global Candidate:** Yes.
+
+---
+
+## 2026-10-02 — OpenRouter Qwen/GLM flash models burn their whole token budget on hidden reasoning unless it is disabled
+**Context:** Cheap-model bake-off ($0.007 total) for copy drafts and screenshot critique.
+**Discovery:** Qwen flash models returned empty content at normal token limits until `reasoning:{enabled:false}`; GLM-5.3-flash rejects that parameter (HTTP 400). Best by task: `openai/gpt-6-luna` for copy and strategy drafts, `qwen/qwen3.8-flash` for screenshot critique, `qwen/qwen3.7-flash` as the cheapest first pass.
+**Impact:** Pass `reasoning:{enabled:false}` for Qwen, skip GLM for text, premium work stays on the Claude account, and Claude always judges the delegated output.
+**Global Candidate:** Yes.
+
+---
+
+## 2026-10-02 — PowerShell `wsl bash -lc '...;...'` splits on semicolons
+**Context:** Running multi-command shell snippets from the PowerShell tool.
+**Discovery:** PowerShell splits the command at `;` before WSL sees it, so the second half runs in the wrong shell. Writing the commands to a script file and running `wsl bash -l /mnt/c/.../script.sh` is reliable (files made with the Write tool are not executable, so call them with `bash`).
+**Impact:** All multi-step WSL work in this session used script files in the scratchpad.
+**Global Candidate:** Yes.
+
+---
+
+## 2026-10-04 — AI design tools (Stitch, Claude Design) are layout references only: they invent claims and demote assets
+**Context:** Side test of Google Stitch and Claude Design with the same Spanish landing brief, `DESIGN.md` and photos.
+**Discovery:** Stitch gave the richer structure and the best chat-demo flow but invented marketing claims ("24/7", "training in under 40 s", "native PMS integration", "active in 14 haciendas", a fake property card) that break our voice rules, and demoted the hero photo to a gradient. Claude Design stayed faithful (exact copy, our photo full-bleed) but thin. DesignSync is restricted to the user-started `/design-sync` skill, so the brief is pasted by hand. Flows: Claude Design "Create here" takes assets (no .md upload; paste the text into the notes box); Stitch "Empieza usando tu diseño" builds a design system first and the page prompt comes second.
+**Impact:** Use them for section structure and component ideas only; all copy and claims come from us; check any export for invented claims before borrowing anything.
+**Global Candidate:** Yes — belongs in `PREMIUM_LANDING_PAGE.md` Step 3.5.
+
+---
+
+## 2026-10-04 — Screen typeface candidates against the intended taste skill's banned and overused fonts before the type study
+**Context:** Brand amendment after the brand protocol closed; the founder found the locked serif (Cormorant Garamond) too generic, so a type study of eight faces was built.
+**Discovery:** `taste-skill` (the planned primary skill for the landing build) bans Fraunces and Instrument Serif by name as AI-favourite display serifs, lists Cormorant Garamond in its "rotate" pool, and discourages serifs by default unless the brand is genuinely luxury/heritage and the choice can be justified. Two of my eight candidates were already ruled out, and the founder's favourite (Fraunces) had to be argued against after the fact. Marcellus (single weight, no bold or italic) won; it needs `font-synthesis: none` and hierarchy from size, case and spacing.
+**Impact:** Build the candidate list after reading the taste skill's typography rules, and note single-weight faces in the study. The brand protocol's typography step could say this explicitly (suggested, not applied).
+**Global Candidate:** Yes — suggested one-line addition to `BRAND_IDENTITY_PROTOCOL.md` Step 3.4.
+
+---
+
+## 2026-10-04 — Veo first/last frames are conditioning, not a lock: measure it and repair the seams on the page
+**Context:** Four chained Veo 3.1 transition clips (still to still) for the Mayordommo landing, the same image used as one clip's last frame and the next clip's first frame.
+**Discovery:** Per-frame SSIM against the supplied stills: first frames 0.93-0.99, last frames only 0.73-0.94, with the best match about 0.25-0.4 s before the last frame (Veo keeps drifting). Seams therefore glitched (a cup mid-lift at the end of one clip, at rest at the start of the next). Prompts with "do not open / do not turn" planted the very actions to avoid, and an ambiguous start frame (key already in the lock, door ajar) made Veo invent "insert, wiggle, pull out". Two regeneration rounds (about $6) made it worse; the fix that worked cost $0: stop each clip about 0.25 s early, hold on the exact still, 0.2 s crossfade, a cream CSS flare over the ghost moments, and swap to an existing take. Same prompt and seed at Lite 720p vs 1080p gave a near-identical shot (SSIM 0.97 once, 0.92 once), so iterate cheap and render the approved seed once.
+**Impact:** Measure joins with `ffmpeg ssim` before showing clips; write start/end stills whose states are physically reachable; describe the action positively; repair on the page before regenerating.
+**Global Candidate:** Yes — belongs in `PREMIUM_LANDING_PAGE.md` motion step.
+
+---
+
+## 2026-10-04 — When the founder says "redo from scratch", ask what stays; do not regenerate parts they liked
+**Context:** Veo clip review rounds; the founder had said clips 1-4 were "great except three things", then asked for a rewrite "with the proper description".
+**Discovery:** I regenerated every clip, lost the arch zoom they loved, introduced new glitches and spent about $6 before they said "maybe the very first try was the best". Each earlier iteration was still on disk, so going back and repairing the praised one was free.
+**Impact:** Keep every iteration labelled on disk, state what stays untouched before spending, fix only the named defects, cap spend per round and reject bad takes frame by frame before showing them. Saved as memory `feedback_dont_regenerate_what_works`.
+**Global Candidate:** Yes — behavioural, belongs with the collaboration rules.
+
+---
+
+## 2026-10-04 — Vertex Veo facts for our project (verified by running them)
+**Context:** First use of Veo on Vertex (`google-genai` 2.8, `vertexai=True`, project `alfred-prod-502215`, `us-central1`, ADC token fetched in-process).
+**Discovery:** `veo-3.1-fast-generate-001` and `veo-3.1-lite-generate-001` both accept a first frame plus `last_frame` at 1080p and 6 s (the Gemini API docs say 1080p needs 8 s; Vertex did not). At most 4 concurrent requests, the 5th returns 429 `RESOURCE_EXHAUSTED` and is not billed. List prices per clip of 6 s (confirm in billing): Lite 720p $0.18, Lite 1080p $0.30, Fast 720p $0.48, Fast 1080p $0.60. Model Garden for this project lists managed video generation = Veo only (2.0, 3.0, 3.0 Fast, 3.1, 3.1 Fast, 3.1 Lite); CogVideoX and Wan 2.1/2.2 exist only as self-deployed GPU endpoints; Kling, Runway, Luma, Seedance and Sora are not on Vertex. Veo upscaling (1080p/4K) was announced April 2026 as private preview, unconfirmed for us.
+**Impact:** Use Lite 720p for drafts, same seed at 1080p for the final, run at most 4 at a time, never print the token.
+**Global Candidate:** Yes.
+
+---
+
+## 2026-10-04 — Tool gotchas: Git Bash rewrites `/mnt/c/...` in `wsl bash`, and a Bash `cd` moved the session's working directory
+**Context:** Running scratchpad scripts in WSL from the Bash and PowerShell tools during the landing build.
+**Discovery:** In the Bash tool (Git Bash) `wsl bash /mnt/c/...script.sh` is path-converted to `C:/Program Files/Git/mnt/c/...` and fails; the PowerShell tool passes it through. A stray `cd /tmp` in the Bash tool changed the session's primary working directory to `/tmp`, so relative Artifact `file_path` and `root` arguments stopped resolving. Headless Playwright Chromium in this environment played H.264 mp4 (not needed to test with webm).
+**Impact:** Run WSL script files from the PowerShell tool, use absolute UNC paths for Artifact publishes, and `Set-Location` back to the project after any directory change.
+**Global Candidate:** Yes.
+
+---
+
+## 2026-10-05 — Hero overlay clipped on wide windows: place from the window box, not from the image's floor line
+**Context:** The pixel butler stood in a lit doorway inside an arch-shaped clip window over a cover-fit photo; the founder saw his feet cut off.
+**Discovery:** The photo's floor line was computed from the cover-fit image only. On wide viewports (aspect above 16:9, such as 1920x950) the cover crop pushed the floor below the window's bottom clip (88% of the stage) and the 1.06 zoom pushed it further; on ultrawide the fixed 560 px window also cropped the arch because the doorway sits at 0.75 of the width.
+**Impact:** Choose the vertical object-position so the threshold sits inside the window, clamp the feet above the window's bottom edge, and centre the window on the doorway; verify with a script that compares the sprite's bounding box with the window box at 1280x720, 1440x900, 1920x1080, 1920x950, 2560x1080, 1366x657, 1024x768 and 3440x1440 (all pass).
+**Global Candidate:** No — specific to this layout.
+
+---
+
+## 2026-12-04 — gcloud billing commands hang without --quiet; bq needs gcloud on PATH; billing export can't split features
+**Context:** Proposing a GCP spend cap for the launch sprint (ROADMAP A8) from real spend data.
+**Discovery:** `gcloud billing budgets list` hung over 120 s from `wsl bash -lc` (an interactive prompt, likely the API-enable question); with `timeout 40 ... --quiet </dev/null` it returns. `bq ls` fails with "'gcloud' not found" unless `/home/santoskoy/google-cloud-sdk/bin` is on PATH, even when called by absolute path. No billing export existed, so no real spend figures were readable from the CLI. The founder also rejected a cap built from estimates: measure first. A billing export only splits by service/SKU, not by feature (training vs guest chat share one project), so per-feature cost needs our own token logging (A6).
+**Impact:** Run gcloud billing/budget commands with `--quiet </dev/null` and a `timeout`; prefix bq with `PATH=/home/santoskoy/google-cloud-sdk/bin:$PATH`. Cost questions: billing export for totals, per-call token logging for per-feature cost; never present an estimate as the basis for a money decision.
+**Global Candidate:** Yes — the gcloud/bq invocation applies to every project on this machine.
+
+---
+
+## 2026-12-08 — Test fakes keyed on the deployed backend URL wrote real staging data; wsl.exe expands $vars before bash -lc
+**Context:** B3 brand theme screenshots (local release build via `local-serve.ts`) and orchestrator test runs.
+**Discovery:** (1) Playwright fakes matched `env.stagingBackend`, but the local-serve build calls `localhost /api`, so nothing was faked: ~16 real ingest runs, 4 guests, Telegram link codes and an alert-email request hit staging, and the QA host's `notification_email` had to be cleared by SQL. Match fakes on `**/api/**`. (2) `wsl bash -lc '... $t ...'` from Git Bash or PowerShell: wsl.exe expands `$t` (empty) before bash sees it, so loops ran with empty names and "passed" silently. Write the loop in a script file run from PowerShell, or spell each command out. (3) A scenario without an `import.meta.url` main block (e.g. B1) exits 0 doing nothing when run directly: check the output shows `[id] PASS`, never trust the exit code alone. (4) Gemini can wrap a JSON object in a one-element list; `_parse_json_response` now unwraps it (Sentry ALFRED-BACKEND-A broke Train Now on staging).
+**Impact:** fakes on `**/api/**`; script files for loops; read the PASS line; one parse point for every merge JSON.
+**Global Candidate:** Yes — (2) and (3) apply to every WSL project.

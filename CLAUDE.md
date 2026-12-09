@@ -296,6 +296,12 @@ trailer is present without a real `Verified:` line or, for a frontend change, a 
 changed file under `_tests/runner/scenarios/`. Optional, not the silent default for every fix —
 read the file itself for the full sequence and why it exists.
 
+### Orchestrator Protocol (opt-in, multi-session work)
+When the founder says "orchestrate this" (or names the protocol), follow
+`_protocols/ORCHESTRATOR_PROTOCOL.md` plus this project's overlay `ORCHESTRATOR_PROTOCOL_INGESTOR.md`: an Opus main
+session plans, reviews, deploys and commits; Sonnet step sessions run handoffs and report via SendMessage.
+Normal single-session mode stays the default for chats and small fixes; "normal mode" ends it.
+
 ### Promotion rule, deploy reality, and everything else pre-merge
 Moved to `MERGE_TO_MAIN_PROTOCOL.md` (project root) — the full checklist to run before every
 `staging → main` merge, plus what actually needs a manual step afterward (prod Cloud Run does not

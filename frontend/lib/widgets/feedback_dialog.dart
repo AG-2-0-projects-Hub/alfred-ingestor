@@ -72,7 +72,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text("Couldn't send feedback: $e"),
+            content: Text("Couldn't send feedback: $e", style: context.onFillStyle),
             backgroundColor: context.palette.danger,
           ),
         );
@@ -92,7 +92,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
         title: const Text('Thanks — got it ✨'),
         content: Text(
           "Your feedback is in. I'll review it and we'll sort out a fix together.",
-          style: GoogleFonts.inter(fontSize: 14, color: palette.textSecondary),
+          style: GoogleFonts.manrope(fontSize: 14, color: palette.textSecondary),
         ),
         actions: [
           FilledButton(
@@ -117,7 +117,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
             Text(
               'Spotted a bug or have an idea? Tell me anything — it goes straight to the team.',
               style:
-                  GoogleFonts.inter(fontSize: 13, color: palette.textSecondary),
+                  GoogleFonts.manrope(fontSize: 13, color: palette.textSecondary),
             ),
             const SizedBox(height: 16),
             Wrap(
@@ -160,11 +160,11 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
               ? null
               : _send,
           child: _loading
-              ? const SizedBox(
+              ? SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2.5, color: Colors.white),
+                      strokeWidth: 2.5, color: context.palette.textMuted),
                 )
               : const Text('Send'),
         ),

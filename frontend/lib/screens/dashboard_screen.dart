@@ -22,7 +22,10 @@ import '../widgets/host_settings_dialog.dart';
 import '../widgets/welcome_walkthrough_dialog.dart';
 import '../services/push_notification_service.dart';
 import '../services/api_client.dart';
+import '../utils/guest_state.dart';
+import '../utils/property_phase.dart';
 import '../utils/walkthrough_prefs.dart';
+import '../widgets/alfred_writing.dart';
 import 'auth_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -38,8 +41,13 @@ class _DashboardScreenState extends State<DashboardScreen>
   Map<String, bool> _hasEscalation = {};
   Map<String, bool> _hasEmergency = {};
   Map<String, List<Map<String, dynamic>>> _conversationPreviews = {};
-  Map<String, String> _guestNamesByBooking = {};
+  // booking_id -> guests row (name + stay dates), for the pills and card states.
+  Map<String, Map<String, dynamic>> _guestsByBooking = {};
   bool _loading = true;
+  // True once one property load has succeeded. Until then an empty list means
+  // "we don't know", never "this host has no properties".
+  bool _loadedOnce = false;
+  static const _loadTimeout = Duration(seconds: 20);
 
   // Host impact stats (get_host_stats RPC). Null until first load.
   Map<String, dynamic>? _hostStats;
@@ -61,8 +69,6 @@ class _DashboardScreenState extends State<DashboardScreen>
   // _showStep0Hint below.
   bool _settingsWalkthroughSeen = false;
   bool _guestLinkWalkthroughSeen = true;
-
-  static const _readyStatuses = {'Trained', 'Active', 'Resolved', 'Merged'};
 
   StreamSubscription? _convStreamSub;
   StreamSubscription? _guestStreamSub;
@@ -118,12 +124,10 @@ class _DashboardScreenState extends State<DashboardScreen>
     _loadWalkthroughSeenIds();
     _loadProperties().then((_) {
       if (!mounted) return;
-      _maybeShowWelcomeModal();
-      _subscribeRealtime();
       // Safety net: Supabase free-tier realtime can lag or silently drop
       // updates to low-traffic tables (conversations, properties). A short
       // silent re-fetch closes any gap the streams miss, without the spinner
-      // flash the old 30s reload caused.
+      // flash the old 30s reload caused. It also retries a failed first load.
       _silentRefreshTimer = Timer.periodic(const Duration(seconds: 10), (_) {
         if (mounted) _loadProperties(silent: true);
       });
@@ -163,35 +167,38 @@ class _DashboardScreenState extends State<DashboardScreen>
           .select(
               'id, name, status, airbnb_url, created_at, master_json, file_fingerprints, Conflict_status, ingest_heartbeat_at, scrape_retry')
           .isFilter('deleted_at', null)
-          .order('created_at', ascending: false);
+          .order('created_at', ascending: false)
+          .timeout(_loadTimeout);
 
       final properties = List<Map<String, dynamic>>.from(data);
 
       Map<String, bool> hasEscalation = {};
       Map<String, bool> hasEmergency = {};
       Map<String, List<Map<String, dynamic>>> previews = {};
-      Map<String, String> guestNames = {};
+      Map<String, Map<String, dynamic>> guestNames = {};
       if (properties.isNotEmpty) {
         final ids = properties.map((p) => p['id'] as String).toList();
         final guests = await Supabase.instance.client
             .from('guests')
-            .select('property_id, booking_id, name')
-            .inFilter('property_id', ids);
+            .select(
+                'property_id, booking_id, name, check_in, check_out, stay_timezone')
+            .inFilter('property_id', ids)
+            .timeout(_loadTimeout);
         for (final g in guests) {
           final bid = g['booking_id'] as String?;
-          if (bid != null) {
-            guestNames[bid] = g['name'] as String? ?? 'Guest';
-          }
+          if (bid != null) guestNames[bid] = Map<String, dynamic>.from(g);
         }
         final convRows = await Supabase.instance.client
             .from('conversations')
             .select(
-                'id, property_id, booking_id, mode, requires_attention, escalation_reason, has_guest_message, archived_at')
+                'id, property_id, booking_id, mode, requires_attention, escalation_reason, has_guest_message, last_message_at, archived_at')
             .inFilter('property_id', ids)
             .isFilter('archived_at', null)
-            .order('created_at', ascending: false);
+            .order('created_at', ascending: false)
+            .timeout(_loadTimeout);
 
         _processConversations(convRows, guestNames, hasEscalation, hasEmergency, previews);
+        await _catchUpActivity(convRows);
       }
 
       // 2026-09-18: run the same "did a job just finish" edge-detection here,
@@ -211,13 +218,21 @@ class _DashboardScreenState extends State<DashboardScreen>
       _checkTrainingCompletion(properties, skipIds: announced);
 
       if (mounted) {
+        final first = !_loadedOnce;
         setState(() {
           _properties = properties;
           _hasEscalation = hasEscalation;
           _hasEmergency = hasEmergency;
           _conversationPreviews = previews;
-          _guestNamesByBooking = guestNames;
+          _guestsByBooking = guestNames;
+          _loadedOnce = true;
         });
+        // The first success can come from "Try again" or the silent timer,
+        // so what depends on it lives here and not in initState.
+        if (first) {
+          _subscribeRealtime();
+          _maybeShowWelcomeModal();
+        }
         // Piggybacks on this call's existing cadence (initial load, the 10s
         // silent timer, post-chat-resolve refresh) instead of threading a
         // refresh callback through every possible Guest Link/Host Chat entry
@@ -227,11 +242,15 @@ class _DashboardScreenState extends State<DashboardScreen>
         _loadWalkthroughSeenIds();
       }
     } catch (e) {
-      // Silent refreshes must not surface SnackBar errors — they fire every
-      // 10s in the background and the user can't act on them.
-      if (mounted && !silent) {
+      debugPrint('Failed to load properties: $e');
+      // Before the first success the body itself shows the error. Silent
+      // refreshes must not surface SnackBar errors — they fire every 10s in
+      // the background and the user can't act on them.
+      if (mounted && !silent && _loadedOnce) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load properties: $e')),
+          const SnackBar(
+              content: Text(
+                  "We couldn't refresh your properties. Check your connection.")),
         );
       }
     } finally {
@@ -239,9 +258,36 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
+  // Poll leg of the 30 s "Alfred is active" window: the last two minutes of
+  // guest/Alfred messages in the shown conversations. Covers opening the page
+  // mid-conversation and a dropped realtime event. Silent on failure: the
+  // pill then just falls back to its stay/messaged colour.
+  Future<void> _catchUpActivity(List<dynamic> convRows) async {
+    try {
+      final ids = [
+        for (final c in convRows)
+          if (c['archived_at'] == null) c['id'] as String,
+      ];
+      if (ids.isEmpty) return;
+      final since = DateTime.now()
+          .toUtc()
+          .subtract(AlfredActivity.catchUpAge)
+          .toIso8601String();
+      final rows = await Supabase.instance.client
+          .from('messages')
+          .select('conversation_id, sender_type, created_at')
+          .inFilter('conversation_id', ids)
+          .inFilter('sender_type', ['guest', 'ai'])
+          .gte('created_at', since)
+          .timeout(_loadTimeout);
+      AlfredActivity.instance
+          .catchUp(List<Map<String, dynamic>>.from(rows));
+    } catch (_) {}
+  }
+
   void _processConversations(
     List<dynamic> convRows,
-    Map<String, String> guestNames,
+    Map<String, Map<String, dynamic>> guests,
     Map<String, bool> esc,
     Map<String, bool> emer,
     Map<String, List<Map<String, dynamic>>> previews,
@@ -260,21 +306,18 @@ class _DashboardScreenState extends State<DashboardScreen>
           emer[pid] = true;
         }
       }
-      final merged = <String, dynamic>{...c, 'guestName': guestNames[bid] ?? 'Guest'};
+      final merged = <String, dynamic>{
+        ...withStay(Map<String, dynamic>.from(c), guests[bid]),
+        'guestName': guests[bid]?['name'] as String? ?? 'Guest',
+      };
       previews[pid] = [...(previews[pid] ?? []), merged];
     }
+    // Emergency, needs you, host live, in their stay, has written, quiet; the
+    // newest message first inside each. Purple does not reorder, so the list
+    // never jumps while Alfred writes, and the order is the same every load.
+    final now = DateTime.now();
     for (final pid in previews.keys) {
-      previews[pid]!.sort((a, b) {
-        int priority(Map<String, dynamic> x) {
-          final reason = x['escalation_reason'] as String?;
-          if (reason != null && reason.startsWith('emergency_')) return 0;
-          if (x['requires_attention'] == true) return 1;
-          if (x['mode'] == 'intervene') return 2;
-          if (x['has_guest_message'] != true) return 4; // pending — awaiting reply, last
-          return 3;
-        }
-        return priority(a).compareTo(priority(b));
-      });
+      previews[pid]!.sort((a, b) => compareConversations(a, b, now));
     }
     _checkForNewEscalations(convRows);
   }
@@ -307,6 +350,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         }
       }
       if (PushNotificationService.permissionState != 'granted') continue;
+      // Phone alerts on: this device already gets one from the push worker.
+      if (await PushNotificationService.isPushOn()) continue;
 
       final propertyId = row['property_id'] as String? ?? '';
       final bookingId = row['booking_id'] as String? ?? '';
@@ -382,6 +427,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             name,
             onDismiss: () => Navigator.of(context, rootNavigator: true)
                 .popUntil((r) => r.isFirst),
+            onCreateGuestLink: () => _createGuestLinkFrom(row),
           ));
     }
     return announced;
@@ -449,6 +495,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               caveat: _scrapeRetryCaveatFor(row['scrape_retry']),
               onDismiss: () => Navigator.of(context, rootNavigator: true)
                   .popUntil((r) => r.isFirst),
+              onCreateGuestLink: () => _createGuestLinkFrom(row),
             ));
       }
     }
@@ -522,7 +569,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           final Map<String, bool> esc = {};
           final Map<String, bool> emer = {};
           final Map<String, List<Map<String, dynamic>>> previews = {};
-          _processConversations(rows, _guestNamesByBooking, esc, emer, previews);
+          _processConversations(rows, _guestsByBooking, esc, emer, previews);
           setState(() {
             _hasEscalation = esc;
             _hasEmergency = emer;
@@ -536,15 +583,13 @@ class _DashboardScreenState extends State<DashboardScreen>
         .inFilter('property_id', ids)
         .listen((rows) {
           if (!mounted) return;
-          final names = <String, String>{};
+          final byBooking = <String, Map<String, dynamic>>{};
           for (final g in rows) {
             final bid = g['booking_id'] as String?;
-            if (bid != null) {
-              names[bid] = g['name'] as String? ?? 'Guest';
-            }
+            if (bid != null) byBooking[bid] = Map<String, dynamic>.from(g);
           }
           setState(() {
-            _guestNamesByBooking = names;
+            _guestsByBooking = byBooking;
           });
         });
   }
@@ -587,12 +632,12 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   // Shows the first-login onboarding modal at most once per app load, once
-  // BOTH _loadProperties and _loadHostAvatar have resolved at least once —
+  // BOTH _loadProperties and _loadHostAvatar have succeeded at least once —
   // whichever finishes last is the one that actually triggers it, so there's
   // no race between "do we know _properties.isEmpty" and "do we know
   // welcome_modal_seen."
   void _maybeShowWelcomeModal() {
-    if (_welcomeModalDecided || !_hostProfileLoaded || _loading) return;
+    if (_welcomeModalDecided || !_hostProfileLoaded || !_loadedOnce) return;
     _welcomeModalDecided = true;
     if (_properties.isEmpty && !_welcomeModalSeen) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -629,14 +674,13 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   bool _showStep0Hint(Map<String, dynamic> property) {
     if (_isDev) return false;
-    final status = property['status'] as String? ?? '';
-    if (!_readyStatuses.contains(status)) return false;
+    if (!isPropertyReady(property)) return false;
     if (_settingsWalkthroughSeen && _guestLinkWalkthroughSeen) return false;
     // Only the first Ready property on the dashboard shows the hint — not
     // every Ready card. Toggling "Show walkthrough again" replays it there
     // only, same reasoning.
     final firstReady = _properties.firstWhere(
-      (p) => _readyStatuses.contains(p['status'] as String? ?? ''),
+      isPropertyReady,
       orElse: () => const <String, dynamic>{},
     );
     return firstReady['id'] == property['id'];
@@ -661,6 +705,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _logout() async {
+    await PushNotificationService.disablePushForSignOut();
     await Supabase.instance.client.auth.signOut();
     if (mounted) {
       Navigator.of(context).pushAndRemoveUntil(
@@ -671,8 +716,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   void _openAddProperty() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
+    // The Add Property screen pops with the new property's id when the host
+    // taps "Create guest link" on its training-finished popup.
+    final createLinkFor = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
         builder: (_) => AddPropertyScreen(
           showWalkthrough: _properties.isEmpty,
           isDev: _isDev,
@@ -684,7 +731,11 @@ class _DashboardScreenState extends State<DashboardScreen>
     // this property's first training run start to finish) -- stop skipping
     // it in the background watcher below and pick up its final state here.
     _activeAddPropertyId = null;
-    _loadProperties();
+    await _loadProperties();
+    if (createLinkFor != null && mounted) {
+      final p = _properties.where((x) => x['id'] == createLinkFor).firstOrNull;
+      if (p != null) _openGuestLink(p);
+    }
   }
 
   void _openDrawer(Map<String, dynamic> property) {
@@ -764,6 +815,13 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
+  // "Create guest link" on a training-finished popup: back to the dashboard,
+  // then the guest link form for that property.
+  void _createGuestLinkFrom(Map<String, dynamic> property) {
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    _openGuestLink(property);
+  }
+
   void _openGuestLink(Map<String, dynamic> property) {
     showDialog(
       context: context,
@@ -799,7 +857,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            style: FilledButton.styleFrom(backgroundColor: context.palette.danger, foregroundColor: context.palette.onFill),
             child: const Text('Delete Forever'),
           ),
         ],
@@ -819,8 +877,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         final msg = e is ApiException ? e.userMessage : '$e';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Delete failed: $msg'),
-              backgroundColor: Colors.red),
+              content: Text('Delete failed: $msg', style: context.onFillStyle),
+              backgroundColor: context.palette.danger),
         );
       }
     }
@@ -862,13 +920,13 @@ class _DashboardScreenState extends State<DashboardScreen>
             const SizedBox(height: 16),
             Text(
               property['name'] as String? ?? 'Property',
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.manrope(
                   fontWeight: FontWeight.w500, fontSize: 15),
             ),
             const SizedBox(height: 8),
             Text(
               'Reservations calendar coming soon.',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.manrope(
                   color: palette.textSecondary, fontSize: 13),
               textAlign: TextAlign.center,
             ),
@@ -917,9 +975,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                   const SizedBox(width: 10),
                   Text(
                     'Alfred',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.marcellus(
                       color: palette.textPrimary,
-                      fontWeight: FontWeight.w300,
+                      fontWeight: FontWeight.w400,
                       fontSize: 22,
                       letterSpacing: 0.5,
                     ),
@@ -949,15 +1007,15 @@ class _DashboardScreenState extends State<DashboardScreen>
                               ),
                               label: Text(
                                 'Enable notifications in browser settings',
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.manrope(
                                   fontSize: 11,
-                                  color: palette.textSecondary,
+                                  color: palette.textPrimary,
                                 ),
                               ),
-                              backgroundColor: palette.warningContainer.withValues(alpha: 0.6),
+                              backgroundColor: palette.warningContainer,
                               side: BorderSide(color: palette.warning.withValues(alpha: 0.35)),
                               onDeleted: () => setState(() => _showNotifChip = false),
-                              deleteIconColor: palette.textMuted,
+                              deleteIconColor: palette.textSecondary,
                               visualDensity: VisualDensity.compact,
                               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
@@ -972,7 +1030,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         child: Text(
                           email,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.manrope(
                               fontSize: 13, color: palette.textSecondary),
                         ),
                       ),
@@ -1042,7 +1100,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         enabled: false,
                         child: Text(
                           email.isEmpty ? 'Signed in' : email,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.manrope(
                               fontSize: 12, color: palette.textSecondary),
                         ),
                       ),
@@ -1078,7 +1136,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     label: const Text('Logout'),
                     style: TextButton.styleFrom(
                       foregroundColor: palette.textSecondary,
-                      textStyle: GoogleFonts.inter(
+                      textStyle: GoogleFonts.manrope(
                           fontWeight: FontWeight.w500, fontSize: 13),
                     ),
                   ),
@@ -1089,14 +1147,43 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
       ),
       body: AuroraBackground(
-        intensity: 0.50,
+        intensity: 1.0,
         child: _loading
             ? Center(child: CircularProgressIndicator(color: palette.primary))
-            : RefreshIndicator(
-                color: palette.primary,
-                onRefresh: _loadProperties,
-                child: _buildBody(palette),
-              ),
+            : !_loadedOnce
+                ? _buildLoadError(palette)
+                : RefreshIndicator(
+                    color: palette.primary,
+                    onRefresh: _loadProperties,
+                    child: _buildBody(palette),
+                  ),
+      ),
+    );
+  }
+
+  Widget _buildLoadError(AppPalette palette) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cloud_off_rounded,
+                size: 48, color: palette.textSecondary),
+            const SizedBox(height: 16),
+            Text(
+              "We couldn't load your properties. Check your connection.",
+              textAlign: TextAlign.center,
+              style: GoogleFonts.manrope(
+                  fontSize: 15, color: palette.textPrimary, height: 1.5),
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: _loadProperties,
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1119,26 +1206,23 @@ class _DashboardScreenState extends State<DashboardScreen>
                       height: 96,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(colors: [
-                          palette.primary,
-                          palette.accent,
-                        ]),
+                        color: palette.brand,
                       ),
-                      child: const Icon(Icons.home_work_rounded,
-                          size: 48, color: Colors.white),
+                      child: Icon(Icons.home_work_rounded,
+                          size: 48, color: palette.onFill),
                     ),
                     const SizedBox(height: 24),
                     Text('Welcome to Alfred',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.marcellus(
                           fontSize: 22,
-                          fontWeight: FontWeight.w300,
+                          fontWeight: FontWeight.w400,
                           color: palette.textPrimary),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       'Add your first Airbnb property to get started. Alfred will read your files and become your AI co-host.',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.manrope(
                           fontSize: 14,
                           color: palette.textSecondary,
                           height: 1.5),
@@ -1163,14 +1247,121 @@ class _DashboardScreenState extends State<DashboardScreen>
     // When the impact-stats strip is shown it sits below the app bar and clears
     // it, so the grid drops its own big top inset. When stats haven't loaded
     // (or failed), the grid keeps clearing the app bar itself.
-    if (_hostStats == null) return _buildGrid();
+    final hasButton = _properties.any(isPropertyReady);
+    if (_hostStats == null && !hasButton) return _buildGrid();
     return Column(
       children: [
-        _buildStatsStrip(palette),
+        if (_hostStats != null) _buildStatsStrip(palette),
+        // Its own row: under the stats strip, or (no stats yet) clearing the
+        // app bar itself.
+        if (hasButton) _buildNewGuestLinkRow(palette),
         Expanded(
           child: _buildGrid(topInsetDesktop: 12, topInsetMobile: 12),
         ),
       ],
+    );
+  }
+
+  // "New guest link": the one place to start a guest link without picking a
+  // card first. Gold only on a calm dashboard (pickGold). One property: opens
+  // the form directly; several: a menu of the ready ones first, the rest greyed
+  // with the reason.
+  Widget _buildNewGuestLinkRow(AppPalette palette) {
+    final gold =
+        pickGold(_properties, _hasEscalation).kind == GoldKind.newGuestLink;
+    final ready = _properties.where(isPropertyReady).toList();
+    final rest = _properties.where((p) => !isPropertyReady(p)).toList();
+    final single = _properties.length == 1;
+    final top = _hostStats == null ? kToolbarHeight + 12.0 : 8.0;
+
+    Widget button(VoidCallback onPressed, {required bool menu}) {
+      // The arrow says "a menu follows" without being part of the name.
+      final label = menu
+          ? const Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('New guest link'),
+              Icon(Icons.arrow_drop_down_rounded, size: 20),
+            ])
+          : const Text('New guest link');
+      const icon = Icon(Icons.add_link_rounded, size: 18);
+      return gold
+          ? FilledButton.icon(onPressed: onPressed, icon: icon, label: label)
+          : OutlinedButton.icon(onPressed: onPressed, icon: icon, label: label);
+    }
+
+    final Widget control = single
+        ? button(() => _openGuestLink(ready.first), menu: false)
+        : MenuAnchor(
+            style: MenuStyle(
+              backgroundColor: WidgetStatePropertyAll(palette.surface),
+              surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+            ),
+            builder: (context, controller, _) => button(
+              () => controller.isOpen ? controller.close() : controller.open(),
+              menu: true,
+            ),
+            menuChildren: [
+              for (final p in ready)
+                MenuItemButton(
+                  onPressed: () => _openGuestLink(p),
+                  child: Text(p['name'] as String? ?? 'Unnamed'),
+                ),
+              for (final p in rest)
+                MenuItemButton(
+                  // Greyed and disabled: it cannot be picked yet.
+                  onPressed: null,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(p['name'] as String? ?? 'Unnamed'),
+                      Text(
+                        notReadyReason(propertyPhase(p)),
+                        style: GoogleFonts.manrope(fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+
+    return LayoutBuilder(builder: (context, c) {
+      final phone = c.maxWidth < 500;
+      return Padding(
+        padding: EdgeInsets.fromLTRB(16, top, 16, 0),
+        child: Align(
+          alignment: phone ? Alignment.center : Alignment.centerRight,
+          child: phone
+              ? SizedBox(width: double.infinity, child: control)
+              : control,
+        ),
+      );
+    });
+  }
+
+  Widget _cardFor(Map<String, dynamic> item, GoldPick gold) {
+    if (item.isEmpty) {
+      return PropertyCard.add(
+        onAddProperty: _openAddProperty,
+        gold: gold.kind == GoldKind.addProperty,
+      );
+    }
+    final id = item['id'] as String;
+    return PropertyCard(
+      property: item,
+      activeChatCount: (_conversationPreviews[id] ?? const []).length,
+      hasEscalation: _hasEscalation[id] ?? false,
+      hasEmergency: _hasEmergency[id] ?? false,
+      conversationPreviews: _conversationPreviews[id] ?? [],
+      onOpenChat: (bookingId) => _openChatLive(bookingId, id),
+      onOpenExpanded: () => _openExpandedView(item),
+      onOpenSettings: () => _openDrawer(item),
+      onGuestLink: () => _openGuestLink(item),
+      onAddProperty: _openAddProperty,
+      onArchivedChats: () => _openArchivedChats(item),
+      onCalendar: () => _openCalendar(item),
+      onDeleteProcessing: () => _deleteProcessingProperty(item),
+      showStep0Hint: _showStep0Hint(item),
+      gold: gold.kind == GoldKind.cardAction && gold.propertyId == id,
     );
   }
 
@@ -1226,15 +1417,15 @@ class _DashboardScreenState extends State<DashboardScreen>
             children: [
               Text(
                 value,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.marcellus(
                   fontSize: 18,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w400,
                   color: palette.textPrimary,
                 ),
               ),
               Text(
                 label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                     fontSize: 11, color: palette.textSecondary),
               ),
             ],
@@ -1257,6 +1448,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }) {
     final items = [..._properties, <String, dynamic>{}];
     final n = items.length;
+    final gold = pickGold(_properties, _hasEscalation);
 
     return LayoutBuilder(builder: (context, constraints) {
       final viewportW = constraints.maxWidth;
@@ -1289,40 +1481,17 @@ class _DashboardScreenState extends State<DashboardScreen>
           itemCount: items.length,
           itemBuilder: (context, index) {
             final item = items[index];
-            final card = item.isEmpty
-                ? PropertyCard.add(onAddProperty: _openAddProperty)
-                : PropertyCard(
-                    property: item,
-                    activeChatCount:
-                        (_conversationPreviews[item['id'] as String] ?? const [])
-                            .length,
-                    hasEscalation:
-                        _hasEscalation[item['id'] as String] ?? false,
-                    hasEmergency:
-                        _hasEmergency[item['id'] as String] ?? false,
-                    conversationPreviews:
-                        _conversationPreviews[item['id'] as String] ?? [],
-                    onOpenChat: (bookingId) =>
-                        _openChatLive(bookingId, item['id'] as String),
-                    onOpenExpanded: () => _openExpandedView(item),
-                    onOpenSettings: () => _openDrawer(item),
-                    onGuestLink: () => _openGuestLink(item),
-                    onAddProperty: _openAddProperty,
-                    onArchivedChats: () => _openArchivedChats(item),
-                    onCalendar: () => _openCalendar(item),
-                    onDeleteProcessing: () => _deleteProcessingProperty(item),
-                    showStep0Hint: _showStep0Hint(item),
-                  );
             return _StaggeredEntry(
               delayMs: (index * 40).clamp(0, 240),
-              child: card,
+              child: _cardFor(item, gold),
             );
           },
         );
       }
 
       const minCardW = 240.0;
-      const minCardH = 280.0;
+      // Room for the hero, name, the "needs you" button and the action row.
+      const minCardH = 320.0;
       const gap = 18.0;
       const padH = 28.0;
       final padTop = topInsetDesktop;
@@ -1349,7 +1518,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       final maxCardH = cardW * 1.6;
       final cardH = fits
           ? (fillH > maxCardH ? maxCardH : fillH)
-          : (cardW * 340 / 280);
+          : (cardW * 340 / 280).clamp(minCardH, double.infinity);
       final aspect = cardW / cardH;
 
       return GridView.builder(
@@ -1366,31 +1535,9 @@ class _DashboardScreenState extends State<DashboardScreen>
         itemCount: items.length,
         itemBuilder: (context, index) {
           final item = items[index];
-          final card = item.isEmpty
-              ? PropertyCard.add(onAddProperty: _openAddProperty)
-              : PropertyCard(
-                  property: item,
-                  activeChatCount:
-                      (_conversationPreviews[item['id'] as String] ?? const [])
-                          .length,
-                  hasEscalation: _hasEscalation[item['id'] as String] ?? false,
-                  hasEmergency: _hasEmergency[item['id'] as String] ?? false,
-                  conversationPreviews:
-                      _conversationPreviews[item['id'] as String] ?? [],
-                  onOpenChat: (bookingId) =>
-                      _openChatLive(bookingId, item['id'] as String),
-                  onOpenExpanded: () => _openExpandedView(item),
-                  onOpenSettings: () => _openDrawer(item),
-                  onGuestLink: () => _openGuestLink(item),
-                  onAddProperty: _openAddProperty,
-                  onArchivedChats: () => _openArchivedChats(item),
-                  onCalendar: () => _openCalendar(item),
-                  onDeleteProcessing: () => _deleteProcessingProperty(item),
-                  showStep0Hint: _showStep0Hint(item),
-                );
           return _StaggeredEntry(
             delayMs: (index * 50).clamp(0, 400),
-            child: card,
+            child: _cardFor(item, gold),
           );
         },
       );

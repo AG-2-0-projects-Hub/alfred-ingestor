@@ -1,18 +1,16 @@
-"""Thin async wrapper over the SendGrid v3 Mail Send API.
+"""Thin async wrapper over Brevo's transactional email API.
 
 Same shape as telegram_client.py: best-effort, never raises — a send failure
 is logged and swallowed so it can never break a guest-facing flow. httpx is
 already a backend dependency (see telegram_client.py, supabase_client.py).
 
-Beta note: no domain is owned/verified yet, so EMAIL_FROM is a Single Sender
-Verification address (alfred.bnb.host@gmail.com) rather than a verified
-domain — SendGrid lets a verified single address send to any recipient,
-unlike Resend's sandbox sender which only delivers to its own account email.
-Swapping EMAIL_FROM to a domain address once one exists needs no code change.
-(Resend's sandbox sender and, before that, Gmail SMTP were both tried and
-dropped — Resend couldn't reach real testers without a domain; Cloud Run's
-network path to Gmail's SMTP was unreliable, unrelated to credentials; see
-git history 2026-09-29/30.)
+Brevo's free plan sends 300/day with no end date (SendGrid, used until
+2026-12-07, was only a 60-day trial and refused everything once it ran out).
+
+Beta note: no domain is owned yet, so EMAIL_FROM is a single verified Gmail
+address. Brevo replaces a free-mail sender with a @*.brevosend.com address in
+the recipient's inbox until a domain is authenticated; switching EMAIL_FROM to
+a domain address needs no code change.
 """
 import logging
 import os
@@ -21,42 +19,41 @@ import httpx
 
 log = logging.getLogger(__name__)
 
-_API = "https://api.sendgrid.com/v3/mail/send"
+_API = "https://api.brevo.com/v3/smtp/email"
 
 
-def _token() -> str:
-    token = os.environ.get("SENDGRID_API_KEY")
-    if not token:
-        raise RuntimeError("SENDGRID_API_KEY is not set")
-    return token
+def _env(name: str) -> str:
+    # strip(): a key saved from Windows carries an invisible \r that breaks headers
+    value = (os.environ.get(name) or "").strip()
+    if not value:
+        raise RuntimeError(f"{name} is not set")
+    return value
 
 
-def _from_address() -> str:
-    sender = os.environ.get("EMAIL_FROM")
-    if not sender:
-        raise RuntimeError("EMAIL_FROM is not set")
-    return sender
-
-
-async def send_email(to: str, subject: str, html: str) -> bool:
+async def send_email(to: str, subject: str, html: str, from_name: str | None = None) -> bool:
     """Send one HTML email. Returns True on success, False on any failure
-    (missing config, network error, non-2xx) — never raises."""
+    (missing config, network error, non-2xx) — never raises. from_name is an
+    optional display name next to the verified sender address (e.g. the
+    waitlist mail shows "Mayordommo")."""
     try:
+        sender = {"email": _env("EMAIL_FROM")}
+        if from_name:
+            sender["name"] = from_name
         async with httpx.AsyncClient(timeout=15) as client:
             resp = await client.post(
                 _API,
-                headers={"Authorization": f"Bearer {_token()}"},
+                headers={"api-key": _env("BREVO_API_KEY")},
                 json={
-                    "personalizations": [{"to": [{"email": to}]}],
-                    "from": {"email": _from_address()},
+                    "sender": sender,
+                    "to": [{"email": to}],
                     "subject": subject,
-                    "content": [{"type": "text/html", "value": html}],
+                    "htmlContent": html,
                 },
             )
         if resp.status_code >= 300:
-            log.warning("sendgrid send_email failed: %s %s", resp.status_code, resp.text)
+            log.warning("brevo send_email failed: %s %s", resp.status_code, resp.text)
             return False
         return True
     except Exception as exc:  # missing config, network/transport — never bubble up
-        log.warning("sendgrid send_email error: %s", exc)
+        log.warning("brevo send_email error: %s", exc)
         return False

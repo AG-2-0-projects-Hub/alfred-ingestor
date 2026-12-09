@@ -7,11 +7,8 @@ import 'chat_live_dialog.dart';
 /// Lists a property's conversations and opens the tapped one in
 /// [ChatLiveDialog]. Doubles as both "Chat History" (showArchived: true, the
 /// original use) and the in-app "Host Chat" entry point (showArchived:
-/// false) — the latter replaces a property-level "Host Chat" button that
-/// used to push the legacy, unstyled HostPanelScreen (plain Material
-/// colors, no glass treatment, missing this dialog's guest-link/archive
-/// context). Reusing this widget rather than building a second one keeps
-/// both lists visually and behaviorally identical.
+/// false). Reusing this widget rather than building a second one keeps both
+/// lists visually and behaviorally identical.
 class ArchivedChatsDialog extends StatefulWidget {
   final String propertyId;
   final String propertyName;
@@ -79,8 +76,7 @@ class _ArchivedChatsDialogState extends State<ArchivedChatsDialog> {
     if (bookingId.isEmpty) return;
     // Open the tapped past conversation in the same consolidated (and
     // mobile-responsive) ChatLiveDialog every other entry point uses, stacked
-    // on top of this history list so closing it returns here — instead of the
-    // old full-page HostPanelScreen → ChatLiveScreen (crushed on mobile).
+    // on top of this history list so closing it returns here.
     ChatLiveDialog.show(
       context,
       bookingId: bookingId,
@@ -128,7 +124,7 @@ class _ArchivedChatsDialogState extends State<ArchivedChatsDialog> {
                       children: [
                         Text(
                           widget.showArchived ? 'Chat History' : 'Host Chat',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.manrope(
                             fontWeight: FontWeight.w500,
                             fontSize: 16,
                             color: context.palette.textPrimary,
@@ -136,7 +132,7 @@ class _ArchivedChatsDialogState extends State<ArchivedChatsDialog> {
                         ),
                         Text(
                           widget.propertyName,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.manrope(
                             fontSize: 12,
                             color: context.palette.textSecondary,
                           ),
@@ -185,7 +181,7 @@ class _ArchivedChatsDialogState extends State<ArchivedChatsDialog> {
                                 widget.showArchived
                                     ? 'No past chats yet.'
                                     : 'No conversations yet.',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.manrope(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 14,
                                   color: context.palette.textPrimary,
@@ -196,7 +192,7 @@ class _ArchivedChatsDialogState extends State<ArchivedChatsDialog> {
                                 widget.showArchived
                                     ? 'Guest conversations will appear here.'
                                     : 'Generate a guest link to start one.',
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.manrope(
                                     fontSize: 12,
                                     color: context.palette.textSecondary),
                               ),
@@ -225,7 +221,7 @@ class _ArchivedChatsDialogState extends State<ArchivedChatsDialog> {
                                   name.isNotEmpty
                                       ? name[0].toUpperCase()
                                       : '?',
-                                  style: GoogleFonts.plusJakartaSans(
+                                  style: GoogleFonts.manrope(
                                     color: context.palette.primary,
                                     fontWeight: FontWeight.w500,
                                     fontSize: 14,
@@ -234,14 +230,14 @@ class _ArchivedChatsDialogState extends State<ArchivedChatsDialog> {
                               ),
                               title: Text(
                                 name,
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.manrope(
                                     fontWeight: FontWeight.w600,
                                     fontSize: 13,
                                     color: context.palette.textPrimary),
                               ),
                               subtitle: Text(
                                 '$bookingId · $date',
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.manrope(
                                     fontSize: 11,
                                     color: context.palette.textSecondary),
                               ),

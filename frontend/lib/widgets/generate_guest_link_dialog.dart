@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'chat_live_dialog.dart';
+import 'guest_links.dart';
+import 'guest_stay_fields.dart';
 import 'walkthrough_highlight.dart';
 import 'walkthrough_tip_panel.dart';
 import '../services/api_client.dart';
@@ -28,6 +28,11 @@ class GenerateGuestLinkDialog extends StatefulWidget {
 
 class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
   final _nameController = TextEditingController();
+  // Check-in/out dates (start empty) + times (pre-filled from the listing).
+  final _stay = GuestStayController();
+  // The listing's time zone + check-in/out times; null until loaded (Generate
+  // fetches it itself if the early load failed).
+  Map<String, dynamic>? _defaults;
   bool _loading = false;
   Map<String, dynamic>? _result; // {booking_id, guest_chat_url, host_chat_url}
 
@@ -45,7 +50,22 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
   @override
   void initState() {
     super.initState();
+    _stay.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _loadDefaults();
     _maybeStartWalkthrough();
+  }
+
+  /// Pre-fill the check-in/out times from the listing. Best effort: dates still
+  /// work without it, and Generate asks again if this didn't land.
+  Future<void> _loadDefaults() async {
+    try {
+      final d = await GuestStayApi.defaults(widget.property['id'] as String);
+      if (!mounted) return;
+      _defaults = d;
+      _stay.fillTimes(d);
+    } catch (_) {/* retried by _generate */}
   }
 
   Future<void> _maybeStartWalkthrough() async {
@@ -57,9 +77,15 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
     // the walkthrough at all on a narrow viewport, rather than disabling
     // Cancel/Done with no visible explanation of why.
     if (MediaQuery.sizeOf(context).width < 1000) return;
+    final today = DateTime.now();
     setState(() {
       _wtActive = true;
       _nameController.text = 'Test walkthrough';
+      // The walkthrough tip just says "hit Generate Link", so the dates it
+      // would otherwise wait for are filled in too (today -> today + 2 days).
+      _stay.checkInDate.text = GuestStayController.formatDate(today);
+      _stay.checkOutDate.text =
+          GuestStayController.formatDate(today.add(const Duration(days: 2)));
     });
     _wtStepNotifier.value = 0;
   }
@@ -140,10 +166,14 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
     _wtOverlay = null;
     _wtStepNotifier.dispose();
     _nameController.dispose();
+    _stay.dispose();
     super.dispose();
   }
 
-  Future<void> _generate() async {
+  /// [addLater] = make the link without dates (the backend gives it a
+  /// provisional end; the host sets the dates later from the live chat).
+  Future<void> _generate({bool addLater = false}) async {
+    if (_loading || (!addLater && !_stay.complete)) return;
     setState(() => _loading = true);
     final session = Supabase.instance.client.auth.currentSession;
     final token = session?.accessToken;
@@ -151,30 +181,36 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
     // fallback (bypassing ApiClient's fail-loud config guard) and no timeout —
     // ApiClient.postJson resolves BACKEND_URL itself and times out/retries.
     try {
-      final data = await ApiClient.postJson(
-        '/api/guests',
-        {
-          'property_id': widget.property['id'],
-          'guest_name': _nameController.text.trim().isEmpty
-              ? 'Guest'
-              : _nameController.text.trim(),
-        },
-        bearer: token,
-      );
+      final body = <String, dynamic>{
+        'property_id': widget.property['id'],
+        'guest_name': _nameController.text.trim().isEmpty
+            ? 'Guest'
+            : _nameController.text.trim(),
+      };
+      if (!addLater) {
+        _defaults ??= await GuestStayApi.defaults(widget.property['id'] as String);
+        final tz = _defaults!['timezone'] as String?;
+        if (tz == null) {
+          throw const ServerException(422,
+              "Couldn't work out this listing's time zone. Use Add later, then set the dates in the chat.");
+        }
+        body.addAll(_stay.toBody(tz));
+      }
+      final data = await ApiClient.postJson('/api/guests', body, bearer: token);
       if (mounted) setState(() => _result = data);
       if (_wtActive) _wtStepNotifier.value = 1;
       widget.onCreated?.call();
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.userMessage), backgroundColor: context.palette.danger),
+          SnackBar(content: Text(e.userMessage, style: context.onFillStyle), backgroundColor: context.palette.danger),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: const Text('Something went wrong. Please try again.'),
+              content: Text('Something went wrong. Please try again.', style: context.onFillStyle),
               backgroundColor: context.palette.danger),
         );
       }
@@ -183,11 +219,22 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
     }
   }
 
-  void _copy(String text) {
-    Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Copied!'), duration: Duration(seconds: 1)),
-    );
+  // The gold "Copy guest link" on the Links ready step: copies the web link.
+  bool _copiedMain = false;
+  bool _copyFailed = false;
+
+  Future<void> _copyMain() async {
+    final ok = await copyText(_result!['guest_chat_url'] as String);
+    if (!mounted) return;
+    setState(() {
+      _copiedMain = ok;
+      _copyFailed = !ok;
+    });
+    if (ok) {
+      Future.delayed(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _copiedMain = false);
+      });
+    }
   }
 
   void _openHostChat() {
@@ -208,27 +255,55 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
   // During the walkthrough, only the intended next action is clickable —
   // the alternate escape hatch (Cancel / Done) is disabled so a first-time
   // host goes through the full sequence instead of bailing out early.
-  List<Widget> get _actions => _result == null
-      ? [
-          TextButton(
-            onPressed: _wtActive ? null : () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          WalkthroughHighlight(
-            active: _wtActive,
-            child: FilledButton(
-              onPressed: _loading ? null : _generate,
-              child: _loading
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2.5, color: Colors.white))
-                  : const Text('Generate Link'),
-            ),
-          ),
-        ]
-      : [
+  List<Widget> _actions(bool isMobile) {
+    if (_result == null) {
+      final addLater = Tooltip(
+        message: 'Creates the link now. Add the dates later from the chat.',
+        waitDuration: const Duration(milliseconds: 500),
+        child: TextButton(
+          onPressed: (_wtActive || _loading) ? null : () => _generate(addLater: true),
+          child: const Text('Add later'),
+        ),
+      );
+      final cancel = TextButton(
+        onPressed: _wtActive ? null : () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      );
+      final generate = WalkthroughHighlight(
+        active: _wtActive,
+        child: FilledButton(
+          onPressed: (_loading || !_stay.complete) ? null : _generate,
+          child: _loading
+              ? SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2.5, color: context.palette.textMuted))
+              : const Text('Generate Link'),
+        ),
+      );
+      // Desktop: Add later on the left, Cancel + Generate on the right.
+      // Mobile: stacked, Generate first.
+      return [
+        SizedBox(
+          width: double.infinity,
+          child: isMobile
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [generate, addLater, cancel])
+              : Row(children: [
+                  addLater,
+                  const Spacer(),
+                  cancel,
+                  const SizedBox(width: 8),
+                  generate,
+                ]),
+        ),
+      ];
+    }
+    // One gold button: copy what the host came here for. Open Host Chat stays
+    // a text button; Done is the quiet way out.
+    return [
           WalkthroughHighlight(
             active: _wtActive,
             child: TextButton(
@@ -236,11 +311,16 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
               child: const Text('Open Host Chat'),
             ),
           ),
-          FilledButton(
+          OutlinedButton(
             onPressed: _wtActive ? null : () => Navigator.of(context).pop(),
             child: const Text('Done'),
           ),
+          FilledButton(
+            onPressed: (_wtActive || _copiedMain) ? null : _copyMain,
+            child: Text(_copiedMain ? 'Copied!' : 'Copy guest link'),
+          ),
         ];
+  }
 
   String get _titleText => _result != null
       ? '✓  Links ready${_nameController.text.trim().isNotEmpty ? " for ${_nameController.text.trim()}" : ""}'
@@ -276,7 +356,7 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
       actionsOverflowButtonSpacing: isMobile ? 8 : null,
       title: Text(_titleText),
       content: content,
-      actions: _actions,
+      actions: _actions(isMobile),
     );
 
     _ensureWtOverlayInserted();
@@ -301,6 +381,8 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _generate(),
           ),
+          const SizedBox(height: 10),
+          GuestStayFields(controller: _stay),
         ],
       ),
     );
@@ -308,76 +390,24 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
 
   Widget _buildStep2(bool isMobile) {
     final guestUrl = _result!['guest_chat_url'] as String;
-    final hostUrl = _result!['host_chat_url'] as String;
     final telegramUrl = _result!['telegram_link'] as String?;
     final whatsappUrl = _result!['whatsapp_link'] as String?;
-    final guestRows = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _urlRow('Guest link (web)', guestUrl),
-        // WhatsApp before Telegram: it is the primary channel for the
-        // Mexico/LATAM beta, and the first link a host sees is the one they
-        // send. The link carries a PREFILLED message holding the booking id —
-        // that text is how the guest gets connected, so it must not be edited
-        // away (see routers/whatsapp.py).
-        if (whatsappUrl != null && whatsappUrl.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          _urlRow('Guest link (WhatsApp)', whatsappUrl),
-        ],
-        if (telegramUrl != null && telegramUrl.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          _urlRow('Guest link (Telegram)', telegramUrl),
-        ],
-      ],
-    );
-
+    // The host's own chat link is not listed any more: "Open Host Chat" below
+    // is the way in. Nothing else to copy but what the guest needs.
     return SizedBox(
       width: isMobile ? double.maxFinite : 360,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          guestRows,
-          const SizedBox(height: 16),
-          _urlRow('Host link', hostUrl),
+          GuestLinks(
+            webUrl: guestUrl,
+            whatsappUrl: whatsappUrl,
+            telegramUrl: telegramUrl,
+          ),
+          if (_copyFailed) ManualCopy(guestUrl),
         ],
       ),
-    );
-  }
-
-  Widget _urlRow(String label, String url) {
-    final palette = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: GoogleFonts.inter(
-                fontWeight: FontWeight.w500,
-                fontSize: 12,
-                color: palette.textSecondary)),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                url,
-                style: TextStyle(
-                    fontSize: 12,
-                    fontFamily: 'monospace',
-                    color: palette.primary),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 2,
-              ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.copy_rounded, size: 18),
-              tooltip: 'Copy',
-              onPressed: () => _copy(url),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }

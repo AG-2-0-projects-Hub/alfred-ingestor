@@ -9,7 +9,11 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../screens/auth_screen.dart';
 import '../services/api_client.dart';
+import '../services/push_notification_service.dart';
 import '../theme/app_theme.dart';
+
+/// "Phone alerts" switch states. Unlike Telegram/email it is about THIS device.
+enum _PushState { off, asking, on, blocked, unsupported, failed }
 
 /// Host profile menu. Shows and edits the host's display name, nickname, short
 /// bio, and avatar (uploaded to the public `host_avatars` bucket). Contact email
@@ -74,8 +78,15 @@ class _ProfileDialogState extends State<ProfileDialog> {
   final _emailHelpDockLink = LayerLink();
   final _emailSectionKey = GlobalKey();
 
-  // One docked "How to use" panel at a time, shared by the Telegram and Email
-  // sections; _helpOpenFor says which one it currently belongs to.
+  // Phone alerts (web push). Null while checking this device.
+  _PushState? _push;
+  bool _pushBusy = false;
+  bool _testingPush = false;
+  bool? _testSent; // null = no test alert just now
+  final _pushHelpDockLink = LayerLink();
+
+  // One docked "How to use" panel at a time, shared by the Phone, Telegram and
+  // Email sections; _helpOpenFor says which one it currently belongs to.
   OverlayEntry? _helpOverlay;
   String? _helpOpenFor;
 
@@ -87,6 +98,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
   void initState() {
     super.initState();
     _load();
+    _loadPushState();
   }
 
   @override
@@ -279,14 +291,14 @@ class _ProfileDialogState extends State<ProfileDialog> {
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.userMessage), backgroundColor: context.palette.danger),
+          SnackBar(content: Text(e.userMessage, style: context.onFillStyle), backgroundColor: context.palette.danger),
         );
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: const Text('Could not generate a connection link. Please try again.'),
+              content: Text('Could not generate a connection link. Please try again.', style: context.onFillStyle),
               backgroundColor: context.palette.danger),
         );
       }
@@ -348,7 +360,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Could not disconnect Telegram. Please try again.'),
+            content: Text('Could not disconnect Telegram. Please try again.', style: context.onFillStyle),
             backgroundColor: context.palette.danger,
           ),
         );
@@ -403,7 +415,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
   void _emailError(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: context.palette.danger),
+      SnackBar(content: Text(message, style: context.onFillStyle), backgroundColor: context.palette.danger),
     );
   }
 
@@ -473,6 +485,81 @@ class _ProfileDialogState extends State<ProfileDialog> {
     }
   }
 
+  Future<void> _loadPushState() async {
+    final state = !PushNotificationService.isPushSupported
+        ? _PushState.unsupported
+        : PushNotificationService.permissionState == 'denied'
+            ? _PushState.blocked
+            : await PushNotificationService.isPushOn()
+                ? _PushState.on
+                : _PushState.off;
+    if (mounted) setState(() => _push = state);
+  }
+
+  Future<void> _setPush(bool wanted) async {
+    setState(() {
+      _pushBusy = true;
+      _testSent = null;
+    });
+    if (wanted) {
+      setState(() => _push =
+          PushNotificationService.permissionState == 'default'
+              ? _PushState.asking
+              : _PushState.off);
+      // Nothing may be awaited before this: browsers only ask from a tap.
+      await PushNotificationService.requestPermission();
+      var state = switch (PushNotificationService.permissionState) {
+        'granted' => _PushState.on,
+        'denied' => _PushState.blocked,
+        _ => _PushState.off,
+      };
+      if (state == _PushState.on) {
+        try {
+          // ON only once the server stored it and sent the test alert.
+          await PushNotificationService.enablePush();
+          _testSent = true;
+        } catch (_) {
+          state = _PushState.failed;
+        }
+      }
+      if (mounted) setState(() => _push = state);
+    } else {
+      await PushNotificationService.disablePush();
+      await _loadPushState();
+    }
+    if (mounted) setState(() => _pushBusy = false);
+  }
+
+  Future<void> _sendTestPush() async {
+    setState(() {
+      _testingPush = true;
+      _testSent = null;
+    });
+    try {
+      final sent = await PushNotificationService.sendTestAlert();
+      if (mounted) {
+        setState(() {
+          _testSent = sent;
+          if (!sent) _push = _PushState.failed;
+        });
+      }
+    } catch (_) {
+      // No answer at all (offline): the device stays on.
+      if (mounted) setState(() => _testSent = false);
+    } finally {
+      if (mounted) setState(() => _testingPush = false);
+    }
+  }
+
+  static const List<List<String>> _pushHelpLines = [
+    ['Turn it on, then tap ', 'Allow', ' when Chrome asks. A test alert '
+        'arrives right away.'],
+    ['Do this once on each phone or computer you want alerts on.'],
+    ['Alerts arrive even with Chrome closed. They show the guest, the '
+        'property and the reason, never the guest\'s message.'],
+    ['Tap an alert to open that guest\'s chat.'],
+  ];
+
   static const List<List<String>> _telegramHelpLines = [
     ['When a guest needs you, you\'ll get an alert here with their message, '
         'Alfred\'s draft, and a ', 'Mark Resolved', ' button.'],
@@ -511,8 +598,8 @@ class _ProfileDialogState extends State<ProfileDialog> {
     ];
   }
 
-  /// Docked "How to use" panel shared by the Telegram and Email sections
-  /// ([key] says which one). Tapping the other section's button swaps it.
+  /// Docked "How to use" panel shared by the Phone, Telegram and Email sections
+  /// ([key] says which one). Tapping another section's button swaps it.
   void _toggleHelp(
       String key, LayerLink link, String title, List<List<String>> lines,
       {bool growUp = false}) {
@@ -552,9 +639,9 @@ class _ProfileDialogState extends State<ProfileDialog> {
         child: CompositedTransformFollower(
           link: link,
           showWhenUnlinked: false,
-          // growUp: the Email section sits low in the dialog, so its panel is
-          // anchored by its bottom edge and grows upward instead of running
-          // off the bottom of a short viewport.
+          // growUp: the Telegram and Email sections sit low in the dialog, so
+          // their panels are anchored by the bottom edge and grow upward
+          // instead of running off the bottom of a short viewport.
           targetAnchor: growUp ? Alignment.bottomRight : Alignment.topRight,
           followerAnchor: growUp ? Alignment.bottomLeft : Alignment.topLeft,
           offset: growUp ? const Offset(12, 12) : const Offset(12, -12),
@@ -579,7 +666,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
                       Expanded(
                         child: Text(
                           title,
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.manrope(
                             fontWeight: FontWeight.w600,
                             fontSize: 14,
                             color: context.palette.textPrimary,
@@ -622,11 +709,11 @@ class _ProfileDialogState extends State<ProfileDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('•  ',
-                  style: GoogleFonts.inter(fontSize: 12, color: palette.textSecondary)),
+                  style: GoogleFonts.manrope(fontSize: 12, color: palette.textSecondary)),
               Expanded(
                 child: Text.rich(
                   TextSpan(children: _helpSpans(line, palette)),
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 12, height: 1.5, color: palette.textSecondary),
                 ),
               ),
@@ -634,6 +721,119 @@ class _ProfileDialogState extends State<ProfileDialog> {
           ),
           const SizedBox(height: 8),
         ],
+      ],
+    );
+  }
+
+  /// The switch, then one line saying where this device stands.
+  Widget _buildPushSection(AppPalette palette) {
+    final state = _push;
+    final on = state == _PushState.on;
+    final canToggle = !_pushBusy &&
+        (on || state == _PushState.off || state == _PushState.failed);
+
+    // The theme's outline colour is so pale that an OFF switch read as greyed
+    // out (and a greyed one as live): solid muted when tappable, faded when not.
+    final offColor = WidgetStateProperty.resolveWith<Color?>((states) {
+      if (states.contains(WidgetState.selected)) return null;
+      return states.contains(WidgetState.disabled)
+          ? palette.textMuted.withValues(alpha: 0.35)
+          : palette.textMuted;
+    });
+
+    Widget icon(IconData data, Color color) =>
+        Icon(data, size: 16, color: color);
+    Widget note(Widget leading, String text) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            leading,
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(text,
+                  style: GoogleFonts.manrope(
+                      fontSize: 12, color: palette.textSecondary)),
+            ),
+          ],
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MergeSemantics(
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Get guest alerts on this device',
+                  style: GoogleFonts.manrope(
+                      fontSize: 13, color: palette.textPrimary),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Switch(
+                value: on,
+                onChanged: canToggle ? _setPush : null,
+                thumbColor: offColor,
+                trackOutlineColor: offColor,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        switch (state) {
+          _PushState.on => note(
+              icon(Icons.check_circle_rounded, palette.success),
+              switch (_testSent) {
+                true => 'On for this device. A test alert was just sent.',
+                false => "On for this device. Couldn't send the test alert. "
+                    'Check your connection and try again.',
+                null => 'On for this device.',
+              },
+            ),
+          _PushState.asking => note(
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              'Chrome is asking for permission. Tap Allow.',
+            ),
+          _PushState.blocked => note(
+              icon(Icons.warning_amber_rounded, palette.warning),
+              'Notifications are blocked for this site. In Chrome, tap the '
+              'icon left of the address, then Permissions, Notifications, '
+              'Allow. Then try again.',
+            ),
+          _PushState.unsupported => note(
+              icon(Icons.info_rounded, palette.textMuted),
+              "This browser can't show alerts with the app closed. On iPhone: "
+              'open the app in Safari, tap Share, then Add to Home Screen, and '
+              'turn this on from there.',
+            ),
+          _PushState.failed => note(
+              icon(Icons.warning_amber_rounded, palette.warning),
+              "Couldn't turn on phone alerts. Check your connection and try "
+              'again.',
+            ),
+          _PushState.off || null => Text(
+              'Arrives even when the app and Chrome are closed.',
+              style: TextStyle(fontSize: 11, color: palette.textMuted),
+            ),
+        },
+        if (on)
+          Padding(
+            padding: const EdgeInsets.only(left: 20, top: 6),
+            child: TextButton(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                minimumSize: const Size(0, 0),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: (_testingPush || _pushBusy) ? null : _sendTestPush,
+              child: Text(_testingPush ? 'Sending…' : 'Send a test alert',
+                  style: const TextStyle(fontSize: 12)),
+            ),
+          ),
       ],
     );
   }
@@ -651,7 +851,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
                 child: Text(
                   "Telegram connected — you'll get an alert there when a guest "
                   'needs you.',
-                  style: GoogleFonts.inter(fontSize: 12, color: palette.textSecondary),
+                  style: GoogleFonts.manrope(fontSize: 12, color: palette.textSecondary),
                 ),
               ),
             ],
@@ -683,7 +883,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
           Text(
             'Open this link on your phone, or scan the QR code, then tap '
             'Start in Telegram.',
-            style: GoogleFonts.inter(fontSize: 12, color: palette.textSecondary),
+            style: GoogleFonts.manrope(fontSize: 12, color: palette.textSecondary),
           ),
           const SizedBox(height: 10),
           Center(
@@ -749,7 +949,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
                 child: Text(
                   "Email connected — you'll get an alert at $address when a "
                   'guest needs you.',
-                  style: GoogleFonts.inter(fontSize: 12, color: palette.textSecondary),
+                  style: GoogleFonts.manrope(fontSize: 12, color: palette.textSecondary),
                 ),
               ),
             ],
@@ -779,7 +979,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
                 child: Text(
                   'Waiting for confirmation — check the inbox of $address '
                   '(it may land in spam).',
-                  style: GoogleFonts.inter(fontSize: 12, color: palette.textSecondary),
+                  style: GoogleFonts.manrope(fontSize: 12, color: palette.textSecondary),
                 ),
               ),
             ],
@@ -920,6 +1120,26 @@ class _ProfileDialogState extends State<ProfileDialog> {
                     const SizedBox(height: 20),
                     Row(
                       children: [
+                        Expanded(child: _label('Phone alerts', palette)),
+                        CompositedTransformTarget(
+                          link: _pushHelpDockLink,
+                          child: TextButton(
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              minimumSize: const Size(0, 0),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: () => _toggleHelp('push', _pushHelpDockLink,
+                                'How phone alerts work', _pushHelpLines),
+                            child: const Text('How to use', style: TextStyle(fontSize: 12)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    _buildPushSection(palette),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
                         Expanded(child: _label('Telegram alerts', palette)),
                         CompositedTransformTarget(
                           link: _tgHelpDockLink,
@@ -930,7 +1150,8 @@ class _ProfileDialogState extends State<ProfileDialog> {
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                             onPressed: () => _toggleHelp('telegram', _tgHelpDockLink,
-                                'How Telegram replies work', _telegramHelpLines),
+                                'How Telegram replies work', _telegramHelpLines,
+                                growUp: true),
                             child: const Text('How to use', style: TextStyle(fontSize: 12)),
                           ),
                         ),
@@ -1006,11 +1227,11 @@ class _ProfileDialogState extends State<ProfileDialog> {
               ? null
               : _save,
           child: _saving
-              ? const SizedBox(
+              ? SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2.5, color: Colors.white),
+                      strokeWidth: 2.5, color: context.palette.textMuted),
                 )
               : const Text('Save'),
         ),
@@ -1036,6 +1257,8 @@ class _ProfileDialogState extends State<ProfileDialog> {
 
       // The account is gone — the session is now a token for a user who doesn't
       // exist. Tear it down and go back to sign-in, past every dashboard route.
+      // (The server rows went with the account; this drops the browser's side.)
+      await PushNotificationService.disablePushForSignOut();
       await _db.auth.signOut();
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
@@ -1049,7 +1272,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: context.palette.danger,
-          content: Text('Could not delete your account: $msg'),
+          content: Text('Could not delete your account: $msg', style: context.onFillStyle),
         ),
       );
     }
@@ -1065,7 +1288,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
           const SizedBox(height: 12),
           Text(
             "Couldn't load your profile.",
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.manrope(
               fontWeight: FontWeight.w600,
               color: palette.textPrimary,
             ),
@@ -1073,7 +1296,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
           const SizedBox(height: 4),
           Text(
             'Check your connection and try again.',
-            style: GoogleFonts.inter(fontSize: 12, color: palette.textMuted),
+            style: GoogleFonts.manrope(fontSize: 12, color: palette.textMuted),
           ),
           const SizedBox(height: 16),
           OutlinedButton(
@@ -1121,17 +1344,17 @@ class _ProfileDialogState extends State<ProfileDialog> {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                      color: palette.primary, shape: BoxShape.circle),
+                      color: palette.brand, shape: BoxShape.circle),
                   child: Center(
                     child: _uploading
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
+                                strokeWidth: 2, color: palette.onFill),
                           )
-                        : const Icon(Icons.camera_alt_rounded,
-                            size: 16, color: Colors.white),
+                        : Icon(Icons.camera_alt_rounded,
+                            size: 16, color: palette.onFill),
                   ),
                 ),
               ),
@@ -1147,7 +1370,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
         text,
-        style: GoogleFonts.plusJakartaSans(
+        style: GoogleFonts.manrope(
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: palette.textSecondary,
@@ -1164,12 +1387,12 @@ class _ProfileDialogState extends State<ProfileDialog> {
         const SizedBox(width: 8),
         Text(
           '$label: ',
-          style: GoogleFonts.inter(fontSize: 12, color: palette.textMuted),
+          style: GoogleFonts.manrope(fontSize: 12, color: palette.textMuted),
         ),
         Expanded(
           child: Text(
             value,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: palette.textSecondary),
@@ -1230,7 +1453,7 @@ class _DeleteAccountConfirmDialogState
         children: [
           Text(
             'This cannot be undone.',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
                 fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
@@ -1240,7 +1463,7 @@ class _DeleteAccountConfirmDialogState
           const SizedBox(height: 18),
           Text(
             'Type $_phrase to confirm',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.manrope(
                 fontSize: 12, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
@@ -1266,6 +1489,7 @@ class _DeleteAccountConfirmDialogState
               _matches ? () => Navigator.of(context).pop(true) : null,
           style: FilledButton.styleFrom(
             backgroundColor: palette.danger,
+            foregroundColor: palette.onFill,
             disabledBackgroundColor: palette.border,
           ),
           child: const Text('Delete my account'),
@@ -1283,7 +1507,7 @@ class _DeleteAccountConfirmDialogState
             Expanded(
               child: Text(
                 text,
-                style: GoogleFonts.inter(fontSize: 13, height: 1.4),
+                style: GoogleFonts.manrope(fontSize: 13, height: 1.4),
               ),
             ),
           ],

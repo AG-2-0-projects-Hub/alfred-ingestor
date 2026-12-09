@@ -3,25 +3,49 @@ import { warmup } from './lib/warmup.ts';
 import { generateReport } from './lib/report.ts';
 // Layer 1
 import { runC6 } from './scenarios/c6.ts';
+import { runC13 } from './scenarios/c13.ts';
+import { runC14 } from './scenarios/c14.ts';
+import { runC15 } from './scenarios/c15.ts';
+import { runC16 } from './scenarios/c16.ts';
+import { runC17 } from './scenarios/c17.ts';
 import { runG2 } from './scenarios/g2.ts';
+import { runG5 } from './scenarios/g5.ts';
+import { runG7 } from './scenarios/g7.ts';
+import { runG8 } from './scenarios/g8.ts';
+import { runG9 } from './scenarios/g9.ts';
 // Layer 2
 import { runA2 } from './scenarios/a2.ts';
 import { runA3 } from './scenarios/a3.ts';
 import { runA4 } from './scenarios/a4.ts';
+import { runA9 } from './scenarios/a9.ts';
 import { runB1 } from './scenarios/b1.ts';
 import { runB6 } from './scenarios/b6.ts';
 import { runB7 } from './scenarios/b7.ts';
 import { runB15 } from './scenarios/b15.ts';
 import { runB16 } from './scenarios/b16.ts';
+import { runB18 } from './scenarios/b18.ts';
+import { runB19 } from './scenarios/b19.ts';
 import { runD6 } from './scenarios/d6.ts';
 import { runD7 } from './scenarios/d7.ts';
 import { runD8 } from './scenarios/d8.ts';
 import { runD9 } from './scenarios/d9.ts';
+import { runD10 } from './scenarios/d10.ts';
 import { runP1 } from './scenarios/p1.ts';
 import { runP8 } from './scenarios/p8.ts';
 import { runP9 } from './scenarios/p9.ts';
 import { runP10 } from './scenarios/p10.ts';
+import { runP11 } from './scenarios/p11.ts';
+import { runP12 } from './scenarios/p12.ts';
+import { runP13 } from './scenarios/p13.ts';
+import { runP14 } from './scenarios/p14.ts';
+import { runP15 } from './scenarios/p15.ts';
 import { runQ1 } from './scenarios/q1.ts';
+import { runL1 } from './scenarios/l1.ts';
+import { runT1 } from './scenarios/t1.ts';
+import { runT2 } from './scenarios/t2.ts';
+import { runT3 } from './scenarios/t3.ts';
+import { runT4 } from './scenarios/t4.ts';
+import { runT5 } from './scenarios/t5.ts';
 
 export type ScenarioResult = {
   id: string;
@@ -87,6 +111,10 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
   if (mode === 'smoke') {
     return [runC6, runG2, runA2];
   }
+  // landing: just the Mayordommo landing waitlist scenario (`npm run ... landing`)
+  if (mode === 'landing') {
+    return [runL1];
+  }
   // full: all implemented scenarios — Layer 1 first, then Layer 2 auth suite,
   // then Layer 2 ingest error scenarios.
   return [
@@ -97,6 +125,16 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runA2,
     runA3,
     runA4,
+    // Layer 2 — 12 h inactivity sign-out; /host-panel removed
+    runA9,
+    // Layer 2 — host endpoints require host auth + ownership (backend API, deployed staging)
+    runG5,
+    // Layer 2 — a guest's chat closes 24 h after check-out; the host sets the stay dates (backend API, deployed staging)
+    runG7,
+    // Layer 2 — stay times + the listing's time zone; the cutoff follows the check-out time (backend API, deployed staging)
+    runG8,
+    // Layer 2 — Alfred answers check-in/out from the guest's own booking (backend API + Gemini, deployed staging)
+    runG9,
     // Layer 3 — core Train Now end-to-end (backend, real deployed staging)
     runB1,
     // Layer 2 — ingest error paths
@@ -104,19 +142,57 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runB7,
     runB15,
     runB16,
+    // Layer 2 — Knowledge tab: one job up front, the rest one tap away, nothing lost (real add/ask on the QA property, restored after)
+    runB18,
+    // Layer 2 — live-chat window (B3c): guest-first header, logo back to the dashboard, one-row issue box on a phone, soft host bubble, frosted popup
+    runB19,
     // Layer 2 — dashboard
     runD6,
     runD7,
     runD8,
     runD9,
+    // Layer 2 — needs-you button on the card; a failed load never reads as empty (dashboard tables faked)
+    runD10,
+    // Layer 2 — guest chat: broken link, failed send + retry, hand-over wording
+    runC13,
+    // Layer 2 — a failed host reply keeps its words (both host chats); chat text reaches screen readers
+    runC14,
+    // Layer 2 — a guest in danger is told to call 911, also while the chat is with the host (backend API + Gemini, deployed staging)
+    runC15,
+    // Layer 2 — properties / conversations / guests reach the host live (Realtime), and nobody else
+    runC16,
+    // Layer 2 — Mark Resolved turns every escalated bubble green, also after handing back to Autopilot
+    runC17,
     // Layer 2 — Telegram host escalation
     runP1,
     runP8,
     // Layer 2 + 3 — host escalation email fallback (double opt-in: UI, then backend gate)
     runP9,
     runP10,
+    // Layer 2 — the alert email's conversation link (owner / logged out / other host / load failure)
+    runP11,
+    // Layer 2 — Edit Property merge + Submit Resolutions send the host token and still work; a 401 reads clearly
+    runP12,
+    // Layer 2 — New Guest Link takes dates + times; the live chat's Stay block (UI + REST ground truth)
+    runP13,
+    // Layer 2 — live chat layout: reply box visible in every mode at desktop + phone, Stay in the header, range calendar
+    runP14,
+    // Layer 2 — web push "Phone alerts": switch states, push worker, no double alert, sign-out
+    runP15,
+    // Layer 2 — brand theme: dark first, gold walkthrough, reduced motion, readable muted text
+    runT1,
+    // Layer 2 — guest states (colours, Alfred-active, Daylight, chat order) on the dashboard
+    runT2,
+    // Layer 2 — one gold action at a time + "New guest link" menu
+    runT3,
+    // Layer 2 — Guest Links: copy per channel, blocked-clipboard fallback, no host-link row
+    runT4,
+    // Layer 2 — Open issue box: plain words, red for emergencies, reply box visible, Mark as Resolved
+    runT5,
     // Layer 2 — first-login onboarding
     runQ1,
+    // Layer 2 — landing waitlist form (static page + Supabase function, staging)
+    runL1,
   ];
 }
 

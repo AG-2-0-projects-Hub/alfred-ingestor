@@ -85,7 +85,7 @@ export async function runB6(): Promise<ScenarioResult> {
     const errorVerdict = await judgeScreenshot(
       errorSS,
       'The Add Property screen with a TRAIN NOW button that is greyed out / disabled ' +
-      '(flat grey, low contrast, not the vivid purple of an enabled primary button). ' +
+      '(flat grey, low contrast, not the solid gold of an enabled primary button). ' +
       'It must NOT be on a dashboard and must NOT show a success state.',
     );
     artifacts.errorVerdict = errorVerdict.raw;

@@ -129,17 +129,17 @@ written from this file, never from the Guest Link dialog.
 
 | Step | Highlights (GlobalKey) | Header | Body |
 |---|---|---|---|
-| 3 of 9 | `_wtHeaderKey` | Always know who and where | This is my live view of that guest's conversation — the header always shows the property and who's booked. |
+| 3 of 9 | `_wtHeaderKey` | Always know who and where | This is my live view of that guest's conversation. The header shows who's booked, at which property and for which dates. I answer until 24 hours after check-out, then the chat closes; you still get an alert if the guest writes. |
 | 4 of 9 | `_wtLinksKey` | Same links, right here too | Handy to resend without leaving this view. |
-| 5 of 9 | `_wtModeKey` + `_wtPillKey` | Right now, I'm on Autopilot | I'm handling this conversation myself. Watch what happens when a guest asks something I'm not fully confident about → |
-| 6 of 9 | `_wtModeKey` + `_wtPillKey` | Escalated — I flagged this for you | I switch us to Intervene automatically whenever something needs your OK, or anything I'm not confident about. You can also flip to Intervene yourself anytime, escalation or not. *(triggers a real escalation on entry — `onEnter: _wtTriggerEscalation`)* |
+| 5 of 9 | `_wtModeKey` | Right now, I'm on Autopilot | I'm handling this conversation myself. Watch what happens when a guest asks something I'm not fully confident about → |
+| 6 of 9 | `_wtModeKey` | Escalated — I flagged this for you | I switch us to Intervene automatically whenever something needs your OK, or anything I'm not confident about. You can also flip to Intervene yourself anytime, escalation or not. *(triggers a real escalation on entry — `onEnter: _wtTriggerEscalation`)* |
 | 7 of 9 | `_wtResolveKey` | Your turn | I've drafted a reply below — hit Send first. Once it's sent, click Mark Issue as Resolved so I can resume control — resolving before the guest actually has an answer would leave them hanging. *(pre-fills a draft reply on entry — `onEnter: _wtPrefillReply`; this is the `finalStep` — Back is disabled after it)* |
 | 8 of 9 | *(none)* | All yours again | Nice work — I've resumed handling this conversation myself. Questions along the way? Check the FAQ. Want to run through everything again sometime? The full tutorial's always in the Host Setup Guide. *(Back hidden from here on)* |
 | 9 of 9 | *(none)* | See it from both sides | Now, go use the test links you already generated — use your preferred channel link and talk to me as if you were the guest, and see both sides in action. *(`closingStep: true` — this is the actual end of the whole Part C sequence)* |
 
 **Keep:** the `_wtHighlight()` glow wrapper in `chat_live_dialog.dart` (same
 purple border/shadow pattern, independently duplicated in this file) around
-`_wtHeaderKey`, `_wtPillKey`, `_wtLinksKey`, `_wtModeKey`, `_wtResolveKey`.
+`_wtHeaderKey`, `_wtLinksKey`, `_wtModeKey`, `_wtResolveKey`.
 
 **Remove:** the `_WalkthroughTip` class and its docked-panel usage in
 `generate_guest_link_dialog.dart`; the tip-rendering block (around line

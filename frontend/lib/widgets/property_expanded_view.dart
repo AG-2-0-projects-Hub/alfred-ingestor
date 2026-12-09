@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/app_theme.dart';
+import '../utils/guest_state.dart';
 import 'conversation_pill.dart';
 import 'generate_guest_link_dialog.dart';
 import 'chat_live_dialog.dart';
@@ -37,7 +38,10 @@ class _PropertyExpandedViewState extends State<PropertyExpandedView> {
 
   late List<Map<String, dynamic>> _activeConversations;
   StreamSubscription<List<Map<String, dynamic>>>? _convStream;
-  Map<String, String> _guestNamesByBooking = {};
+  // booking_id -> guests row (name + stay dates). Seeded from what the
+  // dashboard already attached to each conversation, then refreshed once so a
+  // guest added while this is open is not nameless or stay-less.
+  final Map<String, Map<String, dynamic>> _guestRows = {};
 
   @override
   void initState() {
@@ -46,12 +50,33 @@ class _PropertyExpandedViewState extends State<PropertyExpandedView> {
         List<Map<String, dynamic>>.from(widget.activeConversations);
     for (final c in _activeConversations) {
       final bid = c['booking_id'] as String?;
-      final name = c['guestName'] as String?;
-      if (bid != null && name != null) {
-        _guestNamesByBooking[bid] = name;
-      }
+      if (bid == null) continue;
+      _guestRows[bid] = {
+        'name': c['guestName'],
+        'check_in': c['stay_check_in'],
+        'check_out': c['stay_check_out'],
+        'stay_timezone': c['stay_timezone'],
+      };
     }
     _subscribeConversations();
+    _loadGuests();
+  }
+
+  Future<void> _loadGuests() async {
+    try {
+      final rows = await Supabase.instance.client
+          .from('guests')
+          .select('booking_id, name, check_in, check_out, stay_timezone')
+          .eq('property_id', widget.property['id'] as String);
+      if (!mounted) return;
+      for (final g in rows) {
+        final bid = g['booking_id'] as String?;
+        if (bid != null) _guestRows[bid] = Map<String, dynamic>.from(g);
+      }
+      _applyConversations(_activeConversations);
+    } catch (_) {
+      // Silent: the pills keep what the dashboard gave them.
+    }
   }
 
   @override
@@ -94,22 +119,16 @@ class _PropertyExpandedViewState extends State<PropertyExpandedView> {
         // when this one-shot refresh (which reads all rows) runs after archive.
         if (c['archived_at'] == null)
           <String, dynamic>{
-            ...c,
-            'guestName':
-                _guestNamesByBooking[c['booking_id'] as String? ?? ''] ?? 'Guest',
+            ...withStay(c, _guestRows[c['booking_id'] as String? ?? '']),
+            'guestName': _guestRows[c['booking_id'] as String? ?? '']?['name']
+                    as String? ??
+                'Guest',
           }
     ];
-    merged.sort((a, b) {
-      int priority(Map<String, dynamic> x) {
-        final reason = x['escalation_reason'] as String?;
-        if (reason != null && reason.startsWith('emergency_')) return 0;
-        if (x['requires_attention'] == true) return 1;
-        if (x['mode'] == 'intervene') return 2;
-        if (x['has_guest_message'] != true) return 4; // pending — awaiting reply, last
-        return 3;
-      }
-      return priority(a).compareTo(priority(b));
-    });
+    // Same order as the dashboard card: emergency, needs you, host live, in
+    // their stay, has written, quiet; newest message first inside each.
+    final now = DateTime.now();
+    merged.sort((a, b) => compareConversations(a, b, now));
     setState(() => _activeConversations = merged);
   }
 
@@ -202,8 +221,8 @@ class _PropertyExpandedViewState extends State<PropertyExpandedView> {
                       Expanded(
                         child: Text(
                           widget.property['name'] as String? ?? 'Property',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 20, fontWeight: FontWeight.w300,
+                          style: GoogleFonts.marcellus(
+                            fontSize: 20, fontWeight: FontWeight.w400,
                             color: palette.textPrimary,
                           ),
                         ),
@@ -217,7 +236,7 @@ class _PropertyExpandedViewState extends State<PropertyExpandedView> {
                   ),
                   const SizedBox(height: 12),
                   Text('Conversations',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.manrope(
                       fontSize: 13, fontWeight: FontWeight.w600,
                       color: palette.textSecondary,
                     ),
@@ -227,31 +246,35 @@ class _PropertyExpandedViewState extends State<PropertyExpandedView> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Text('No active conversations yet.',
-                        style: GoogleFonts.inter(fontSize: 12, color: palette.textMuted),
+                        style: GoogleFonts.manrope(fontSize: 12, color: palette.textMuted),
                       ),
                     )
                   else
                     Flexible(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          children: [
-                            for (final c in _activeConversations)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: ConversationPill(
-                                        conv: c, compact: false,
-                                        pending: c['has_guest_message'] != true,
-                                        showPendingLabel: true,
-                                        onTap: () => _openChat(c['booking_id'] as String),
+                      child: ClipRect(
+                        clipper: const GlowRoom(),
+                        child: SingleChildScrollView(
+                          clipBehavior: Clip.none,
+                          child: Column(
+                            children: [
+                              for (final c in _activeConversations)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: ConversationPill(
+                                          conv: c, compact: false,
+                                          pending: c['has_guest_message'] != true,
+                                          showPendingLabel: true,
+                                          onTap: () => _openChat(c['booking_id'] as String),
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -271,7 +294,7 @@ class _PropertyExpandedViewState extends State<PropertyExpandedView> {
                           ),
                           const SizedBox(width: 6),
                           Text('Archived',
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.manrope(
                               fontSize: 13, fontWeight: FontWeight.w600,
                               color: palette.textSecondary,
                             ),
@@ -290,7 +313,7 @@ class _PropertyExpandedViewState extends State<PropertyExpandedView> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Text('No archived chats.',
-                          style: GoogleFonts.inter(fontSize: 11, color: palette.textMuted),
+                          style: GoogleFonts.manrope(fontSize: 11, color: palette.textMuted),
                         ),
                       )
                     else

@@ -1,4 +1,5 @@
 import asyncio
+import functools
 import hashlib
 import logging
 import os
@@ -13,8 +14,9 @@ from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from services import (
-    burst_buffer, email_client, guardrails, learning_triage, supabase_client,
-    gemini_messenger, task_queue, telegram_client, welcome, whatsapp_client,
+    burst_buffer, email_client, emergency, guardrails, learning_triage,
+    push_client, stay, supabase_client, gemini_messenger, task_queue,
+    telegram_client, welcome, whatsapp_client,
 )
 from routers.guest_auth import _resolve_identity  # host/property name from master_json
 
@@ -22,6 +24,7 @@ router = APIRouter()
 log = logging.getLogger(__name__)
 
 GEMINI_TIMEOUT_S = 45
+DANGER_TIMEOUT_S = 20  # a guest in danger gets the fixed safety line sooner
 
 
 async def _require_host(authorization: str | None) -> str:
@@ -38,6 +41,16 @@ async def _require_host(authorization: str | None) -> str:
     return host_id
 
 
+async def _require_property_owner(authorization: str | None, property_id: str) -> str:
+    """_require_host plus 'this property is yours' (403 otherwise — also for an
+    id that doesn't exist). For the property-scoped routes in ingest.py and
+    merge_resolve.py, which run as service-role and so must police themselves."""
+    host_id = await _require_host(authorization)
+    if not await asyncio.to_thread(supabase_client.host_owns_property, host_id, property_id):
+        raise HTTPException(status_code=403, detail="Not your property")
+    return host_id
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -48,8 +61,9 @@ async def _notify_channel_transition(
 ) -> None:
     """Push the same transition notice the web shows to a messaging-app guest.
 
-    kind: 'intervene' (a human takes over) or 'resume' (Alfred is back). Copy
-    mirrors ChatSystemMessages.formatForGuest. Routes ONLY to the guest's ACTIVE
+    kind: 'intervene' (the host is alerted), 'joined' (the host has written) or
+    'resume' (Alfred is back). Copy mirrors
+    ChatSystemMessages.formatForGuest. Routes ONLY to the guest's ACTIVE
     channel — a web guest sees the marker via realtime, so pinging their Telegram
     or WhatsApp as well would be a duplicate notice on a channel they've left.
     No-op for 'web' and for a guest with no id on the active channel.
@@ -87,19 +101,40 @@ def _escape_html(text: str) -> str:
     return (text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def _alert_guest(guest: dict | None) -> tuple[str, str]:
+    """(name, stay dates) so a host can tell one guest's alert from another's.
+    Never raises: it runs on the guest's reply path."""
+    guest = guest or {}
+    name = " ".join((guest.get("name") or "").split())[:60] or "Guest"
+    try:
+        dates = stay.short_range(stay.describe(
+            guest.get("check_in"), guest.get("check_out"), guest.get("stay_timezone"),
+        ))
+    except Exception as exc:
+        log.warning("host alert: unreadable stay for booking=%s: %s",
+                    guest.get("booking_id"), exc)
+        dates = ""
+    return name, dates
+
+
 def _build_host_alert_text(
+    guest_name: str, stay_dates: str,
     property_name: str | None, escalation_reason: str | None,
     guest_message: str, draft_reply: str, host_chat_url: str,
     icon: str = "🔔",
 ) -> str:
     """Compose the HTML text of a Telegram escalation alert. Guest/AI content is
     freeform and untrusted by Telegram's HTML parser (an unescaped `<`/`>`/`&`
-    would 400 the send) — everything interpolated here is escaped."""
-    lines = [f"{icon} <b>{_escape_html(property_name or 'Your property')}</b>"]
+    would 400 the send) — everything interpolated here is escaped.
+    The guest's name leads so it shows in a lock-screen preview."""
+    lines = [f"{icon} <b>{_escape_html(guest_name)} · "
+             f"{_escape_html(property_name or 'Your property')}</b>"]
+    if stay_dates:
+        lines.append(f"Stay: {stay_dates}")
     if escalation_reason:
         lines.append(f"Reason: {_escape_html(escalation_reason.replace('_', ' '))}")
     lines.append("")
-    lines.append(f"Guest: “{_escape_html(guest_message)}”")
+    lines.append(f"“{_escape_html(guest_message)}”")
     if draft_reply:
         lines.append("")
         lines.append(f"Alfred's draft: “{_escape_html(draft_reply)}”")
@@ -109,15 +144,19 @@ def _build_host_alert_text(
 
 
 def _build_host_alert_email_html(
+    guest_name: str, stay_dates: str,
     property_name: str | None, escalation_reason: str | None,
     guest_message: str, draft_reply: str, host_chat_url: str, unsub_url: str,
 ) -> str:
     """Compose the HTML body of a host escalation email. Guest/AI content is
     freeform and untrusted — everything interpolated here is escaped."""
-    parts = [f"<p><b>{_escape_html(property_name or 'Your property')}</b></p>"]
+    parts = [f"<p><b>{_escape_html(guest_name)} · "
+             f"{_escape_html(property_name or 'Your property')}</b></p>"]
+    if stay_dates:
+        parts.append(f"<p>Stay: {stay_dates}</p>")
     if escalation_reason:
         parts.append(f"<p>Reason: {_escape_html(escalation_reason.replace('_', ' '))}</p>")
-    parts.append(f"<p>Guest: “{_escape_html(guest_message)}”</p>")
+    parts.append(f"<p>“{_escape_html(guest_message)}”</p>")
     if draft_reply:
         parts.append(f"<p>Alfred's draft: “{_escape_html(draft_reply)}”</p>")
     parts.append(f'<p><a href="{host_chat_url}">Open full conversation</a></p>')
@@ -129,17 +168,35 @@ def _build_host_alert_email_html(
     return "\n".join(parts)
 
 
+def _build_host_push_payload(
+    guest_name: str, property_name: str | None, escalation_reason: str | None,
+    host_chat_url: str, conversation_id: str, icon: str = "🔔",
+) -> dict:
+    """The phone alert. It shows on a lock screen, so it says who and why only —
+    never the guest's message or Alfred's draft (they are not even passed in)."""
+    reason = (escalation_reason or "").replace("_", " ")
+    return {
+        "kind": "escalation",
+        "title": f"{icon} {guest_name} · {property_name or 'Your property'}"[:120],
+        "body": f"Reason: {reason}"[:120] if reason else "",
+        "url": host_chat_url,
+        "tag": conversation_id,  # the same guest again replaces, never stacks
+    }
+
+
 async def _notify_host_escalation(
+    guest: dict | None,
     conversation_id: str, owner_id: str | None, property_name: str | None,
     guest_message: str, draft_reply: str, host_chat_url: str,
     escalation_reason: str | None, icon: str, buttons: list[tuple[str, str]],
 ) -> None:
     """Best-effort host alert across every channel the host has configured.
-    Telegram and email are independent — both fire if both are set up, and
-    one channel's failure never suppresses the other or breaks the guest
-    reply (see FIX_VERIFY_PROTOCOL FMEA, host-escalation-email plan)."""
+    Telegram, email and phone push are independent — each fires if set up, and
+    one channel's failure never suppresses another or breaks the guest reply
+    (see FIX_VERIFY_PROTOCOL FMEA, host-escalation-email plan)."""
     if not owner_id:
         return
+    guest_name, stay_dates = _alert_guest(guest)
 
     try:
         host_chat_id = await asyncio.to_thread(
@@ -147,8 +204,8 @@ async def _notify_host_escalation(
         )
         if host_chat_id:
             alert_text = _build_host_alert_text(
-                property_name, escalation_reason, guest_message, draft_reply,
-                host_chat_url, icon=icon,
+                guest_name, stay_dates, property_name, escalation_reason,
+                guest_message, draft_reply, host_chat_url, icon=icon,
             )
             sent_message_id = await telegram_client.send_alert(
                 host_chat_id, alert_text, buttons,
@@ -172,15 +229,26 @@ async def _notify_host_escalation(
             backend_url = os.environ.get("BACKEND_URL", "").strip().rstrip("/")
             unsub_url = f"{backend_url}/api/host/escalation-email/unsubscribe?token={token}"
             html = _build_host_alert_email_html(
-                property_name, escalation_reason, guest_message, draft_reply,
-                host_chat_url, unsub_url,
+                guest_name, stay_dates, property_name, escalation_reason,
+                guest_message, draft_reply, host_chat_url, unsub_url,
             )
             await email_client.send_email(
-                email, f"{icon} Alfred needs you — {property_name or 'your property'}", html,
+                email,
+                f"{icon} Alfred needs you — {guest_name} · {property_name or 'your property'}",
+                html,
             )
     except Exception as exc:
         log.warning("email host alert failed for conversation=%s: %s",
                     conversation_id, exc)
+
+    try:
+        await push_client.send_to_host(owner_id, _build_host_push_payload(
+            guest_name, property_name, escalation_reason, host_chat_url,
+            conversation_id, icon=icon,
+        ))
+    except Exception as exc:
+        log.warning("push host alert failed for conversation=%s: %s",
+                    conversation_id, type(exc).__name__)
 
 
 class WebMediaItem(BaseModel):
@@ -208,10 +276,211 @@ class HostSendRequest(BaseModel):
     message: str
 
 
+async def _push_to_other_channels(
+    guest: dict, conversation_id: str, text: str, arrived_on: str,
+) -> None:
+    """Send `text` to every messaging app the guest has linked EXCEPT the one
+    they just wrote on (that handler sends result["reply"] itself); a web guest
+    reads it live. Best-effort: a refused send (e.g. WhatsApp's 24 h window) is
+    logged and never fails the caller — the text is already saved in the chat."""
+    if arrived_on != "telegram" and guest.get("telegram_chat_id"):
+        try:
+            await telegram_client.send_message(guest["telegram_chat_id"], text)
+        except Exception as exc:
+            log.warning("telegram push failed for conv=%s: %s", conversation_id, exc)
+    if arrived_on != "whatsapp" and guest.get("whatsapp_wa_id"):
+        try:
+            why = await _deliver_host_whatsapp(
+                conversation_id, guest["whatsapp_wa_id"], text
+            )
+            if why:
+                log.info("whatsapp push not delivered for conv=%s: %s",
+                         conversation_id, why)
+        except Exception as exc:
+            log.warning("whatsapp push failed for conv=%s: %s", conversation_id, exc)
+
+
+def _host_chat_url(booking_id: str, property_id: str) -> str:
+    frontend_url = os.environ.get("FRONTEND_URL", "").split(",")[0] \
+        .strip().rstrip("/")
+    return f"{frontend_url}/chat-live?booking={booking_id}&property={property_id}"
+
+
+# Several frightened messages in a row get the line once; a later danger gets it again.
+_SAFETY_REPEAT_AFTER = timedelta(minutes=10)
+
+
+def _just_said(history: list[dict], line: str) -> bool:
+    for m in reversed(history):
+        if m.get("sender_type") == "ai" and m.get("content") == line:
+            try:
+                said = datetime.fromisoformat(
+                    str(m.get("created_at")).replace("Z", "+00:00"))
+                return datetime.now(timezone.utc) - said < _SAFETY_REPEAT_AFTER
+            except (ValueError, TypeError):
+                return False  # unreadable time: better said twice than not at all
+    return False
+
+
+def _fixed_line(
+    property_data: dict | None, language: str, gas: bool, conversation_id: str,
+) -> str:
+    try:
+        return emergency.safety_line(
+            language,
+            emergency.local_numbers((property_data or {}).get("master_json")),
+            gas,
+        )
+    except Exception as exc:  # odd property data must not cost the guest the line
+        log.warning("safety line: local numbers unreadable for conv=%s: %s",
+                    conversation_id, exc)
+        return emergency.safety_line(language, [], gas)
+
+
+async def _send_safety_line(
+    guest: dict, conversation_id: str, property_data: dict | None,
+    history: list[dict], language: str, gas: bool, channel: str,
+) -> None:
+    """The guest reports a danger and Alfred is not going to answer (chat with
+    the host, rate limit, stay over, untrained home, or a failure): the fixed
+    safety line goes out instead. Not repeated within ten minutes. Best-effort:
+    never stops the turn."""
+    line = _fixed_line(property_data, language, gas, conversation_id)
+    if _just_said(history, line):
+        return
+    try:
+        if channel == "telegram" and guest.get("telegram_chat_id"):
+            await telegram_client.send_message(guest["telegram_chat_id"], line)
+        elif channel == "whatsapp" and guest.get("whatsapp_wa_id"):
+            await whatsapp_client.send_message(guest["whatsapp_wa_id"], line)
+    except Exception as exc:
+        log.warning("safety line: %s send failed for conv=%s: %s",
+                    channel, conversation_id, exc)
+    try:
+        await asyncio.to_thread(
+            supabase_client.insert_message, conversation_id, "ai", line,
+            is_escalated_interaction=True,
+        )
+    except Exception as exc:
+        log.warning("safety line: not saved for conv=%s: %s", conversation_id, exc)
+
+
+async def _escalate_emergency(
+    guest: dict, conversation: dict, property_data: dict | None, message: str,
+) -> str | None:
+    """Hand a danger message to the host when Alfred will not (or cannot) answer
+    it: rate-limited, property not trained, or the model failed. Returns the host
+    name for the messaging-app notice. Best-effort."""
+    property_name, host_name = _resolve_identity(property_data)
+    try:
+        await asyncio.to_thread(
+            supabase_client.update_conversation, conversation["id"],
+            requires_attention=True, mode="intervene",
+            escalation_reason="emergency_reported",
+        )
+        await asyncio.to_thread(
+            supabase_client.insert_message, conversation["id"], "system",
+            "__SYS_INTERVENE__",
+        )
+        await _notify_host_escalation(
+            guest, conversation["id"], (property_data or {}).get("owner_id"),
+            property_name or (property_data or {}).get("name"), message, "",
+            _host_chat_url(guest["booking_id"], guest["property_id"]),
+            "emergency_reported", "🚨",
+            [("✅ Mark Resolved", f"resolved_{guest['booking_id']}")],
+        )
+    except Exception as exc:
+        log.warning("emergency hand-over failed for conv=%s: %s",
+                    conversation["id"], exc)
+    return host_name
+
+
+async def _reply_stay_ended(
+    guest: dict, conversation: dict, property_data: dict | None, message: str,
+    channel: str, media_kind: str | None, image_count: int,
+    reason: str = "stay_ended",
+) -> dict:
+    """A guest wrote after check_out + 24 h. Alfred does not answer the question;
+    this follows the normal ESCALATION route (same steps as an auto-escalation in
+    process_guest_message): a notice in the guest's language, the conversation
+    flagged needs-attention in intervene mode, the "your host has been alerted"
+    marker, and the host's escalation alert with Mark Resolved (Telegram / e-mail,
+    per their own settings). The notice is also pushed to the guest's other linked
+    apps."""
+    booking_id = guest["booking_id"]
+    # The guest's recorded language (en/es) wins; a guest Alfred never answered
+    # ('not_set') gets the property's default — the same language as its welcome.
+    lang = guest.get("preferred_language")
+    if not guardrails.has_static_notice(lang):
+        lang = welcome.language_for_property((property_data or {}).get("master_json"))
+    notice = guardrails.stay_ended_reply(lang)
+    await asyncio.to_thread(
+        supabase_client.insert_message, conversation["id"], "ai", notice,
+        is_escalated_interaction=True,
+    )
+    await asyncio.to_thread(
+        supabase_client.update_conversation, conversation["id"],
+        ai_status="active", requires_attention=True, mode="intervene",
+        escalation_reason=reason,
+    )
+    await asyncio.to_thread(
+        supabase_client.insert_message, conversation["id"], "system", "__SYS_INTERVENE__"
+    )
+    await _push_to_other_channels(guest, conversation["id"], notice, channel)
+
+    text = message or (
+        (f"[{image_count} images]" if image_count > 1 else "[image]")
+        if media_kind == "image"
+        else "[voice message]" if media_kind == "audio" else ""
+    )
+    property_name, host_name = _resolve_identity(property_data)
+    await _notify_host_escalation(
+        guest, conversation["id"], (property_data or {}).get("owner_id"),
+        property_name or (property_data or {}).get("name"),
+        text, "",
+        _host_chat_url(booking_id, guest["property_id"]),
+        reason, "🚨" if reason.startswith("emergency") else "🔔",
+        [("✅ Mark Resolved", f"resolved_{booking_id}")],
+    )
+    return {
+        "reply": notice,
+        "requires_escalation": True,
+        "conversation_id": conversation["id"],
+        "mode": conversation.get("mode") or "autopilot",
+        "host_name": host_name,
+    }
+
+
+async def _say_owed(owed: list) -> None:
+    """Send the safety line a danger turn still owes the guest, once."""
+    if owed:
+        send_line, _hand_over = owed.pop()
+        await send_line()
+
+
 async def process_guest_message(
     booking_id: str, message: str, channel: str = "web",
     media: dict | list[dict] | None = None,
     already_stored: bool = False,
+) -> dict:
+    """_guest_turn, plus the last safety net: if the turn crashes on a danger
+    message before any branch has taken care of it, the guest still gets the
+    safety line and the host is still told."""
+    owed: list = []
+    try:
+        return await _guest_turn(
+            booking_id, message, channel, media, already_stored, owed)
+    except Exception:
+        if owed:
+            send_line, hand_over = owed.pop()
+            await send_line()
+            await hand_over()
+        raise
+
+
+async def _guest_turn(
+    booking_id: str, message: str, channel: str,
+    media: dict | list[dict] | None, already_stored: bool, owed: list,
 ) -> dict:
     """Channel-agnostic guest pipeline shared by the web chat and the Telegram
     bot. `channel` ('web' | 'telegram') is the channel this message arrived on;
@@ -275,6 +544,20 @@ async def process_guest_message(
     if already_stored:
         while history and history[-1].get("sender_type") == "guest":
             history.pop()
+
+    # Danger (gas, fire, medical, intruder). When Alfred answers, its own reply
+    # carries the safety advice. Every path where it will not answer sends the
+    # fixed line instead (_say_owed). services/emergency
+    danger = emergency.detect(message)
+    gas = emergency.gas_only(message)
+    if danger:
+        owed.append((
+            functools.partial(
+                _send_safety_line, guest, conversation["id"], property_data,
+                history, danger, gas, channel),
+            functools.partial(
+                _escalate_emergency, guest, conversation, property_data, message),
+        ))
 
     # Dedupe guard: a client retry (web) or a Telegram webhook re-delivery can
     # replay the same message. Skip the insert if it's identical to the most
@@ -356,11 +639,24 @@ async def process_guest_message(
         )
 
     if conversation.get("mode") == "intervene":
+        await _say_owed(owed)
         await asyncio.to_thread(
             supabase_client.update_conversation,
             conversation["id"],
             ai_status="paused",
         )
+        # A danger turns an ordinary open chat into a red Emergency, and the
+        # host's alert says so.
+        alert_reason, alert_icon = None, "💬"
+        if danger:
+            current = conversation.get("escalation_reason") or ""
+            alert_reason = (current if current.startswith("emergency")
+                            else "emergency_reported")
+            alert_icon = "🚨"
+            await asyncio.to_thread(
+                supabase_client.update_conversation, conversation["id"],
+                requires_attention=True, escalation_reason=alert_reason,
+            )
 
         # The host needs every guest follow-up while already escalated, not
         # just the one message that triggered it — otherwise Telegram is
@@ -383,9 +679,9 @@ async def process_guest_message(
             f"&property={property_data['id']}"
         )
         await _notify_host_escalation(
-            conversation["id"], owner_id,
+            guest, conversation["id"], owner_id,
             property_name or (property_data or {}).get("name"),
-            followup_text, "", host_chat_url, None, "💬",
+            followup_text, "", host_chat_url, alert_reason, alert_icon,
             [("✅ Mark Resolved", f"resolved_{booking_id}")],
         )
 
@@ -414,6 +710,7 @@ async def process_guest_message(
     if hourly > guardrails.RATE_LIMIT_PER_HOUR or daily > guardrails.RATE_LIMIT_PER_DAY:
         log.warning("rate limit tripped for booking=%s (hour=%s day=%s)",
                     booking_id, hourly, daily)
+        await _say_owed(owed)
         notice = guardrails.rate_limit_reply(guest.get("preferred_language"))
         last_ai = next(
             (m for m in reversed(history) if m.get("sender_type") == "ai"), None
@@ -424,12 +721,28 @@ async def process_guest_message(
                 supabase_client.insert_message, conversation["id"], "ai", notice
             )
             reply_out = notice
+        host_name = (await _escalate_emergency(
+            guest, conversation, property_data, message)) if danger else None
         return {
             "reply": reply_out,
-            "requires_escalation": False,
+            "requires_escalation": bool(danger),
             "conversation_id": conversation["id"],
             "mode": conversation.get("mode") or "autopilot",
+            "host_name": host_name,
         }
+
+    # The stay is over (check_out + 24 h): Alfred stops answering, the guest is
+    # told so, and the host gets the message. Deliberately AFTER the intervene
+    # branch (a host mid-conversation isn't contradicted — they already get every
+    # follow-up) and AFTER the rate limit (a guest hammering an ended chat can't
+    # flood the host with alerts).
+    if stay.is_over(guest.get("check_out"), now):
+        await _say_owed(owed)
+        return await _reply_stay_ended(
+            guest, conversation, property_data, message, channel,
+            media_kind, image_count,
+            reason="emergency_reported" if danger else "stay_ended",
+        )
 
     # (property_data was fetched above, before the first write, so the
     # deleted-listing guard could run ahead of it.)
@@ -441,15 +754,19 @@ async def process_guest_message(
         # or shared before Merge ran. The guest's message is already stored
         # above — reply instead of leaving them with silence and a 404 they
         # never see.
+        await _say_owed(owed)
         notice = guardrails.not_yet_trained_reply(guest.get("preferred_language"))
         await asyncio.to_thread(
             supabase_client.insert_message, conversation["id"], "ai", notice
         )
+        host_name = (await _escalate_emergency(
+            guest, conversation, property_data, message)) if danger else None
         return {
             "reply": notice,
-            "requires_escalation": False,
+            "requires_escalation": bool(danger),
             "conversation_id": conversation["id"],
             "mode": conversation.get("mode") or "autopilot",
+            "host_name": host_name,
         }
 
     # Attach the guest's media (if any) to the first pass, with a short text
@@ -464,7 +781,19 @@ async def process_guest_message(
     else:
         prompt_message = message
 
+    # This guest's booking (read fresh with the guest row above) as local dates/
+    # times for both passes. Fails soft: a bad value only means no dates for Alfred.
+    try:
+        stay_desc = stay.describe(guest.get("check_in"), guest.get("check_out"),
+                                  guest.get("stay_timezone"), now)
+        guest_stay = stay.prompt_block(stay_desc, now)
+    except Exception as exc:
+        log.warning("stay block failed for booking=%s: %s", booking_id, exc)
+        stay_desc, guest_stay = {}, ""
+
     phase = "first_pass"
+    limit = DANGER_TIMEOUT_S if danger else GEMINI_TIMEOUT_S
+    started = time.monotonic()
     try:
         first_result = await asyncio.wait_for(
             gemini_messenger.first_pass(
@@ -474,8 +803,9 @@ async def process_guest_message(
                 guest_message=prompt_message,
                 learned_knowledge=property_data.get("learned_knowledge") or [],
                 media=media_parts or None,
+                guest_stay=guest_stay,
             ),
-            timeout=GEMINI_TIMEOUT_S,
+            timeout=limit,
         )
 
         if first_result.get("requires_web_search") and first_result.get("search_query"):
@@ -487,29 +817,46 @@ async def process_guest_message(
                     preferred_language=guest.get("preferred_language") or "not_set",
                     guest_message=message,
                     search_query=first_result["search_query"],
+                    guest_stay=guest_stay,
                 ),
-                timeout=GEMINI_TIMEOUT_S,
+                # For a danger the 20 s cover both passes together.
+                timeout=limit - (time.monotonic() - started) if danger else limit,
             )
         else:
             reply = first_result["reply_to_guest"]
     except asyncio.TimeoutError:
         log.warning(
             "Gemini %s exceeded %ss for booking=%s; returning 504 so the client gets a CORS-friendly error",
-            phase, GEMINI_TIMEOUT_S, booking_id,
+            phase, limit, booking_id,
         )
+        await _say_owed(owed)
         await asyncio.to_thread(
             supabase_client.update_conversation,
             conversation["id"],
             ai_status="error",
         )
+        if danger:
+            await _escalate_emergency(guest, conversation, property_data, message)
         raise HTTPException(
             status_code=504,
             detail={"code": "gemini_timeout", "retry": True,
-                    "message": f"Alfred took longer than {GEMINI_TIMEOUT_S}s to respond."},
+                    "message": f"Alfred took longer than {limit}s to respond."},
         )
+    except Exception:
+        # Any other model failure leaves the guest without an answer: for a
+        # danger they get the safety line and the host is still told.
+        if danger:
+            await _say_owed(owed)
+            await _escalate_emergency(guest, conversation, property_data, message)
+        raise
 
     requires_escalation = bool(first_result.get("requires_escalation"))
     escalation_reason = first_result.get("escalation_reason")
+    # The phrase check does not trust the model to have escalated a danger.
+    if danger:
+        requires_escalation = True
+        if not (escalation_reason or "").startswith("emergency"):
+            escalation_reason = "emergency_reported"
 
     # Guardrail: high-stakes backstop (R2). If the guest asked for an address,
     # access code, wifi password, or check-in/out time that the Master JSON
@@ -520,6 +867,10 @@ async def process_guest_message(
         backstop = guardrails.high_stakes_backstop(
             message, property_data["master_json"]
         )
+        # The booking itself carries both times: a check-time question is answerable.
+        if (backstop and backstop["intent"] == "check_time"
+                and stay_desc.get("check_in_time") and stay_desc.get("check_out_time")):
+            backstop = None
         if backstop:
             log.warning(
                 "high-stakes backstop tripped: intent=%s reason=%s booking=%s",
@@ -560,6 +911,13 @@ async def process_guest_message(
             supabase_client.update_guest_language, booking_id, detected_language
         )
 
+    # A danger reply that never mentions 911 (or says nothing) gets the fixed
+    # line added to it: one message, so it reads in order on every channel.
+    if danger and "911" not in (reply or ""):
+        log.warning("danger reply without 911 for conv=%s", conversation["id"])
+        line = _fixed_line(property_data, danger, gas, conversation["id"])
+        reply = f"{reply}\n\n{line}" if reply else line
+
     await asyncio.to_thread(
         supabase_client.insert_message,
         conversation["id"],
@@ -583,7 +941,7 @@ async def process_guest_message(
     )
 
     # On auto-escalation, insert a system marker so the guest sees
-    # "You are now speaking with [host name]." even when the host hasn't
+    # "Your host [name] has been alerted" even when the host hasn't
     # opened the chat dialog yet. Frontend renderers expand the marker
     # per-viewer (guest vs host). Marker kept in sync with
     # frontend/lib/utils/chat_system_messages.dart.
@@ -596,17 +954,15 @@ async def process_guest_message(
             "__SYS_INTERVENE__",
         )
         # A web guest renders the marker via realtime. A Telegram guest can't,
-        # so the "You are now speaking with <host>" notice is pushed by the
+        # so the "your host has been alerted" notice is pushed by the
         # Telegram caller AFTER it delivers Alfred's reply — otherwise the notice
         # arrives first and Alfred's reply reads as if the host wrote it. Return
         # the host name so the caller can send it in the right order.
         property_name, host_name = _resolve_identity(property_data)
 
-        # Best-effort alert to the host — Telegram and/or email, whichever
-        # they've configured. A bridge for beta hosts without the tab open
-        # (real push notifications are a separate project). Never blocks or
-        # breaks the guest-facing reply on any failure (see FIX_VERIFY_PROTOCOL
-        # FMEA for this change).
+        # Best-effort alert to the host — Telegram, email and/or phone push,
+        # whichever they've configured. Never blocks or breaks the guest-facing
+        # reply on any failure (see FIX_VERIFY_PROTOCOL FMEA for this change).
         owner_id = (property_data or {}).get("owner_id")
         frontend_url = os.environ.get("FRONTEND_URL", "").split(",")[0] \
             .strip().rstrip("/")
@@ -615,9 +971,10 @@ async def process_guest_message(
             f"&property={property_data['id']}"
         )
         await _notify_host_escalation(
-            conversation["id"], owner_id,
+            guest, conversation["id"], owner_id,
             property_name or (property_data or {}).get("name"),
-            message, reply, host_chat_url, escalation_reason, "🔔",
+            message, reply, host_chat_url, escalation_reason,
+            "🚨" if (escalation_reason or "").startswith("emergency") else "🔔",
             [("✅ Mark Resolved", f"resolved_{booking_id}")],
         )
 
@@ -631,7 +988,23 @@ async def process_guest_message(
 
 
 @router.post("/messages/web-incoming")
-async def web_incoming(req: WebIncomingRequest, background_tasks: BackgroundTasks):
+async def web_incoming(
+    req: WebIncomingRequest, background_tasks: BackgroundTasks, request: Request,
+):
+    # The booking_id is the only credential here, so repeated misses from one IP
+    # are throttled (see guardrails.lookup_blocked).
+    ip = guardrails.client_ip(request)
+    if guardrails.lookup_blocked(ip):
+        raise HTTPException(status_code=429, detail="Too many attempts. Try again later.")
+    try:
+        return await _web_incoming(req, background_tasks)
+    except HTTPException as he:
+        if he.status_code == 404:
+            guardrails.note_lookup_miss(ip)
+        raise
+
+
+async def _web_incoming(req: WebIncomingRequest, background_tasks: BackgroundTasks):
     media: dict | list[dict] | None = None
     if req.media_items:
         media = [
@@ -730,6 +1103,26 @@ async def flush_burst(req: Request):
     return {"ok": True}
 
 
+def _host_is_writing(history: list[dict]) -> bool:
+    """True once the host has written since the last hand-over / resume marker."""
+    for row in reversed(history):
+        if row["sender_type"] in ("host", "system"):
+            return row["sender_type"] == "host"
+    return False
+
+
+async def _announce_host_joined(guest: dict, active_channel: str) -> None:
+    """Best-effort: never stops the host's own message from going out."""
+    try:
+        prop = await asyncio.to_thread(
+            supabase_client.get_property_for_chat, guest["property_id"]
+        )
+        _, host_name = _resolve_identity(prop)
+        await _notify_channel_transition(guest, host_name, "joined", active_channel)
+    except Exception as exc:
+        log.warning("host_send: joined notice failed: %s", exc)
+
+
 async def _host_send_core(conversation_id: str, message: str) -> str | None:
     """Insert the host's message, pause the AI, and deliver to the guest's
     active channel. Shared by the JWT-authenticated HTTP route and the
@@ -737,6 +1130,19 @@ async def _host_send_core(conversation_id: str, message: str) -> str | None:
     which authenticates by chat_id ownership instead of a bearer token.
     Returns a WhatsApp delivery-failure explanation, or None on success/no
     delivery needed."""
+    # Read BEFORE inserting: is this the host's first reply since the last
+    # hand-over? That is when a messaging-app guest is told the host is here.
+    # ponytail: if that first reply is undeliverable (WhatsApp window), the
+    # notice is not repeated on the next one.
+    first_reply = False
+    try:
+        earlier = await asyncio.to_thread(
+            supabase_client.get_conversation_messages, conversation_id
+        )
+        first_reply = not _host_is_writing(earlier)
+    except Exception as exc:
+        log.warning("host_send: history read failed for conv=%s: %s",
+                    conversation_id, exc)
     await asyncio.to_thread(
         supabase_client.insert_message,
         conversation_id,
@@ -763,6 +1169,8 @@ async def _host_send_core(conversation_id: str, message: str) -> str | None:
             guest = await asyncio.to_thread(
                 supabase_client.get_guest_by_conversation_id, conversation_id
             )
+            if first_reply and guest:
+                await _announce_host_joined(guest, active_channel)
             if active_channel == "telegram" and (guest or {}).get("telegram_chat_id"):
                 await telegram_client.send_message(
                     guest["telegram_chat_id"], message
@@ -1231,6 +1639,44 @@ async def announce_transition(req: TransitionRequest, authorization: str | None 
 class CreateGuestRequest(BaseModel):
     property_id: str
     guest_name: str = "Guest"
+    # Stay dates (YYYY-MM-DD) + an IANA time zone, all three or none ("Add later":
+    # the link then gets a provisional end — see services/stay.py). Times are
+    # optional HH:MM (listing's local time); none = whole days.
+    check_in_date: str | None = None
+    check_out_date: str | None = None
+    stay_timezone: str | None = None
+    check_in_time: str | None = None
+    check_out_time: str | None = None
+
+
+class StayRequest(BaseModel):
+    check_in_date: str
+    check_out_date: str
+    stay_timezone: str
+    check_in_time: str | None = None
+    check_out_time: str | None = None
+
+
+def _parse_stay(
+    req: CreateGuestRequest | StayRequest,
+) -> tuple[datetime | None, datetime | None, str | None]:
+    """(check_in, check_out, tz) as UTC instants, or (None, None, None) when no
+    dates were sent. 422 when only some were, or they don't make sense."""
+    given = [req.check_in_date, req.check_out_date, req.stay_timezone]
+    if not any(given + [req.check_in_time, req.check_out_time]):
+        return None, None, None
+    if not all(given):
+        raise HTTPException(
+            status_code=422,
+            detail="Send check-in date, check-out date and time zone together.",
+        )
+    try:
+        check_in, check_out = stay.to_instants(
+            *given, check_in_time=req.check_in_time, check_out_time=req.check_out_time,
+        )
+    except stay.StayError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return check_in, check_out, req.stay_timezone
 
 
 def _slugify(text: str) -> str:
@@ -1240,8 +1686,69 @@ def _slugify(text: str) -> str:
     return re.sub(r"-+", "-", text)
 
 
-def _random_suffix(n: int = 6) -> str:
+# 10 random chars (~52 bits) for new links; links made before 2026-11-09 have 6
+# and still work (routers/whatsapp._BOOKING_RE accepts both). The slug is capped
+# so "<slug>-<suffix>" stays well under Telegram's 64-char /start payload limit.
+def _random_suffix(n: int = 10) -> str:
     return "".join(random.choices(string.ascii_lowercase + string.digits, k=n))
+
+
+@router.get("/properties/{property_id}/stay-defaults")
+async def get_stay_defaults(
+    property_id: str, browser_tz: str | None = None,
+    authorization: str | None = Header(default=None),
+):
+    """What the new-guest dialog pre-fills: the listing's time zone (coordinates,
+    else country, else the host's browser zone) and its check-in/out times.
+    Anything unknown comes back null and the UI leaves that field empty."""
+    await _require_property_owner(authorization, property_id)
+    prop = await asyncio.to_thread(supabase_client.get_property_for_chat, property_id)
+    master = (prop or {}).get("master_json")
+    zone, source = stay.resolve_zone(master, browser_tz)
+    check_in_time, check_out_time = stay.listing_times(master)
+    return {
+        "timezone": zone, "timezone_source": source,
+        "check_in_time": check_in_time, "check_out_time": check_out_time,
+    }
+
+
+@router.get("/guests/{booking_id}/stay")
+async def get_guest_stay(
+    booking_id: str, authorization: str | None = Header(default=None),
+):
+    """The guest's stay as the host reads it (local dates/times, see stay.describe)."""
+    host_id = await _require_host(authorization)
+    if not await asyncio.to_thread(
+        supabase_client.host_owns_booking, host_id, booking_id
+    ):
+        raise HTTPException(status_code=403, detail="Not your guest")
+    row = await asyncio.to_thread(supabase_client.get_guest_stay, booking_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Guest not found")
+    return stay.describe(row.get("check_in"), row.get("check_out"), row.get("stay_timezone"))
+
+
+@router.post("/guests/{booking_id}/stay")
+async def set_guest_stay(
+    booking_id: str, req: StayRequest,
+    authorization: str | None = Header(default=None),
+):
+    """Host (re)sets a guest's stay dates. Applies from the guest's NEXT message:
+    the cutoff is evaluated per message against the current check_out."""
+    host_id = await _require_host(authorization)
+    if not await asyncio.to_thread(
+        supabase_client.host_owns_booking, host_id, booking_id
+    ):
+        raise HTTPException(status_code=403, detail="Not your guest")
+    check_in, check_out, tz = _parse_stay(req)
+    await asyncio.to_thread(
+        supabase_client.update_guest_stay, booking_id, check_in, check_out, tz
+    )
+    return {
+        "check_in": check_in.isoformat(),
+        "check_out": check_out.isoformat(),
+        "stay_timezone": tz,
+    }
 
 
 @router.post("/guests")
@@ -1251,6 +1758,7 @@ async def create_guest(req: CreateGuestRequest, authorization: str | None = Head
         supabase_client.host_owns_property, host_id, req.property_id
     ):
         raise HTTPException(status_code=403, detail="Not your property")
+    check_in, check_out, stay_tz = _parse_stay(req)
     # Fetch property name for the slug
     prop = await asyncio.to_thread(supabase_client.get_property_for_chat, req.property_id)
     if not prop:
@@ -1262,7 +1770,7 @@ async def create_guest(req: CreateGuestRequest, authorization: str | None = Head
                    "before creating a guest link.",
         )
 
-    slug = _slugify(prop.get("name") or "property")
+    slug = _slugify(prop.get("name") or "property")[:30].strip("-") or "property"
     frontend_url = os.environ.get("FRONTEND_URL", "").split(",")[0].strip().rstrip("/")
     bot_username = os.environ.get("TELEGRAM_BOT_USERNAME", "").lstrip("@").strip()
     # t.me and telegram.me are interchangeable official front-ends for the same
@@ -1303,6 +1811,7 @@ async def create_guest(req: CreateGuestRequest, authorization: str | None = Head
                 req.guest_name,
                 guest_chat_url,
                 host_chat_url,
+                check_in, check_out, stay_tz,
             )
             # Create the conversation + store the welcome now, so the new link
             # shows on the dashboard immediately as "Awaiting reply" (pending),

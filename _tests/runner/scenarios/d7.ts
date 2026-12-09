@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP, CARD1 } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, VP, tapFirstCardBody } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // D7 — dashboard-card-ready-01
@@ -43,9 +43,7 @@ export async function runD7(): Promise<ScenarioResult> {
     notes.push(`card judge: ${cardVerdict.pass ? 'PASS' : 'FAIL'} — ${cardVerdict.notes}`);
     if (!cardVerdict.pass) throw new Error('Card did not show the expected Details button / opaque pill');
 
-    const vp = page.viewportSize() ?? VP;
-    await page.mouse.click(vp.width * CARD1.bodyX, vp.height * CARD1.bodyY);
-    await page.waitForTimeout(1_000);
+    await tapFirstCardBody(page);
 
     const popupShot = await page.screenshot({ fullPage: true });
     artifacts.popupScreenshot = popupShot.toString('base64');

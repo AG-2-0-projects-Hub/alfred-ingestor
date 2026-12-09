@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:web/web.dart' as web;
+import '../theme/app_theme.dart';
 
 class VoiceRecorderWidget extends StatefulWidget {
   final String propertyId;
@@ -240,10 +241,14 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
             ],
           )
         else
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: _isRecording ? Colors.red : null,
-            ),
+          // Secondary: Train now is the one gold button on this view.
+          OutlinedButton.icon(
+            style: _isRecording
+                ? OutlinedButton.styleFrom(
+                    backgroundColor: context.palette.danger,
+                    foregroundColor: context.palette.onFill,
+                  )
+                : null,
             onPressed: _isRecording ? _stop : _start,
             icon: Icon(_isRecording ? Icons.stop : Icons.mic),
             label:
@@ -273,8 +278,18 @@ class _BlinkingDotState extends State<_BlinkingDot>
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 700))
-      ..repeat(reverse: true);
+        vsync: this, duration: const Duration(milliseconds: 700));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+      _ctrl.stop();
+      _ctrl.value = 1;
+    } else if (!_ctrl.isAnimating) {
+      _ctrl.repeat(reverse: true);
+    }
   }
 
   @override
@@ -287,8 +302,8 @@ class _BlinkingDotState extends State<_BlinkingDot>
   Widget build(BuildContext context) {
     return FadeTransition(
       opacity: _ctrl,
-      child: const Icon(Icons.fiber_manual_record,
-          color: Colors.red, size: 14),
+      child: Icon(Icons.fiber_manual_record,
+          color: context.palette.danger, size: 14),
     );
   }
 }

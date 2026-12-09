@@ -79,11 +79,11 @@ class AddPropertyWalkthroughPanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('🤖', style: GoogleFonts.inter(fontSize: 13)),
+              Text('🤖', style: GoogleFonts.manrope(fontSize: 13)),
               const SizedBox(width: 5),
               Text(
                 '${index + 1} of ${_order.length}',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.4,
@@ -107,7 +107,7 @@ class AddPropertyWalkthroughPanel extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             title,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.manrope(
               fontSize: 16,
               fontWeight: FontWeight.w600,
               color: palette.textPrimary,
@@ -117,14 +117,14 @@ class AddPropertyWalkthroughPanel extends StatelessWidget {
           if (body != null)
             SelectableText(
               body,
-              style: GoogleFonts.inter(fontSize: 12.5, height: 1.5, color: palette.textSecondary),
+              style: GoogleFonts.manrope(fontSize: 12.5, height: 1.5, color: palette.textSecondary),
             )
           else
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('GOLD FOR ALFRED',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.4,
@@ -134,12 +134,12 @@ class AddPropertyWalkthroughPanel extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
                     child: Text('•  $tip',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.manrope(
                             fontSize: 12, height: 1.4, color: palette.textSecondary)),
                   ),
                 const SizedBox(height: 8),
                 Text('ALSO HELPS',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.4,
@@ -149,11 +149,11 @@ class AddPropertyWalkthroughPanel extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
                     child: Text('•  $tip',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.manrope(
                             fontSize: 12, height: 1.4, color: palette.textSecondary)),
                   ),
                 Text(kAlfredTrainingTipsClosing,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                         fontSize: 11.5,
                         fontStyle: FontStyle.italic,
                         color: palette.textSecondary)),

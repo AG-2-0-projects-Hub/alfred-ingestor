@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 
@@ -93,6 +94,7 @@ class _ConflictQuestionnaireWidgetState
       final data = await ApiClient.postJson(
         '/api/resolve/${widget.propertyId}',
         {'resolutions': resolutions},
+        bearer: Supabase.instance.client.auth.currentSession?.accessToken,
         // This call runs a real Gemini pass over the full master_json and can
         // legitimately run past the default 60s on a large property — give it
         // more room rather than showing an error for work that's still
@@ -129,7 +131,7 @@ class _ConflictQuestionnaireWidgetState
   void _showError(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: context.palette.danger));
+        SnackBar(content: Text(msg, style: context.onFillStyle), backgroundColor: context.palette.danger));
   }
 
   @override
@@ -156,14 +158,14 @@ class _ConflictQuestionnaireWidgetState
                 letterSpacing: 1.2),
           ),
           child: _isSubmitting
-              ? const Row(
+              ? Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2.5, color: Colors.white),
+                          strokeWidth: 2.5, color: context.palette.textMuted),
                     ),
                     SizedBox(width: 12),
                     Text('Saving...'),
@@ -196,7 +198,7 @@ class _ConflictQuestionnaireWidgetState
         children: [
           Text(
             question,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.manrope(
               fontSize: 15,
               fontWeight: FontWeight.w600,
               color: palette.textPrimary,
@@ -206,7 +208,7 @@ class _ConflictQuestionnaireWidgetState
             const SizedBox(height: 6),
             Text(
               contextText,
-              style: GoogleFonts.inter(fontSize: 13, color: palette.textSecondary),
+              style: GoogleFonts.manrope(fontSize: 13, color: palette.textSecondary),
             ),
           ],
           const SizedBox(height: 12),
@@ -216,7 +218,7 @@ class _ConflictQuestionnaireWidgetState
               groupValue: selected,
               onChanged: (v) => setState(() => _selectedValues[id] = v),
               title: Text(option,
-                  style: GoogleFonts.inter(fontSize: 14, color: palette.textPrimary)),
+                  style: GoogleFonts.manrope(fontSize: 14, color: palette.textPrimary)),
               contentPadding: EdgeInsets.zero,
               dense: true,
             ),

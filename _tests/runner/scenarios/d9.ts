@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import { env } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openAddPropertyFromDashboard, semantics, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // D9 — dashboard-delete-processing-01
@@ -85,10 +85,7 @@ export async function runD9(): Promise<ScenarioResult> {
     await loginAs(page);
 
     const vp = page.viewportSize() ?? VP;
-    const activeCount = await getActivePropertyCount(token);
-    const addTileX = 0.11 + activeCount * 0.194;
-    await page.mouse.click(vp.width * addTileX, vp.height * 0.367);
-    await page.waitForTimeout(2000);
+    await openAddPropertyFromDashboard(page);
 
     await page.mouse.click(vp.width * 0.499, vp.height * 0.228);
     await page.waitForTimeout(300);
@@ -133,9 +130,10 @@ export async function runD9(): Promise<ScenarioResult> {
     notes.push(`processing-card judge: ${cardVerdict.pass ? 'PASS' : 'FAIL'} — ${cardVerdict.notes}`);
     if (!cardVerdict.pass) throw new Error('Processing card with x button not found on dashboard');
 
-    // The new property sorts first (most-recently-updated) -- click its x,
-    // measured live: bottom-left of the first card's action row.
-    await page.mouse.click(vp.width * 0.179, vp.height * 0.601);
+    // The new property sorts first (most-recently-updated) -- click its x by its tooltip name
+    // (B3b's "New guest link" row moved the cards down, so the old pixel position missed).
+    await semantics(page);
+    await page.getByRole('button', { name: 'Cancel training and delete this property' }).first().click();
     await page.waitForTimeout(1000);
 
     const confirmShot = await page.screenshot({ fullPage: true });
@@ -147,10 +145,8 @@ export async function runD9(): Promise<ScenarioResult> {
     notes.push(`confirm-dialog judge: ${confirmVerdict.pass ? 'PASS' : 'FAIL'} — ${confirmVerdict.notes}`);
     if (!confirmVerdict.pass) throw new Error('Delete confirmation dialog did not appear as expected');
 
-    // Confirm the delete -- red "Delete Forever" button (measured live:
-    // bottom-right of the dialog, not centered -- the dialog sizes to its
-    // content and sits left-of-center on this viewport).
-    await page.mouse.click(vp.width * 0.877, vp.height * 0.546);
+    // Confirm the delete -- the red "Delete Forever" button.
+    await page.getByRole('button', { name: 'Delete Forever' }).last().click();
     // Realtime can silently drop an event (documented elsewhere in this
     // suite -- see B16, and D4's safety-net timer) -- the dashboard's own
     // 10s polling backstop is what actually catches it when that happens,

@@ -3,6 +3,8 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from supabase import create_client, Client
 
+from services import stay
+
 _client: Client | None = None
 
 
@@ -552,7 +554,7 @@ def get_guest_by_booking_id(booking_id: str) -> dict | None:
     result = (
         client.table("guests")
         .select("id, name, booking_id, property_id, preferred_language, "
-                "telegram_chat_id, whatsapp_wa_id")
+                "telegram_chat_id, whatsapp_wa_id, check_in, check_out, stay_timezone")
         .eq("booking_id", booking_id)
         .maybe_single()
         .execute()
@@ -866,6 +868,46 @@ def get_host_id_by_unsub_token(token: str) -> str | None:
         .execute()
     )
     return (result.data or {}).get("id") if result else None
+
+
+# ── Phone alerts (web push): backend-only table, one row per host device ─────
+
+def upsert_push_subscription(
+    host_id: str, endpoint: str, p256dh: str, auth: str, user_agent: str | None,
+) -> None:
+    """Keyed on endpoint: subscribing again, or another host signing in on the
+    same device, takes over the row — one device never gets two alerts."""
+    get_client().table("push_subscriptions").upsert({
+        "host_id": host_id, "endpoint": endpoint, "p256dh": p256dh,
+        "auth": auth, "user_agent": user_agent,
+    }, on_conflict="endpoint").execute()
+
+
+def delete_host_push_subscription(host_id: str, endpoint: str) -> None:
+    """The host switched a device off — only ever their own row."""
+    (get_client().table("push_subscriptions").delete()
+     .eq("endpoint", endpoint).eq("host_id", host_id).execute())
+
+
+def list_push_subscriptions(host_id: str) -> list[dict]:
+    result = (
+        get_client().table("push_subscriptions")
+        .select("endpoint, p256dh, auth")
+        .eq("host_id", host_id)
+        .execute()
+    )
+    return result.data or []
+
+
+def delete_push_subscription(endpoint: str) -> None:
+    """The push service says this device is gone."""
+    get_client().table("push_subscriptions").delete().eq("endpoint", endpoint).execute()
+
+
+def mark_push_success(endpoint: str) -> None:
+    get_client().table("push_subscriptions").update(
+        {"last_success_at": _now()}
+    ).eq("endpoint", endpoint).execute()
 
 
 def _conversation_display_names(
@@ -1338,8 +1380,12 @@ def create_guest(
     name: str,
     guest_chat_url: str,
     host_chat_url: str,
+    check_in: datetime | None = None,
+    check_out: datetime | None = None,
+    stay_timezone: str | None = None,
 ) -> dict:
-    """Insert a new guest booking row and return it."""
+    """Insert a new guest booking row and return it. Without dates the stay is
+    provisional (see services/stay.py) and stay_timezone stays NULL."""
     client = get_client()
     now = datetime.now(timezone.utc)
     result = client.table("guests").insert({
@@ -1351,13 +1397,36 @@ def create_guest(
         "preferred_language": "not_set",
         "guest_chat_url": guest_chat_url,
         "host_chat_url": host_chat_url,
-        # Testing defaults until Channex.io feeds real reservation dates: the
-        # stay starts now and runs 96h. check_out drives auto-archiving of the
-        # conversation once it passes (pg_cron job auto-archive-conversations).
-        "check_in": now.isoformat(),
-        "check_out": (now + timedelta(hours=96)).isoformat(),
+        # check_out drives auto-archiving of the conversation once it passes
+        # (pg_cron job auto-archive-conversations) and the chat cutoff 24 h later
+        # (process_guest_message). Provisional until the host enters real dates.
+        "check_in": (check_in or now).isoformat(),
+        "check_out": (check_out or now + stay.PROVISIONAL).isoformat(),
+        "stay_timezone": stay_timezone,
     }).execute()
     return result.data[0]
+
+
+def get_guest_stay(booking_id: str) -> dict | None:
+    result = (
+        get_client().table("guests")
+        .select("check_in, check_out, stay_timezone")
+        .eq("booking_id", booking_id)
+        .maybe_single()
+        .execute()
+    )
+    return result.data if result else None
+
+
+def update_guest_stay(
+    booking_id: str, check_in: datetime, check_out: datetime, stay_timezone: str,
+) -> None:
+    """Host-confirmed stay dates (instants from services/stay.to_instants)."""
+    get_client().table("guests").update({
+        "check_in": check_in.isoformat(),
+        "check_out": check_out.isoformat(),
+        "stay_timezone": stay_timezone,
+    }).eq("booking_id", booking_id).execute()
 
 
 def get_guests_for_property(property_id: str) -> list[dict]:
@@ -1395,6 +1464,19 @@ def get_user_id_from_token(access_token: str) -> str | None:
 # The backend uses the service-role key (bypasses RLS), so every host-initiated,
 # state-changing endpoint must verify ownership itself. Each helper resolves the
 # target down to its owning property and checks properties.owner_id == host uid.
+
+def get_property_owner(property_id: str) -> dict | None:
+    """The property's {owner_id} row, or None if no such property exists."""
+    client = get_client()
+    res = (
+        client.table("properties")
+        .select("owner_id")
+        .eq("id", property_id)
+        .maybe_single()
+        .execute()
+    )
+    return res.data if res else None
+
 
 def host_owns_property(host_id: str, property_id: str) -> bool:
     """True if the property exists and is owned by this host."""
@@ -1700,3 +1782,94 @@ def upload_hero_image(property_id: str, image_url: str) -> None:
         resp.content,
         file_options={"content-type": content_type, "upsert": "true"},
     )
+
+
+# ── Waitlist (Mayordommo landing; routers/waitlist.py) ────────────────────────
+# Table waitlist_signups has RLS on and no policy for the public key: this
+# service-role path is the only way in (migrations/2026-10-05_waitlist_*.sql).
+
+def waitlist_get(email: str) -> dict | None:
+    """The signup row for this (already lower-cased) address, or None."""
+    result = (
+        get_client().table("waitlist_signups")
+        .select("*")
+        .eq("email", email)
+        .maybe_single()
+        .execute()
+    )
+    return (result.data or None) if result else None
+
+
+def waitlist_insert(row: dict) -> None:
+    get_client().table("waitlist_signups").insert(row).execute()
+
+
+def waitlist_update(email: str, fields: dict) -> None:
+    get_client().table("waitlist_signups").update(fields).eq("email", email).execute()
+
+
+def waitlist_count_since(column: str, since_iso: str) -> int:
+    """How many signups have `column` (created_at / confirm_sent_at) after
+    `since_iso`: the minute cap on new signups and the daily cap on emails."""
+    result = (
+        get_client().table("waitlist_signups")
+        .select("id", count="exact")
+        .gt(column, since_iso)
+        .limit(1)
+        .execute()
+    )
+    return int(result.count or 0)
+
+
+def waitlist_pending_email(token_hash: str) -> str | None:
+    """Address awaiting confirmation for this token hash, or None if the link
+    is unknown, already used, or past its expiry. Read-only."""
+    result = (
+        get_client().table("waitlist_signups")
+        .select("email")
+        .eq("confirm_hash", token_hash)
+        .gt("confirm_expires_at", _now())
+        .maybe_single()
+        .execute()
+    )
+    return (result.data or {}).get("email") if result else None
+
+
+def waitlist_confirm(token_hash: str) -> str | None:
+    """Atomically turn a still-valid pending confirmation into a confirmed
+    signup (one UPDATE, so a double click or a race cannot confirm twice).
+    Returns the confirmed address, or None if the link is unknown/used/expired."""
+    result = (
+        get_client().table("waitlist_signups")
+        .update({"confirmed_at": _now(), "confirm_hash": None, "confirm_expires_at": None})
+        .eq("confirm_hash", token_hash)
+        .gt("confirm_expires_at", _now())
+        .execute()
+    )
+    rows = result.data or []
+    return rows[0].get("email") if rows else None
+
+
+def waitlist_email_by_unsub_token(token: str) -> str | None:
+    result = (
+        get_client().table("waitlist_signups")
+        .select("email")
+        .eq("unsub_token", token)
+        .maybe_single()
+        .execute()
+    )
+    return (result.data or {}).get("email") if result else None
+
+
+def waitlist_unsubscribe(token: str) -> str | None:
+    """Mark the signup unsubscribed (the row stays so we never e-mail them
+    again) and cancel any pending confirmation. Returns the address, or None
+    if the token matches nothing. Idempotent."""
+    result = (
+        get_client().table("waitlist_signups")
+        .update({"unsubscribed_at": _now(), "confirm_hash": None, "confirm_expires_at": None})
+        .eq("unsub_token", token)
+        .execute()
+    )
+    rows = result.data or []
+    return rows[0].get("email") if rows else None

@@ -18,6 +18,9 @@ Future<void> showTrainedResultDialog(
   // also pop itself back to the dashboard; callers already sitting on the
   // dashboard (dashboard_screen.dart) can leave this null.
   VoidCallback? onDismiss,
+  // The gold "Create guest link" button: closes this dialog, then runs this.
+  // Null hides the button and "Back to Dashboard" stays the gold one.
+  VoidCallback? onCreateGuestLink,
 }) async {
   await showDialog<void>(
     context: context,
@@ -51,33 +54,24 @@ Future<void> showTrainedResultDialog(
                 height: 64,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [context.palette.primary, context.palette.accent],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: context.palette.primary.withValues(alpha: 0.35),
-                      blurRadius: 20,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+                  color: context.palette.brand,
                 ),
-                child: const Icon(Icons.check_rounded,
-                    color: Colors.white, size: 34),
+                child: Icon(Icons.check_rounded,
+                    color: context.palette.onFill, size: 34),
               ),
               const SizedBox(height: 18),
               Text(
                 propertyName.isNotEmpty ? propertyName : 'Property Ready',
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.marcellus(
                     fontSize: 20,
-                    fontWeight: FontWeight.w300,
+                    fontWeight: FontWeight.w400,
                     color: context.palette.textPrimary),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 10),
               Text(
                 'Alfred is now trained and ready to take over conversations.',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                     fontSize: 15,
                     height: 1.5,
                     color: context.palette.textPrimary),
@@ -86,7 +80,7 @@ Future<void> showTrainedResultDialog(
               const SizedBox(height: 10),
               Text(
                 'He’ll respond on autopilot to incoming guest messages. You can review or intervene anytime from the Dashboard.',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                     fontSize: 13,
                     color: context.palette.textSecondary,
                     height: 1.5),
@@ -102,7 +96,7 @@ Future<void> showTrainedResultDialog(
                   ),
                   child: Text(
                     caveat,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.manrope(
                         fontSize: 12,
                         color: context.palette.warning,
                         height: 1.5),
@@ -112,13 +106,34 @@ Future<void> showTrainedResultDialog(
               ],
               const SizedBox(height: 24),
               Center(
-                child: FilledButton(
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    onDismiss?.call();
-                  },
-                  child: const Text('Back to Dashboard'),
-                ),
+                child: onCreateGuestLink == null
+                    ? FilledButton(
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          onDismiss?.call();
+                        },
+                        child: const Text('Back to Dashboard'),
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FilledButton(
+                            onPressed: () {
+                              Navigator.of(ctx).pop();
+                              onCreateGuestLink();
+                            },
+                            child: const Text('Create guest link'),
+                          ),
+                          const SizedBox(height: 4),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.of(ctx).pop();
+                              onDismiss?.call();
+                            },
+                            child: const Text('Back to Dashboard'),
+                          ),
+                        ],
+                      ),
               ),
             ],
           ),
@@ -176,6 +191,7 @@ Future<void> showConflictResultDialog(
                       color: context.palette.warning.withValues(alpha: 0.25),
                       blurRadius: 20,
                       offset: const Offset(0, 6),
+                      blurStyle: BlurStyle.outer,
                     ),
                   ],
                 ),
@@ -185,9 +201,9 @@ Future<void> showConflictResultDialog(
               const SizedBox(height: 18),
               Text(
                 propertyName.isNotEmpty ? propertyName : 'Property Ready',
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.marcellus(
                     fontSize: 20,
-                    fontWeight: FontWeight.w300,
+                    fontWeight: FontWeight.w400,
                     color: context.palette.textPrimary),
                 textAlign: TextAlign.center,
               ),
@@ -204,7 +220,7 @@ Future<void> showConflictResultDialog(
                 ),
                 child: Text(
                   '$conflictCount ${conflictCount == 1 ? 'conflict' : 'conflicts'} found',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.manrope(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: context.palette.warning),
@@ -213,7 +229,7 @@ Future<void> showConflictResultDialog(
               const SizedBox(height: 10),
               Text(
                 'Alfred learned from your information but found $conflictCount ${conflictCount == 1 ? 'point' : 'points'} where your listing and uploaded documents disagree. Review each one and choose the version Alfred should use.',
-                style: GoogleFonts.inter(
+                style: GoogleFonts.manrope(
                     fontSize: 13,
                     color: context.palette.textSecondary,
                     height: 1.5),
