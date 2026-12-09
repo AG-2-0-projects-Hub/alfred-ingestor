@@ -50,6 +50,10 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
   bool _addingKnowledge = false;
   bool _knowledgeSuccess = false;
   String? _knowledgeError;
+  // Knowledge tab rows: folded by default; the walkthrough opens them on its step.
+  bool _learnedOpen = false;
+  bool _askOpen = false;
+  bool _devJsonOpen = false;
 
   // Knowledge base chat state
   final _kbChatController = TextEditingController();
@@ -429,8 +433,10 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
         });
       }
     } on ApiException catch (e) {
+      if (!mounted) return;
       setState(() => _knowledgeError = e.userMessage);
     } catch (e) {
+      if (!mounted) return;
       setState(() =>
           _knowledgeError = 'Something went wrong. Please try again.');
     } finally {
@@ -520,7 +526,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
 
   Future<void> _queryKnowledgeBase() async {
     final q = _kbChatController.text.trim();
-    if (q.isEmpty || _kbQuerying) return;
+    if (q.isEmpty || _kbQuerying || _property['master_json'] == null) return;
 
     final session = Supabase.instance.client.auth.currentSession;
     final token = session?.accessToken;
@@ -1037,6 +1043,30 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
               ],
             ),
           ),
+          // Delete lives here, off every tab: rare and permanent, so it sits one
+          // tap away and still asks first (_confirmDeleteProperty).
+          PopupMenuButton<String>(
+            tooltip: 'More options',
+            icon: const Icon(Icons.more_vert_rounded,
+                color: Colors.white, size: 20),
+            onSelected: (_) => _confirmDeleteProperty(),
+            itemBuilder: (_) => [
+              PopupMenuItem<String>(
+                value: 'delete',
+                child: Row(
+                  children: [
+                    Icon(Icons.delete_outline_rounded,
+                        size: 18, color: context.palette.danger),
+                    const SizedBox(width: 10),
+                    Text('Delete property',
+                        style: TextStyle(
+                            color: context.palette.danger,
+                            fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+            ],
+          ),
           IconButton(
             icon: Icon(Icons.close_rounded,
                 color: Colors.white, size: 20),
@@ -1534,556 +1564,617 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
     );
   }
 
+  // ── Knowledge tab ────────────────────────────────────────────────────────
+  // One job up front (tell Alfred something); everything else folds into rows
+  // that name themselves. Horizontal rhythm: the tab pads 12 and every block
+  // pads 8 more (_kPad), because WalkthroughHighlight always insets its child
+  // by 8 (6 + the 2px ring). Blocks inside and outside a ring then line up.
+  Widget _kPad(Widget child) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: child,
+      );
+
   Widget _buildKnowledgeTab() {
     final masterJson = _property['master_json'] as Map<String, dynamic>?;
-    final prettyJson = masterJson != null
+    final hasKnowledge = masterJson != null;
+    final prettyJson = hasKnowledge
         ? const JsonEncoder.withIndent('  ').convert(masterJson)
         : null;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      // The keyboard inset keeps the Ask box scrollable above a phone keyboard:
+      // the drawer is a dialog route, with no resizing Scaffold around it.
+      padding: EdgeInsets.fromLTRB(
+          12, 12, 12, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.isDev) ...[
-            // Master JSON viewer
-            Text('Master JSON',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            if (prettyJson != null)
-              Container(
-                constraints: const BoxConstraints(maxHeight: 300),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                    color: const Color(0xFF1E1E1E),
-                    borderRadius: BorderRadius.circular(8)),
-                child: SingleChildScrollView(
-                  child: SelectableText(
-                    prettyJson,
-                    style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 11,
-                        height: 1.5,
-                        color: Color(0xFFD4D4D4)),
-                  ),
-                ),
-              )
-            else
-              Text('No master JSON yet.',
-                  style: TextStyle(color: context.palette.textMuted, fontSize: 13)),
-
-            const SizedBox(height: 24),
-            const Divider(),
-            const SizedBox(height: 16),
-          ],
           _wtHighlight(
-            step: 2,
-            key: _wtAddKnowledgeKey,
-            child: Text('Add New Knowledge',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w600)),
-          ),
-          const SizedBox(height: 12),
+              step: 2, key: _wtAddKnowledgeKey, child: _buildComposer()),
+          const SizedBox(height: 16),
+          _buildLearnedSection(),
+          _buildAskSection(hasKnowledge),
+          if (widget.isDev) _buildMasterJsonSection(prettyJson),
+        ],
+      ),
+    );
+  }
 
-          // Text input
-          TextField(
-            controller: _knowledgeController,
-            maxLines: 4,
-            decoration: const InputDecoration(
-              hintText: 'Type new info here...',
-              border: OutlineInputBorder(),
-            ),
+  // The writing box: type it or say it. Add stays grey until there is text, and
+  // the box's hint is the reason.
+  Widget _buildComposer() {
+    final palette = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _knowledgeController,
+          minLines: 3,
+          maxLines: 6,
+          decoration: const InputDecoration(
+            hintText:
+                'Tell Alfred something new, e.g. “Parking is behind the green gate”',
+            hintMaxLines: 2,
           ),
-          if (_knowledgeError != null) ...[
-            const SizedBox(height: 6),
-            Text(_knowledgeError!,
-                style: TextStyle(color: context.palette.danger, fontSize: 12)),
-          ],
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: VoiceRecorderWidget(
-                  propertyId: _property['id'] as String,
-                  onFileAdded: _onVoiceFileAdded,
-                  onRecordingResult: _onVoiceFileResult,
-                ),
+        ),
+        if (_knowledgeError != null) ...[
+          const SizedBox(height: 6),
+          Text(_knowledgeError!,
+              style: TextStyle(color: palette.danger, fontSize: 12)),
+        ],
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: VoiceRecorderWidget(
+                propertyId: _property['id'] as String,
+                onFileAdded: _onVoiceFileAdded,
+                onRecordingResult: _onVoiceFileResult,
               ),
-              const SizedBox(width: 10),
-              FilledButton(
-                onPressed: _addingKnowledge ? null : _addKnowledge,
+            ),
+            const SizedBox(width: 10),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _knowledgeController,
+              builder: (_, value, __) => FilledButton(
+                onPressed: _addingKnowledge || value.text.trim().isEmpty
+                    ? null
+                    : _addKnowledge,
                 child: _addingKnowledge
                     ? SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2.5, color: context.palette.textMuted))
-                    : const Text('Add Knowledge'),
-              ),
-            ],
-          ),
-
-          // Success confirmation
-          if (_knowledgeSuccess) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: context.palette.successContainer,
-                border: Border.all(color: context.palette.success.withValues(alpha: 0.5)),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.check_circle_outline,
-                      color: context.palette.success, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Knowledge added — master JSON updated successfully.',
-                      style: TextStyle(
-                          fontSize: 12, color: context.palette.success),
-                    ),
-                  ),
-                ],
+                            strokeWidth: 2.5, color: palette.textMuted))
+                    : const Text('Add'),
               ),
             ),
           ],
+        ),
+        if (_knowledgeSuccess) ...[
+          const SizedBox(height: 10),
+          Semantics(
+            liveRegion: true,
+            child: Row(
+              children: [
+                Icon(Icons.check_circle_outline,
+                    size: 16, color: palette.success),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Added. Alfred will use it from now on.',
+                    style: GoogleFonts.manrope(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: palette.success),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (_voiceStatuses.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          FileStatusList(statuses: _voiceStatuses),
+        ],
+      ],
+    );
+  }
 
-          // Voice progress
-          if (_voiceStatuses.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            FileStatusList(statuses: _voiceStatuses),
-          ],
+  // One folded row: a title (and an optional line under it), something on the
+  // right, a chevron. [onTap] null = the row is switched off; it keeps its
+  // place and says why in [subtitle].
+  Widget _foldRow({
+    required String title,
+    String? subtitle,
+    Widget? trailing,
+    String? summary,
+    required bool open,
+    required VoidCallback? onTap,
+  }) {
+    final palette = context.palette;
+    final enabled = onTap != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      expanded: enabled ? open : null,
+      label: [title, if (summary != null) summary, if (subtitle != null) subtitle]
+          .join(', '),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: palette.border))),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.manrope(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: enabled
+                              ? palette.textPrimary
+                              : palette.textMuted),
+                    ),
+                    if (subtitle != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(subtitle,
+                            style: GoogleFonts.manrope(
+                                fontSize: 12, color: palette.textMuted)),
+                      ),
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                trailing,
+              ],
+              if (enabled) ...[
+                const SizedBox(width: 6),
+                Icon(
+                    open
+                        ? Icons.expand_more_rounded
+                        : Icons.chevron_right_rounded,
+                    size: 20,
+                    color: palette.textSecondary),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
-          const SizedBox(height: 32),
-          const Divider(),
-          const SizedBox(height: 16),
-
-          // Automated Learning section
-          Builder(builder: (context) {
-            if (!_learnedLoaded && !_loadingLearned) {
-              _loadLearnedKnowledge();
-            }
-            return Column(
+  // What Alfred learned from real chats. Folded: the gold dot + count says
+  // something waits for a yes or no. The walkthrough opens it on its step.
+  Widget _buildLearnedSection() {
+    final palette = context.palette;
+    if (!_learnedLoaded && !_loadingLearned) {
+      // After the frame: _loadLearnedKnowledge calls setState.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_learnedLoaded) _loadLearnedKnowledge();
+      });
+    }
+    final pending = _pendingLearned;
+    final open = _learnedOpen || _wtStep == 3;
+    final summary =
+        pending.isEmpty ? 'Nothing to review' : '${pending.length} to review';
+    final Widget trailing;
+    if (!_learnedLoaded) {
+      trailing = SizedBox(
+          width: 14,
+          height: 14,
+          child: CircularProgressIndicator(
+              strokeWidth: 2, color: palette.textMuted));
+    } else if (pending.isEmpty) {
+      trailing = Text(summary,
+          style:
+              GoogleFonts.manrope(fontSize: 12, color: palette.textMuted));
+    } else {
+      trailing = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration:
+                BoxDecoration(color: palette.hand, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(summary,
+              style: GoogleFonts.manrope(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: palette.textPrimary)),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _wtHighlight(
+          step: 3,
+          key: _wtLearningKey,
+          child: _foldRow(
+            title: 'Learned from chats',
+            trailing: trailing,
+            summary: _learnedLoaded ? summary : null,
+            open: open,
+            onTap: () => setState(() => _learnedOpen = !_learnedOpen),
+          ),
+        ),
+        if (open)
+          _kPad(
+            Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _wtHighlight(
-                  step: 3,
-                  key: _wtLearningKey,
-                  child: Row(
-                    children: [
-                      Icon(Icons.bolt_rounded, size: 15, color: context.palette.accent),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Automated Learning',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                if (_learnedLoaded && pending.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      _vaultLearned.isEmpty
+                          ? 'No automated learning entries yet. Resolve an escalation to generate one.'
+                          : 'All caught up — nothing waiting for review. Open the Vault to see what Alfred has learned.',
+                      style: GoogleFonts.manrope(
+                          fontSize: 12.5, color: palette.textMuted),
+                    ),
+                  ),
+                ...pending.map((e) => _learnedCard(e.key, e.value)),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _showKnowledgeVault,
+                    icon: const Icon(Icons.inventory_2_outlined, size: 15),
+                    label: Text(_vaultLearned.isEmpty
+                        ? 'Open Vault'
+                        : 'Open Vault (${_vaultLearned.length})'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: palette.textSecondary,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      textStyle: GoogleFonts.manrope(
+                          fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  // One waiting entry: question, answer, then Accept / Edit / Discard. Same
+  // actions, grace Undo, edit fields and Discard confirm as before; only the
+  // box, the grey category chip and the "Q:" / "A:" prefixes are gone.
+  Widget _learnedCard(int index, Map<String, dynamic> entry) {
+    final palette = context.palette;
+    final inGrace = _acceptGrace.contains(_learnedKey(entry, index));
+    final isEditing = _editingLearnedIndex == index;
+    TextButton quiet(String label, IconData icon, Color color,
+            VoidCallback onPressed) =>
+        TextButton.icon(
+          onPressed: onPressed,
+          icon: Icon(icon, size: 14),
+          label: Text(label),
+          style: TextButton.styleFrom(
+            foregroundColor: color,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            textStyle: GoogleFonts.manrope(
+                fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+        );
+    return Container(
+      decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: palette.border))),
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (isEditing) ...[
+            TextField(
+              controller: _editProblemCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Problem',
+                isDense: true,
+              ),
+              style: GoogleFonts.manrope(fontSize: 12),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _editSolutionCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Solution',
+                isDense: true,
+              ),
+              style: GoogleFonts.manrope(fontSize: 12),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                FilledButton.tonal(
+                  onPressed: () => _saveLearned(index),
+                  child: const Text('Save'),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: () => setState(() => _editingLearnedIndex = null),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          ] else ...[
+            Text(
+              '${entry['problem_summary'] ?? ''}',
+              style: GoogleFonts.manrope(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: palette.textPrimary,
+                  height: 1.4),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${entry['solution_summary'] ?? ''}',
+              style: GoogleFonts.manrope(
+                  fontSize: 12.5, color: palette.textSecondary, height: 1.4),
+            ),
+            const SizedBox(height: 8),
+            if (inGrace)
+              Row(
+                children: [
+                  Icon(Icons.check_circle_rounded,
+                      size: 15, color: palette.success),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Saved to Vault',
+                    style: GoogleFonts.manrope(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: palette.success),
+                  ),
+                  const Spacer(),
+                  quiet('Undo', Icons.undo_rounded, palette.textSecondary,
+                      () => _undoAccept(index)),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => _acceptLearned(index),
+                    icon: const Icon(Icons.check_rounded, size: 14),
+                    label: const Text('Accept'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: palette.success,
+                      side: BorderSide(
+                          color: palette.success.withValues(alpha: 0.5)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      textStyle: GoogleFonts.manrope(fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  quiet('Edit', Icons.edit_outlined, palette.textSecondary,
+                      () {
+                    _editProblemCtrl.text =
+                        entry['problem_summary'] as String? ?? '';
+                    _editSolutionCtrl.text =
+                        entry['solution_summary'] as String? ?? '';
+                    setState(() => _editingLearnedIndex = index);
+                  }),
+                  quiet('Discard', Icons.delete_outline_rounded,
+                      palette.danger, () => _discardLearned(index)),
+                ],
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // Ask Alfred what he would tell a guest. Folded; off (with the reason) while
+  // the property has no knowledge yet, instead of posting a request the
+  // backend answers with "Ingest and merge files first."
+  Widget _buildAskSection(bool hasKnowledge) {
+    final palette = context.palette;
+    final open = hasKnowledge && (_askOpen || _wtStep == 4);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _wtHighlight(
+          step: 4,
+          key: _wtChatKey,
+          child: _foldRow(
+            title: 'Ask Alfred a question',
+            subtitle:
+                hasKnowledge ? null : "Alfred hasn't learned this place yet.",
+            open: open,
+            onTap: hasKnowledge
+                ? () => setState(() => _askOpen = !_askOpen)
+                : null,
+          ),
+        ),
+        if (open)
+          _kPad(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_kbHistory.isNotEmpty)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 220),
+                      child: SingleChildScrollView(
+                        reverse: true,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _kbHistory.map(_kbExchange).toList(),
+                        ),
                       ),
-                      const Spacer(),
-                      TextButton.icon(
-                        onPressed: _showKnowledgeVault,
-                        icon: const Icon(Icons.inventory_2_outlined, size: 15),
-                        label: Text(_vaultLearned.isEmpty
-                            ? 'Vault'
-                            : 'Vault (${_vaultLearned.length})'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: context.palette.textSecondary,
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          textStyle: GoogleFonts.manrope(
-                              fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _kbChatController,
+                          decoration: InputDecoration(
+                            hintText: 'e.g. How many guests can stay?',
+                            hintStyle: GoogleFonts.manrope(
+                                fontSize: 12, color: palette.textMuted),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 10),
+                            isDense: true,
+                          ),
+                          style: GoogleFonts.manrope(
+                              fontSize: 13, color: palette.textPrimary),
+                          onSubmitted: (_) => _queryKnowledgeBase(),
+                          textInputAction: TextInputAction.send,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        tooltip: 'Ask',
+                        onPressed: _kbQuerying ? null : _queryKnowledgeBase,
+                        icon: _kbQuerying
+                            ? SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: palette.primary))
+                            : Icon(Icons.send_rounded,
+                                size: 18, color: palette.primary),
+                        style: IconButton.styleFrom(
+                          backgroundColor: palette.primaryContainer,
+                          disabledBackgroundColor: palette.surfaceAlt,
                         ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Q&A entries captured automatically when issues are resolved.',
-                  style: GoogleFonts.manrope(fontSize: 11, color: context.palette.textMuted),
-                ),
-                const SizedBox(height: 12),
-                if (_loadingLearned)
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: CircularProgressIndicator(color: context.palette.primary),
-                    ),
-                  )
-                else if (_pendingLearned.isEmpty)
-                  Text(
-                    _vaultLearned.isEmpty
-                        ? 'No automated learning entries yet. Resolve an escalation to generate one.'
-                        : 'All caught up — nothing waiting for review. Open the Vault to see what Alfred has learned.',
-                    style: GoogleFonts.manrope(fontSize: 12, color: context.palette.textMuted),
-                  )
-                else
-                  ..._pendingLearned.map((e) {
-                    final index = e.key;
-                    final entry = e.value;
-                    final reviewed = entry['reviewed'] == true;
-                    final inGrace = _acceptGrace.contains(_learnedKey(entry, index));
-                    final isEditing = _editingLearnedIndex == index;
-                    final bg = reviewed ? context.palette.successContainer : context.palette.warningContainer;
-                    final borderColor = reviewed ? context.palette.success.withValues(alpha: 0.5) : context.palette.warning.withValues(alpha: 0.5);
-                    final category = entry['category'] as String? ?? 'other';
-
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: bg,
-                        border: Border.all(color: borderColor),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: reviewed ? context.palette.successContainer : context.palette.warningContainer,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  category,
-                                  style: GoogleFonts.manrope(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    color: reviewed ? context.palette.success : context.palette.warning,
-                                  ),
-                                ),
-                              ),
-                              const Spacer(),
-                              if (reviewed)
-                                Icon(Icons.check_circle_rounded, size: 14, color: context.palette.success),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          if (isEditing) ...[
-                            TextField(
-                              controller: _editProblemCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Problem',
-                                border: OutlineInputBorder(),
-                                isDense: true,
-                              ),
-                              style: GoogleFonts.manrope(fontSize: 12),
-                              maxLines: 2,
-                            ),
-                            const SizedBox(height: 8),
-                            TextField(
-                              controller: _editSolutionCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Solution',
-                                border: OutlineInputBorder(),
-                                isDense: true,
-                              ),
-                              style: GoogleFonts.manrope(fontSize: 12),
-                              maxLines: 2,
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                FilledButton.tonal(
-                                  onPressed: () => _saveLearned(index),
-                                  child: const Text('Save'),
-                                ),
-                                const SizedBox(width: 8),
-                                TextButton(
-                                  onPressed: () => setState(() => _editingLearnedIndex = null),
-                                  child: const Text('Cancel'),
-                                ),
-                              ],
-                            ),
-                          ] else ...[
-                            Text(
-                              'Q: ${entry['problem_summary'] ?? ''}',
-                              style: GoogleFonts.manrope(fontSize: 12, color: context.palette.textPrimary, height: 1.4),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'A: ${entry['solution_summary'] ?? ''}',
-                              style: GoogleFonts.manrope(fontSize: 12, color: context.palette.textSecondary, height: 1.4),
-                            ),
-                            const SizedBox(height: 10),
-                            if (inGrace)
-                              Row(
-                                children: [
-                                  Icon(Icons.check_circle_rounded,
-                                      size: 15, color: context.palette.success),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'Saved to Vault',
-                                    style: GoogleFonts.manrope(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: context.palette.success,
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  TextButton.icon(
-                                    onPressed: () => _undoAccept(index),
-                                    icon: const Icon(Icons.undo_rounded, size: 14),
-                                    label: const Text('Undo'),
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: context.palette.textSecondary,
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 2),
-                                      textStyle: GoogleFonts.manrope(fontSize: 12),
-                                    ),
-                                  ),
-                                ],
-                              )
-                            else
-                              Row(
-                                children: [
-                                  OutlinedButton.icon(
-                                    onPressed: () => _acceptLearned(index),
-                                    icon: Icon(Icons.check_rounded, size: 14),
-                                    label: const Text('Accept'),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: context.palette.success,
-                                      side: BorderSide(color: context.palette.success.withValues(alpha: 0.5)),
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                      textStyle: GoogleFonts.manrope(fontSize: 12),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  OutlinedButton.icon(
-                                    onPressed: () {
-                                      _editProblemCtrl.text = entry['problem_summary'] as String? ?? '';
-                                      _editSolutionCtrl.text = entry['solution_summary'] as String? ?? '';
-                                      setState(() => _editingLearnedIndex = index);
-                                    },
-                                    icon: Icon(Icons.edit_outlined, size: 14),
-                                    label: const Text('Edit'),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: context.palette.textSecondary,
-                                      side: BorderSide(color: context.palette.border),
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                      textStyle: GoogleFonts.manrope(fontSize: 12),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  OutlinedButton.icon(
-                                    onPressed: () => _discardLearned(index),
-                                    icon: Icon(Icons.delete_outline_rounded, size: 14),
-                                    label: const Text('Discard'),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: context.palette.danger,
-                                      side: BorderSide(color: context.palette.danger.withValues(alpha: 0.5)),
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                      textStyle: GoogleFonts.manrope(fontSize: 12),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                          ],
-                        ],
-                      ),
-                    );
-                  }),
-              ],
-            );
-          }),
-
-          const SizedBox(height: 32),
-          const Divider(),
-          const SizedBox(height: 16),
-
-          // Knowledge base chat
-          _wtHighlight(
-            step: 4,
-            key: _wtChatKey,
-            child: Row(
-              children: [
-                Icon(Icons.auto_awesome_rounded,
-                    size: 15, color: context.palette.accent),
-                const SizedBox(width: 6),
-                Text('Ask the Knowledge Base',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w600)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Ask Alfred anything about this property\'s knowledge base.',
-            style: GoogleFonts.manrope(fontSize: 11, color: context.palette.textMuted),
-          ),
-          const SizedBox(height: 12),
-
-          // Chat history
-          if (_kbHistory.isNotEmpty)
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 220),
-              child: SingleChildScrollView(
-                reverse: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: _kbHistory.map((entry) {
-                    final q = entry['q'] ?? '';
-                    final a = entry['a'] ?? '';
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Host question
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: Container(
-                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                              decoration: BoxDecoration(
-                                color: context.palette.primaryContainer,
-                                borderRadius: const BorderRadius.only(
-                                  topLeft: Radius.circular(12),
-                                  topRight: Radius.circular(12),
-                                  bottomLeft: Radius.circular(12),
-                                  bottomRight: Radius.circular(3),
-                                ),
-                              ),
-                              child: Text(q,
-                                  style: GoogleFonts.manrope(
-                                    fontSize: 12,
-                                    color: context.palette.onPrimaryContainer,
-                                  )),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          // Alfred answer
-                          if (a.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 4),
-                              child: Row(children: [
-                                SizedBox(
-                                    width: 12,
-                                    height: 12,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 1.5,
-                                        color: context.palette.accent)),
-                                const SizedBox(width: 6),
-                                Text('Alfred is thinking…',
-                                    style: GoogleFonts.manrope(
-                                        fontSize: 11,
-                                        color: context.palette.textMuted,
-                                        fontStyle: FontStyle.italic)),
-                              ]),
-                            )
-                          else
-                            Container(
-                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                              decoration: BoxDecoration(
-                                color: context.palette.surfaceAlt,
-                                borderRadius: const BorderRadius.only(
-                                  topLeft: Radius.circular(3),
-                                  topRight: Radius.circular(12),
-                                  bottomLeft: Radius.circular(12),
-                                  bottomRight: Radius.circular(12),
-                                ),
-                              ),
-                              child: Text(a,
-                                  style: GoogleFonts.manrope(
-                                      fontSize: 12,
-                                      color: context.palette.textPrimary)),
-                            ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                ),
+                ],
               ),
             ),
+          ),
+      ],
+    );
+  }
 
-          // Input row
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _kbChatController,
-                  decoration: InputDecoration(
-                    hintText: 'e.g. How many guests can stay?',
-                    hintStyle: GoogleFonts.manrope(
-                        fontSize: 12, color: context.palette.textMuted),
-                    filled: true,
-                    fillColor: context.palette.surfaceAlt,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: context.palette.border),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: context.palette.border),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(
-                          color: context.palette.primary, width: 1.5),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
-                    isDense: true,
-                  ),
+  // One question and Alfred's answer (or "thinking").
+  Widget _kbExchange(Map<String, String> entry) {
+    final palette = context.palette;
+    final q = entry['q'] ?? '';
+    final a = entry['a'] ?? '';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              decoration: BoxDecoration(
+                color: palette.primaryContainer,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(12),
+                  topRight: Radius.circular(12),
+                  bottomLeft: Radius.circular(12),
+                  bottomRight: Radius.circular(3),
+                ),
+              ),
+              child: Text(q,
                   style: GoogleFonts.manrope(
-                      fontSize: 13, color: context.palette.textPrimary),
-                  onSubmitted: (_) => _queryKnowledgeBase(),
-                  textInputAction: TextInputAction.send,
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                onPressed: _kbQuerying ? null : _queryKnowledgeBase,
-                icon: _kbQuerying
-                    ? SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: context.palette.primary))
-                    : Icon(Icons.send_rounded,
-                        size: 18, color: context.palette.primary),
-                style: IconButton.styleFrom(
-                  backgroundColor: context.palette.primaryContainer,
-                  disabledBackgroundColor: context.palette.surfaceAlt,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 32),
-          const Divider(),
-          const SizedBox(height: 16),
-
-          // Danger zone: delete property
-          OutlinedButton.icon(
-            onPressed: _confirmDeleteProperty,
-            icon: Icon(Icons.delete_forever_outlined, size: 16),
-            label: const Text('Delete Property'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: context.palette.danger,
-              side: BorderSide(color: context.palette.danger.withValues(alpha: 0.5)),
+                      fontSize: 12, color: palette.onPrimaryContainer)),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            // Was "Deletes this property entry." — understated the actual
-            // severity of the confirm dialog it triggers, below.
-            'Permanently deletes this property and all its training data.',
-            style: TextStyle(fontSize: 11, color: context.palette.textMuted),
-          ),
+          const SizedBox(height: 6),
+          if (a.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Row(children: [
+                SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 1.5, color: palette.accent)),
+                const SizedBox(width: 6),
+                Text('Alfred is thinking…',
+                    style: GoogleFonts.manrope(
+                        fontSize: 11,
+                        color: palette.textMuted,
+                        fontStyle: FontStyle.italic)),
+              ]),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              decoration: BoxDecoration(
+                color: palette.surfaceAlt,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(3),
+                  topRight: Radius.circular(12),
+                  bottomLeft: Radius.circular(12),
+                  bottomRight: Radius.circular(12),
+                ),
+              ),
+              child: Text(a,
+                  style: GoogleFonts.manrope(
+                      fontSize: 12, color: palette.textPrimary)),
+            ),
         ],
       ),
+    );
+  }
+
+  // Developer accounts only: the raw knowledge blob, folded.
+  Widget _buildMasterJsonSection(String? prettyJson) {
+    final palette = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _kPad(_foldRow(
+          title: 'Master JSON',
+          subtitle: 'Developer view',
+          open: _devJsonOpen,
+          onTap: () => setState(() => _devJsonOpen = !_devJsonOpen),
+        )),
+        if (_devJsonOpen)
+          _kPad(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: prettyJson != null
+                  ? Container(
+                      constraints: const BoxConstraints(maxHeight: 300),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                          color: const Color(0xFF1E1E1E),
+                          borderRadius: BorderRadius.circular(8)),
+                      child: SingleChildScrollView(
+                        child: SelectableText(
+                          prettyJson,
+                          style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              height: 1.5,
+                              color: Color(0xFFD4D4D4)),
+                        ),
+                      ),
+                    )
+                  : Text('No master JSON yet.',
+                      style: TextStyle(
+                          color: palette.textMuted, fontSize: 13)),
+            ),
+          ),
+      ],
     );
   }
 

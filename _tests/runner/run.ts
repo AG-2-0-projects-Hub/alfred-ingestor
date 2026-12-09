@@ -23,6 +23,7 @@ import { runB6 } from './scenarios/b6.ts';
 import { runB7 } from './scenarios/b7.ts';
 import { runB15 } from './scenarios/b15.ts';
 import { runB16 } from './scenarios/b16.ts';
+import { runB18 } from './scenarios/b18.ts';
 import { runD6 } from './scenarios/d6.ts';
 import { runD7 } from './scenarios/d7.ts';
 import { runD8 } from './scenarios/d8.ts';
@@ -140,6 +141,8 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runB7,
     runB15,
     runB16,
+    // Layer 2 — Knowledge tab: one job up front, the rest one tap away, nothing lost (real add/ask on the QA property, restored after)
+    runB18,
     // Layer 2 — dashboard
     runD6,
     runD7,

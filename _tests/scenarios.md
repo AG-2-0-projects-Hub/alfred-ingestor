@@ -437,6 +437,17 @@ unautomated ones manually before a `staging → main` merge.
 - **status:** passing
 - **known follow-on bugs found during this same walkthrough (not yet fixed, tracked separately):** the wait dialog + toast can disappear abruptly instead of fading (likely raced by the drawer's own close happening at the same instant), and the drawer sometimes fails to auto-close after a successful retry dispatch despite the code already intending to do so — see session handoff plan.
 
+### B18. Knowledge tab: one job up front, everything else one tap away, nothing lost
+- **id:** knowledge-tab-minimal-01
+- **touches:** `frontend/lib/widgets/property_detail_drawer.dart` (`_buildKnowledgeTab`, `_buildComposer`, `_foldRow`, `_buildLearnedSection`, `_buildAskSection`, `_buildMasterJsonSection`, header ⋮ menu, `_addKnowledge`, `_queryKnowledgeBase`)
+- **layer:** 2 — `_tests/runner/scenarios/b18.ts` (the isolated QA property; learning entries invented in the browser, every browser-side write and every backend call except add/query knowledge answered locally; the one real write, Add, is restored in `finally`)
+- **setup:** QA host, ready property with knowledge; a second load with the knowledge hidden; a third as a developer account (profile copy in the browser only); a first-time walkthrough; a 390 px phone
+- **action:** open Details → Knowledge; open "Learned from chats" (Accept → Undo, Edit → Cancel, Discard → Cancel, Open Vault); open "Ask Alfred a question" and ask; header ⋮ → "Delete property" → Cancel; type a note and press Add; walkthrough Next ×4 then Done
+- **host_expected:** first screen = the writing box, Record Voice Note, a grey Add, and exactly two folded rows ("Learned from chats" with a gold dot and "N to review"; "Ask Alfred a question") — no learning entry, Vault, Ask box or Delete in sight; every one of those still works one tap deeper; Delete lives in the header ⋮ menu and still asks first; Add posts to the backend and shows "Added. Alfred will use it from now on."; with no knowledge yet, Ask is switched off and says "Alfred hasn't learned this place yet."; walkthrough steps 3-5 sit on the writing box, open the Learned row, then the Ask row, and everything folds when it ends; a developer account gets "Master JSON · Developer view" folded; at 390 px the same two rows fit
+- **not covered:** the phone keyboard sliding over the Ask box (bottom padding follows the keyboard; needs a real phone), the real Vault delete + Undo grace, Edit → Save (browser writes are blocked), Add while a training run is going (QUEUE candidate)
+- **last_tested:** 2026-12-09 — PASS on a local release build (`/api` proxied to the staging backend); not yet run on deployed staging
+- **status:** pending — passes locally; re-run on deployed staging after the push
+
 ---
 
 ## C. Chat lifecycle (host + guest perspectives)
@@ -1561,7 +1572,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **action:** open the dashboard dark and light; wait out the 30 s Alfred-active window; flip a stay into Daylight in place; poll several times with the conversation rows delivered in a different order each time; live leg: a real guest message turns a pill purple, then back to its stay colour
 - **host_expected:** each state shows its own colour and glow on the pill and card (red > amber > green > messaged > neutral); the Alfred-active glow and dots show only while the guest waits and fall back to the stay colour after ~30 s; purple does not move a chat in the list; chats sort by colour group, then newest message first, then booking id, and stay in that order across every poll and click; Daylight flips in place with no reload
 - **not covered:** how it looks (founder's eyes), a real phone, a stay crossing a time-zone change
-- **status:** pending (2026-12-09: PASS against a local release build of the working tree, not yet on deployed staging)
+- **status:** passing on staging 2026-12-09 (`4eca3a3`, 163 s)
 
 ### T3. One gold action at a time, and the "New guest link" menu
 - **id:** gold-ladder-01
@@ -1571,7 +1582,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **action:** open the dashboard in each situation at desktop and phone width; open the "New guest link" button
 - **host_expected:** a calm dashboard (no guest needs you, no setup step waiting) shows the "New guest link" button in gold; when a guest needs the host nothing else is gold; conflicts / stalled / error put the gold on that property's own action; only-processing leaves Add Property gold; with one property the button opens the form directly, with several it opens a menu of properties; the button is full-width on a phone
 - **not covered:** how it looks (founder's eyes), a real phone
-- **status:** pending (2026-12-09: PASS against a local release build, not yet on deployed staging)
+- **status:** passing on staging 2026-12-09 (`4eca3a3`, 115 s)
 
 ### T4. Guest Links: one Copy per channel, a fallback when the browser blocks copying
 - **id:** guest-links-01
@@ -1581,7 +1592,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **action:** open the guest link form, make a link, open the live chat as popup and as full page at desktop and phone width; press each Copy with the clipboard allowed, then with it blocked
 - **host_expected:** the Guest Links block lists "Guest chat web link" (and WhatsApp / Telegram when set up), each with one Copy button, in the side panel (popup, page) or a sheet on a phone; the clipboard holds the exact link; with the clipboard blocked the link is shown to select by hand; "Copy guest link" is gold after a link is made; there is no row for the host's own link
 - **not covered:** a real WhatsApp / Telegram message with the copied link, a real phone
-- **status:** pending (2026-12-09: all legs PASS locally except the blocked-clipboard text check, which needs the OpenRouter judge and hit 429; confirmed by eye in the screenshot)
+- **status:** passing on staging 2026-12-09 (`4eca3a3`, 125 s; the blocked-clipboard check ran with JUDGE_MANUAL because OpenRouter was 429, screenshot checked by eye and matches; rerun with the judge when it recovers)
 
 ### T5. Open issue box: plain words, red for emergencies, reply box stays visible
 - **id:** open-issue-01
@@ -1591,7 +1602,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **action:** open the chat as page and popup, desktop and phone; Autopilot and Intervene; with and without an open issue; press Mark as Resolved
 - **host_expected:** the box sits in the side panel under the Mode switch (phone: under the Mode switch above the thread) with a plain sentence, never a code or anything with underscores — unknown codes and free text without spaces read "Alfred needs you to look at this chat"; emergencies use the red alert style, other issues the amber one; Autopilot + issue: gold "Mark as Resolved"; Intervene + issue: outlined "Mark as Resolved" and the gold Send; no "Step in and reply"; the reply box stays visible at 400x640; no box without an issue; pressing the button clears `requires_attention` in the DB
 - **not covered:** the amber bubbles after Mark Resolved (C17, handled separately), a real phone
-- **status:** pending (2026-12-09: PASS against a local release build, 194 s, not yet on deployed staging)
+- **status:** passing on staging 2026-12-09 (`4eca3a3`, 196 s)
 
 ---
 
@@ -1771,6 +1782,7 @@ sections above, then delete the row.
 
 | Date | Commit(s) | Flow | What to assert | Group with |
 |---|---|---|---|---|
+| 2026-12-09 | (uncommitted) | Knowledge tab minimal: writing box up front, "Learned from chats" and "Ask Alfred a question" as folded rows, Delete in the header ⋮ menu, Ask switched off with a reason when Alfred has no knowledge yet, `mounted` guards in `_addKnowledge` / `_queryKnowledgeBase` | B18 (passing on a local release build; run on deployed staging after the push). Replayed same session: B14 by hand, B15, D6 (judge was 429, screenshots read by hand). By hand: phone keyboard over the Ask box; walkthrough steps 3-5 on desktop | L7, R9, B14, B15 |
 | 2026-12-08 | (uncommitted) | Train Now: merge survives Gemini wrapping its JSON in a list (Sentry ALFRED-BACKEND-A) | `_tests/merge_parse.py` offline 18/18; B1 real training PASS on staging rev 00065-pfh (Conflict_Pending after 81 s) | B1 |
 | 2026-12-08 | ba69bd9 | Live updates for properties / conversations / guests (Realtime publication; was messages only, the rest on the 10 s poll) | C16 (passing on staging). PROD: apply `migrations/2026-12-08_realtime_dashboard_tables.sql` at the merge, then re-run C16 against prod data only if a prod QA host exists | C16 |
 | 2026-12-08 | bf37d68 | Gas alert calmer: stove check first, 911 recommended, fixed line only when Alfred will not answer, host's own emergency instructions in every danger reply; round 3: trapped / cannot get out, gas valve step, electrical/grease/smoke fire advice, small vs big fire, softer medical wording, new fire phrases | C15 (passing on deployed staging, rev 00064-mmz); `_tests/emergency_safety.py` offline; real-model probe. By hand: gas message from Telegram/WhatsApp, Alfred answering and chat with the host | C15 |
