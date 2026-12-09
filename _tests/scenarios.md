@@ -965,6 +965,15 @@ unautomated ones manually before a `staging → main` merge.
 - **host_expected:** browser push notification fires with title referencing the property and a click-through that opens the conversation. Payload includes conversation_id and property_id.
 - **status:** pending
 
+### H2. Phone alerts (web push): a real escalation reaches a subscribed phone; dead devices are cleaned; push never breaks other channels
+- **id:** push-backend-01
+- **touches:** `backend/services/push_client.py`, `backend/routers/push.py`, `backend/routers/messages.py`, `migrations/2026-12-07_push_subscriptions.sql`
+- **layer:** 2 (offline `_tests/web_push.py` 63/63) + manual on a real phone
+- **setup:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` set on the backend; host subscribed on a real phone via "Phone alerts"
+- **action:** a guest triggers an escalation (as in C3)
+- **host_expected:** the phone shows guest name · property + reason only; an expired device row (404/410) is deleted; a push failure never affects the Telegram or email alert; only known push services are accepted as endpoints
+- **status:** pending — offline passes; live check needs VAPID keys on the target environment (staging first, then prod after the merge)
+
 ---
 
 ## I. Exploration anomalies (populated by Layer 3 chaos lane)
@@ -1534,6 +1543,14 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **last_tested:** 2026-12-07 — PASS, no stub: local release build (`lib/local-serve.ts`) against the deployed staging backend rev `00060-xd7` (real public-key, subscribe with test_sent=false, unsubscribe). Real phone delivery = founder's Android hand test.
 - **status:** passing
 
+### P15. The host escalation alert names the guest and is sent through Brevo
+- **id:** host-alert-naming-01
+- **touches:** `backend/routers/messages.py` (`_notify_host_escalation`), `backend/services/email_client.py`, `backend/services/telegram_client.py`
+- **layer:** 1 offline (`backend/venv/bin/python _tests/host_alert.py`, 16/16) + P9/P11 on staging
+- **action:** trigger an escalation from each trigger type; a refused email send
+- **host_expected:** Telegram, email body and subject start with guest name · property; stay dates only when set; "Guest" when unnamed; a refused send is logged and never breaks the guest reply
+- **status:** passing — offline 16/16; P9 + P11 PASS on staging; founder received the real staging alert (2026-12-07). Email now needs `BREVO_API_KEY` on prod.
+
 ---
 
 ## Q. First-login onboarding
@@ -1796,22 +1813,7 @@ sections above, then delete the row.
 
 | Date | Commit(s) | Flow | What to assert | Group with |
 |---|---|---|---|---|
-| 2026-12-09 | (uncommitted) | Knowledge tab minimal: writing box up front, "Learned from chats" and "Ask Alfred a question" as folded rows, Delete in the header ⋮ menu, Ask switched off with a reason when Alfred has no knowledge yet, `mounted` guards in `_addKnowledge` / `_queryKnowledgeBase` | B18 (passing on a local release build; run on deployed staging after the push). Replayed same session: B14 by hand, B15, D6 (judge was 429, screenshots read by hand). By hand: phone keyboard over the Ask box; walkthrough steps 3-5 on desktop | L7, R9, B14, B15 |
-| 2026-12-08 | (uncommitted) | Train Now: merge survives Gemini wrapping its JSON in a list (Sentry ALFRED-BACKEND-A) | `_tests/merge_parse.py` offline 18/18; B1 real training PASS on staging rev 00065-pfh (Conflict_Pending after 81 s) | B1 |
-| 2026-12-08 | ba69bd9 | Live updates for properties / conversations / guests (Realtime publication; was messages only, the rest on the 10 s poll) | C16 (passing on staging). PROD: apply `migrations/2026-12-08_realtime_dashboard_tables.sql` at the merge, then re-run C16 against prod data only if a prod QA host exists | C16 |
-| 2026-12-08 | bf37d68 | Gas alert calmer: stove check first, 911 recommended, fixed line only when Alfred will not answer, host's own emergency instructions in every danger reply; round 3: trapped / cannot get out, gas valve step, electrical/grease/smoke fire advice, small vs big fire, softer medical wording, new fire phrases | C15 (passing on deployed staging, rev 00064-mmz); `_tests/emergency_safety.py` offline; real-model probe. By hand: gas message from Telegram/WhatsApp, Alfred answering and chat with the host | C15 |
-| 2026-12-08 | (uncommitted) | Follow-ups: emergency replies, failed host send, chat text for screen readers | C14, C15 (automated, pending the staging run); `_tests/emergency_safety.py` offline. By hand: gas message from Telegram/WhatsApp after the backend deploy; a screen reader reads a chat | C13 |
-| 2026-12-08 | (uncommitted) | P0 batch: needs-you button, load error, broken guest link, failed send, hand-over wording, 12 h sign-out, `/host-panel` removed, readable message bars | D10, C13, A9 (automated, pending the staging run); `_tests/guest_notices.py` offline. By hand: green/red message bars read with dark words in both themes; voice-upload failure keeps the take; Telegram/WhatsApp wording after the backend deploy | C11 |
-| 2026-12-07 | (uncommitted) | Phone alerts (web push), backend: `/api/push/*` + third channel in the host escalation alert | A real escalation reaches a subscribed phone with guest name · property + reason only; expired device row is removed; a push failure never affects Telegram/email. Offline: `_tests/web_push.py` 63/63 (incl. only known push services accepted). Needs step B (switch) for the live check | Host escalation alert names the guest |
-| 2026-12-07 | (uncommitted) | Email sent through Brevo (alerts, alert opt-in, waitlist) | A real escalation reaches the host's inbox; a refused send is logged and never breaks the guest reply. Founder received the real staging alert; P9 + P10 + L1 PASS (their test addresses skip the actual send) | host alerts |
-| 2026-12-07 | (uncommitted) | Host escalation alert names the guest | Telegram, email body and subject start with guest name + property; stay dates only when set; "Guest" without a name; all three triggers. Offline check: `backend/venv/bin/python _tests/host_alert.py` (16/16). P9 + P11 replayed on staging: PASS | host alerts |
-| 2026-10-08 | (uncommitted) | Landing page shell + waitlist success card | Page declares doctype, utf-8 charset, viewport and renders in standards mode with no charset header (asserted in L1 section A); after a successful signup the "Pide tu lugar." heading and lead are hidden, and "Usar otro correo" restores them | L1 (extend) |
-| 2026-10-12 | (uncommitted) | Waitlist privacy notice | Notice linked from form fine print + footer, page serves with all sections, its version equals backend `NOTICE_VERSION`, page sets no cookies (asserted in L1 section A, passing); after the backend deploy, a new signup row has `notice_version` = that constant (SQL check via MCP: done 2026-10-12 on staging rev 00050, rows a and c carry `2026-10-12-draft`) | L1 (extend) |
-| 2026-10-15 | (uncommitted) | Merge speed: freeform merge at thinking MINIMAL + edits-only grounding critique at LOW (`gemini_merge_resolve.py`) | B1 reaches Conflict_Pending/Trained with `merge-step` request latency well under the old ~61 s (38 s measured on staging rev 00051); a fabricated claim planted in freeform output is removed and real values survive (in-module `_GROUNDING_CRITIQUE_TEST` + offline `_GROUNDING_EDITS_TEST`, harness in `_Context/merge_speed_harness/`) | B1 (extend) |
-| 2026-10-15 | e884e24, 6eabc23, ce2a1ac | Scraper per-phase TIMING logs + structuring ‖ photo phase 1 in parallel (`scraper/main.py`) | B1 passes; scrape stage median ~25 s (was ~45 s); `TIMING scrape_total` line present in scraper logs; key-fact recall unchanged (122/126 baseline vs parallel, Bungalow x10 each) | B1 (extend) |
-| 2026-12-03 | 440d0f7 | Brain reads the guest booking (local dates/times + today) in both Gemini passes; check-time backstop skipped when the booking has both times | G9 (automated). Still by hand: C12 web-search reply under the timeout with the stay block in the 2nd-pass prompt; L2 check-time fallback for a dateless guest; Telegram/WhatsApp guest asks check-out | G9, C12, L2 |
-| 2026-12-03 | (uncommitted) | Welcome: a non-English welcome ends with "Happy to chat in English or any language you prefer." unless the property's also-English toggle is on (`welcome.py`, self-test only; the QA property has the toggle ON so no live check) | New guest link on a Spanish-country property with the toggle OFF -> the welcome's last line is that sentence; toggle ON -> full English welcome instead, no extra line | O1 / welcome |
-| 2026-12-04 | (uncommitted) | Live Chat layout: reply box under the conversation, scrolling side panel, Stay as a header line + edit dialog, `/chat-live` phone layout, range calendar for check-in/out | P14 (automated, passing). Still by hand: the Host Chat walkthrough steps 3-9 still highlight the header / links / mode / send button; range calendar on a real phone | P14, P13, R9 |
+> **PROMOTED 2026-12-09 — the queue was cleared before the `staging → main` merge of 2026-12-09.** 16 rows grouped by flow: Knowledge tab → **B18** (+ B14, B15, R9, L7 replayed); Train Now merge-parse/speed/scraper timing → **B1** (extended, passing on staging); Realtime tables → **C16**; emergency/gas wording → **C15** (+C14); P0 batch → **D10, C13, A9**; guest booking in the Brain + English-line welcome → **G9, C12, L2, O1**; live-chat layout → **P14, P13**; host alert naming the guest + Brevo email → **P15** (new, offline-verified + founder-received); web push → **H2** (new, pending live check once VAPID keys are on prod); landing shell + privacy notice → **L1**. Honest status: H2 and the prod-only Realtime/guest-dates migrations are `pending` until applied and checked on prod.
 
 > **PROMOTED 2026-10-01 — the queue was cleared before the `staging → main` merge of 2026-10-01.** All 42 rows were grouped by flow: Train Now E2E (scraper JSON rewrite, UNIVERSAL_FIELDS, photo triage, official-name fallback, model swaps) → **B1** (now automated); worker rewrite / stuck-run recovery / dropped connection / polling backstop / offline retry → **R1**; completion popups, wait-dialog and stacked-popup fixes → **R2**; scrape failsafe ×3 → **R3**; ghost-property recovery → **R4**; Submit Resolutions on prod → **R5**; audio silence → **R6**; Generate Link guards → **R7**; retrain trigger → **R8**; Dev/User split + walkthrough Parts A/B/C, replay toggle, Step 0, seen-state → **R9** (+ **D6**); Sentry → **R10**; WhatsApp prod go-live → **O1–O6** (already prod-verified). Exempt, dropped: training-tips tiers, popup/panel copy, guide.html screenshots (QUEUE item). Statuses in **R** are honest — `partial`/`pending` where no clean end-to-end pass is on record.
 
