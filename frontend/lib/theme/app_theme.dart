@@ -1,6 +1,89 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+/// One look for a state (a property card or a guest pill): fill, outline and
+/// the glow around it. Card fills are opaque here; the card lays its own alpha
+/// on top ([StateSkins.cardFillAlpha]). Pill fills carry their alpha.
+class StateSkin {
+  final Color fill;
+  final Color line;
+  final List<BoxShadow> glow;
+  const StateSkin(this.fill, this.line, [this.glow = const []]);
+
+  static StateSkin lerp(StateSkin a, StateSkin b, double t) => StateSkin(
+        Color.lerp(a.fill, b.fill, t)!,
+        Color.lerp(a.line, b.line, t)!,
+        t < 0.5 ? a.glow : b.glow,
+      );
+}
+
+/// The colours that say what state a property card or guest pill is in
+/// (B3b visual plan §2.2, §2.3, §2.5). Kept as one object so the palette's
+/// copyWith/lerp stay short. A card's green outline is [cardGreen].line at the
+/// alpha the card gives it; see `property_card.dart`.
+class StateSkins {
+  final StateSkin cardNeutral;
+  final StateSkin cardGreen;
+  final StateSkin cardMessaged;
+  final StateSkin cardAmber;
+  final StateSkin cardRed;
+  final double cardFillAlpha;
+  // White sheen over a card, top-left → bottom-right.
+  final double sheenStart;
+  final double sheenEnd;
+  final StateSkin pillEmergency;
+  final StateSkin pillNeeds;
+  final StateSkin pillAlfred;
+  final StateSkin pillStay;
+  final StateSkin pillMessaged;
+  final StateSkin pillQuiet;
+  // Inks that stay readable on the tinted cards (the theme's own primary /
+  // warning / danger are tuned for the bare background).
+  final Color chipInk;
+  final Color warningInk;
+  final Color dangerInk;
+
+  const StateSkins({
+    required this.cardNeutral,
+    required this.cardGreen,
+    required this.cardMessaged,
+    required this.cardAmber,
+    required this.cardRed,
+    required this.cardFillAlpha,
+    required this.sheenStart,
+    required this.sheenEnd,
+    required this.pillEmergency,
+    required this.pillNeeds,
+    required this.pillAlfred,
+    required this.pillStay,
+    required this.pillMessaged,
+    required this.pillQuiet,
+    required this.chipInk,
+    required this.warningInk,
+    required this.dangerInk,
+  });
+
+  static StateSkins lerp(StateSkins a, StateSkins b, double t) => StateSkins(
+        cardNeutral: StateSkin.lerp(a.cardNeutral, b.cardNeutral, t),
+        cardGreen: StateSkin.lerp(a.cardGreen, b.cardGreen, t),
+        cardMessaged: StateSkin.lerp(a.cardMessaged, b.cardMessaged, t),
+        cardAmber: StateSkin.lerp(a.cardAmber, b.cardAmber, t),
+        cardRed: StateSkin.lerp(a.cardRed, b.cardRed, t),
+        cardFillAlpha: a.cardFillAlpha + (b.cardFillAlpha - a.cardFillAlpha) * t,
+        sheenStart: a.sheenStart + (b.sheenStart - a.sheenStart) * t,
+        sheenEnd: a.sheenEnd + (b.sheenEnd - a.sheenEnd) * t,
+        pillEmergency: StateSkin.lerp(a.pillEmergency, b.pillEmergency, t),
+        pillNeeds: StateSkin.lerp(a.pillNeeds, b.pillNeeds, t),
+        pillAlfred: StateSkin.lerp(a.pillAlfred, b.pillAlfred, t),
+        pillStay: StateSkin.lerp(a.pillStay, b.pillStay, t),
+        pillMessaged: StateSkin.lerp(a.pillMessaged, b.pillMessaged, t),
+        pillQuiet: StateSkin.lerp(a.pillQuiet, b.pillQuiet, t),
+        chipInk: Color.lerp(a.chipInk, b.chipInk, t)!,
+        warningInk: Color.lerp(a.warningInk, b.warningInk, t)!,
+        dangerInk: Color.lerp(a.dangerInk, b.dangerInk, t)!,
+      );
+}
+
 /// Brand design system — Daylight + Midnight (brand-assets/DESIGN.md)
 ///
 /// Theme-varying tokens live on [AppPalette] (ThemeExtension).
@@ -81,6 +164,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final List<BoxShadow> glowNeedsYou;
   final List<BoxShadow> glowAlfred;
 
+  /// Property-card and guest-pill states (B3b visual).
+  final StateSkins skins;
+
   const AppPalette({
     required this.primary,
     required this.primaryHover,
@@ -128,6 +214,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.glowEmergency,
     required this.glowNeedsYou,
     required this.glowAlfred,
+    required this.skins,
   });
 
   LinearGradient glassFill(Color tint) => LinearGradient(
@@ -198,6 +285,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     List<BoxShadow>? glowEmergency,
     List<BoxShadow>? glowNeedsYou,
     List<BoxShadow>? glowAlfred,
+    StateSkins? skins,
   }) {
     return AppPalette(
       primary: primary ?? this.primary,
@@ -246,6 +334,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       glowEmergency: glowEmergency ?? this.glowEmergency,
       glowNeedsYou: glowNeedsYou ?? this.glowNeedsYou,
       glowAlfred: glowAlfred ?? this.glowAlfred,
+      skins: skins ?? this.skins,
     );
   }
 
@@ -299,6 +388,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       glowEmergency: t < 0.5 ? glowEmergency : other.glowEmergency,
       glowNeedsYou: t < 0.5 ? glowNeedsYou : other.glowNeedsYou,
       glowAlfred: t < 0.5 ? glowAlfred : other.glowAlfred,
+      skins: StateSkins.lerp(skins, other.skins, t),
     );
   }
 }
@@ -318,6 +408,9 @@ const _ink = Color(0xFF1B102C);
 const _pearl = Color(0xFFF4EFF8);
 const _lilacMist = Color(0xFFBCA9D5);
 const _duskViolet = Color(0xFF5E4D75);
+// One step stronger than _lilacMist / _duskViolet: muted text (B3b).
+const _lilacInk = Color(0xFFD4C8E8);
+const _duskInk = Color(0xFF46345F);
 const _amethyst = Color(0xFFAB81F2);
 const _deepAmethyst = Color(0xFF6235AF);
 const _lilac = Color(0xFFBA96F6);
@@ -330,6 +423,66 @@ List<BoxShadow> _glow(Color c, double alpha, {double blur = 18}) => [
       BoxShadow(
           color: _a(c, alpha), blurRadius: blur, blurStyle: BlurStyle.outer),
     ];
+
+// ── State skins (property cards + guest pills) ─────────────────────────────
+// Fills, outlines and inks from the B3b visual plan §2.2, §2.3, §2.5. Both
+// palettes below read these; nothing else hard-codes a state colour.
+const _dkGreen = Color(0xFF90CEA8);
+const _dkRed = Color(0xFFFF8A7F);
+const _ltGreen = Color(0xFF24754E);
+const _ltAmber = Color(0xFF835307);
+
+final StateSkins _midnightSkins = StateSkins(
+  cardNeutral: const StateSkin(Color(0xFF1C1A22), Color(0x29FFFFFF)),
+  cardGreen: StateSkin(const Color(0xFF0E4A30), _a(_dkGreen, 0.6)),
+  cardMessaged: StateSkin(const Color(0xFF1C1A22), _a(_dkGreen, 0.7)),
+  cardAmber: StateSkin(
+      const Color(0xFF654206), _gold, _glow(_gold, 0.45, blur: 24)),
+  cardRed: StateSkin(
+      const Color(0xFF6E1C1E), _dkRed, _glow(_dkRed, 0.45, blur: 24)),
+  cardFillAlpha: 0.80,
+  sheenStart: 0.07,
+  sheenEnd: 0.01,
+  pillEmergency: StateSkin(
+      _a(const Color(0xFFD2483C), 0.22), _dkRed, _glow(_oxide, 0.55)),
+  pillNeeds: StateSkin(
+      _a(const Color(0xFFC4851C), 0.20), _gold, _glow(_gold, 0.50)),
+  pillAlfred: StateSkin(_a(const Color(0xFF8B5CF6), 0.18),
+      _a(const Color(0xFFC8AAFF), 0.95), _glow(_amethyst, 0.60, blur: 12)),
+  pillStay:
+      StateSkin(_a(const Color(0xFF2FA870), 0.18), _a(_dkGreen, 0.65)),
+  pillMessaged: StateSkin(Colors.transparent, _a(_dkGreen, 0.80)),
+  pillQuiet: StateSkin(_a(_lilacInk, 0.06), _a(_lilacInk, 0.28)),
+  chipInk: const Color(0xFFE0D1FF),
+  warningInk: const Color(0xFFFFCF7D),
+  dangerInk: const Color(0xFFFFB6AE),
+);
+
+final StateSkins _daylightSkins = StateSkins(
+  cardNeutral: StateSkin(const Color(0xFFFFFFFF), _a(_deepAmethyst, 0.26)),
+  cardGreen: StateSkin(const Color(0xFFADE5C7), _a(_ltGreen, 0.6)),
+  cardMessaged: StateSkin(const Color(0xFFFFFFFF), _a(_ltGreen, 0.7)),
+  cardAmber: StateSkin(
+      const Color(0xFFF9D483), _ltAmber, _glow(_gold, 0.55, blur: 24)),
+  cardRed: StateSkin(
+      const Color(0xFFF6B2A9), _oxideDeep, _glow(_oxideDeep, 0.35, blur: 24)),
+  cardFillAlpha: 0.76,
+  sheenStart: 0.40,
+  sheenEnd: 0.0,
+  pillEmergency: StateSkin(_a(const Color(0xFFF4958B), 0.30), _oxideDeep,
+      _glow(_oxideDeep, 0.45, blur: 16)),
+  pillNeeds:
+      StateSkin(_a(_gold, 0.32), _ltAmber, _glow(_gold, 0.80, blur: 16)),
+  pillAlfred: StateSkin(_a(_amethyst, 0.20), _a(const Color(0xFF55249F), 0.90),
+      _glow(_deepAmethyst, 0.40, blur: 12)),
+  pillStay:
+      StateSkin(_a(const Color(0xFF6FD19E), 0.36), _a(_ltGreen, 0.75)),
+  pillMessaged: StateSkin(Colors.transparent, _a(_ltGreen, 0.90)),
+  pillQuiet: StateSkin(_a(_duskInk, 0.06), _a(_duskInk, 0.28)),
+  chipInk: const Color(0xFF55249F),
+  warningInk: const Color(0xFF673E00),
+  dangerInk: const Color(0xFF871F17),
+);
 
 // ── Daylight palette ────────────────────────────────────────────────────────
 // Bone and aubergine ink. Gold is a fill only; warning words and icons use the
@@ -349,30 +502,32 @@ final AppPalette _daylightPalette = AppPalette(
   border: _a(_ink, 0.14),
   borderStrong: _a(_duskViolet, 0.72),
   textPrimary: _ink,
-  textSecondary: _duskViolet,
-  textMuted: _duskViolet,
+  textSecondary: _duskInk,
+  textMuted: _duskInk,
   success: const Color(0xFF2E6A4C),
   successContainer: const Color(0x142E6A4C),
   warning: const Color(0xFF87570A),
   warningContainer: _a(_gold, 0.16),
   danger: _oxideDeep,
   dangerContainer: _a(_oxideDeep, 0.07),
-  glassTint: const Color.fromRGBO(255, 255, 255, 0.76),
+  glassTint: const Color.fromRGBO(255, 255, 255, 0.60),
   glassTintStrong: const Color.fromRGBO(255, 255, 255, 0.86),
   glassTintHeavy: const Color.fromRGBO(255, 255, 255, 0.92),
-  glassBorder: _a(_deepAmethyst, 0.22),
+  glassBorder: _a(_deepAmethyst, 0.30),
   glassBorderStrong: _a(_deepAmethyst, 0.32),
   // Slot names are historical: Teal = top-left, Sky = top-right,
   // Lavender = bottom-centre, Peach = bottom-right.
   auroraTeal: _a(_gold, 0.24),
-  auroraSky: _a(_deepAmethyst, 0.30),
-  auroraLavender: _a(_deepAmethyst, 0.0),
-  auroraPeach: _a(_deepAmethyst, 0.34),
+  auroraSky: _a(_deepAmethyst, 0.26),
+  auroraLavender: _a(_amethyst, 0.42),
+  auroraPeach: _a(_deepAmethyst, 0.24),
+  // Outer only: a normal shadow shows through the see-through glass.
   cardShadow: [
     BoxShadow(
-      color: _a(_deepAmethyst, 0.20),
+      color: _a(_deepAmethyst, 0.18),
       blurRadius: 30,
       offset: const Offset(0, 6),
+      blurStyle: BlurStyle.outer,
     ),
   ],
   cardShadowHover: [
@@ -380,6 +535,7 @@ final AppPalette _daylightPalette = AppPalette(
       color: _a(_deepAmethyst, 0.30),
       blurRadius: 24,
       offset: const Offset(0, 8),
+      blurStyle: BlurStyle.outer,
     ),
   ],
   drawerShadow: [
@@ -396,11 +552,12 @@ final AppPalette _daylightPalette = AppPalette(
   emergencyFill: _a(_oxideDeep, 0.10),
   needsYouFill: _a(_gold, 0.20),
   rimLight: const Color.fromRGBO(255, 255, 255, 0.95),
-  rimEdge: _a(_deepAmethyst, 0.22),
-  glassFall: 0.82,
+  rimEdge: _a(_deepAmethyst, 0.30),
+  glassFall: 0.733,
   glowEmergency: _glow(_oxideDeep, 0.45, blur: 16),
   glowNeedsYou: _glow(_gold, 0.80, blur: 16),
   glowAlfred: _glow(_deepAmethyst, 0.40, blur: 12),
+  skins: _daylightSkins,
 );
 
 // ── Midnight palette ────────────────────────────────────────────────────────
@@ -420,28 +577,32 @@ final AppPalette _midnightPalette = AppPalette(
   border: _a(_lilacMist, 0.18),
   borderStrong: _a(_lilacMist, 0.55),
   textPrimary: _pearl,
-  textSecondary: _lilacMist,
-  textMuted: _lilacMist,
+  textSecondary: _lilacInk,
+  textMuted: _lilacInk,
   success: const Color(0xFF90CEA8),
   successContainer: const Color(0x1F90CEA8),
   warning: _gold,
   warningContainer: _a(_gold, 0.13),
   danger: _oxide,
   dangerContainer: _a(_oxide, 0.09),
-  glassTint: const Color.fromRGBO(255, 255, 255, 0.07),
-  glassTintStrong: const Color.fromRGBO(255, 255, 255, 0.10),
-  glassTintHeavy: const Color.fromRGBO(255, 255, 255, 0.14),
+  // White .07 / .10 / .14 laid over the canvas at .25 (B3b: frosted panels), so
+  // text on a panel keeps its contrast where the aurora is brightest.
+  glassTint: const Color.fromRGBO(76, 68, 87, 0.3025),
+  glassTintStrong: const Color.fromRGBO(94, 87, 103, 0.325),
+  glassTintHeavy: const Color.fromRGBO(114, 108, 122, 0.355),
   glassBorder: const Color.fromRGBO(255, 255, 255, 0.08),
   glassBorderStrong: const Color.fromRGBO(255, 255, 255, 0.20),
   auroraTeal: _a(_amethyst, 0.28),
   auroraSky: _a(_amethyst, 0.0),
   auroraLavender: _a(_deepAmethyst, 0.40),
   auroraPeach: _a(_gold, 0.14),
+  // Outer only: a normal shadow floods the inside of see-through glass.
   cardShadow: [
     BoxShadow(
       color: Colors.black.withValues(alpha: 0.40),
       blurRadius: 30,
       offset: const Offset(0, 6),
+      blurStyle: BlurStyle.outer,
     ),
   ],
   cardShadowHover: [
@@ -449,11 +610,13 @@ final AppPalette _midnightPalette = AppPalette(
       color: Colors.black.withValues(alpha: 0.45),
       blurRadius: 24,
       offset: const Offset(0, 8),
+      blurStyle: BlurStyle.outer,
     ),
     BoxShadow(
       color: Colors.black.withValues(alpha: 0.30),
       blurRadius: 8,
       offset: const Offset(0, 4),
+      blurStyle: BlurStyle.outer,
     ),
   ],
   drawerShadow: [
@@ -471,10 +634,11 @@ final AppPalette _midnightPalette = AppPalette(
   needsYouFill: _a(_gold, 0.18),
   rimLight: const Color.fromRGBO(255, 255, 255, 0.55),
   rimEdge: const Color.fromRGBO(255, 255, 255, 0.08),
-  glassFall: 0.43,
+  glassFall: 0.90,
   glowEmergency: _glow(_oxide, 0.55),
   glowNeedsYou: _glow(_gold, 0.50),
   glowAlfred: _glow(_amethyst, 0.60, blur: 12),
+  skins: _midnightSkins,
 );
 
 class AppTheme {

@@ -88,25 +88,33 @@ export async function loginAs(
   await page.waitForTimeout(6_000); // wait for dashboard to hydrate
 }
 
-// Clicks the dashboard's "+ Add Property" tile. It sits right after the last
-// real (non-deleted) property card, so its x is computed from the live count --
-// the empty-state button DASHBOARD.addPropertyX/Y only exists on an account
-// with zero properties, which the QA account no longer is (it owns the isolated
-// QA property several scenarios depend on).
+// Clicks the dashboard's "Add Property" tile (the tile after the last real property card). By its
+// name in the semantics tree, not by position: B3b put a "New guest link" row above the grid, which
+// moved every card, so the old count-based coordinates no longer land (2026-12-09). The empty-state
+// "Add Your First Property" button only exists on an account with zero properties, which the QA
+// account no longer is (it owns the isolated QA property several scenarios depend on).
 export async function openAddPropertyFromDashboard(page: Page): Promise<void> {
-  const authRes = await fetch(`${env.supabaseUrl}/auth/v1/token?grant_type=password`, {
-    method: 'POST',
-    headers: { apikey: env.supabaseAnonKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: env.testHostEmail, password: env.testHostPassword }),
-  });
-  const { access_token } = (await authRes.json()) as { access_token: string };
-  const countRes = await fetch(`${env.supabaseUrl}/rest/v1/properties?select=id&deleted_at=is.null`, {
-    headers: { apikey: env.supabaseAnonKey, Authorization: `Bearer ${access_token}` },
-  });
-  const activeCount = ((await countRes.json()) as unknown[]).length;
-  const vp = page.viewportSize() ?? VP;
-  await page.mouse.click(vp.width * (0.11 + activeCount * 0.194), vp.height * 0.367);
+  await semantics(page);
+  await page.getByRole('button', { name: /Add Property/ }).last().click();
   await page.waitForTimeout(2_000);
+}
+
+// The first property card's "+ Guest" button, found by name (B3b moved the cards down, so the
+// CARD1 coordinates no longer land). Opens the New Guest Link form.
+export async function tapFirstCardGuest(page: Page): Promise<void> {
+  await semantics(page);
+  await page.getByRole('button', { name: '+ Guest' }).first().click();
+  await page.waitForTimeout(2_500);
+}
+
+// Taps the first property card's body (opens its popup). Found relative to its "+ Guest" button:
+// the body is the card above that row.
+export async function tapFirstCardBody(page: Page): Promise<void> {
+  await semantics(page);
+  const box = await page.getByRole('button', { name: '+ Guest' }).first().boundingBox();
+  if (!box) throw new Error('no "+ Guest" button on the dashboard');
+  await page.mouse.click(box.x + box.width / 2, box.y - 120);
+  await page.waitForTimeout(1_500);
 }
 
 // Profile dialog: "Phone alerts" (2026-12-07) sits above Telegram and Email. Scroll past it so the

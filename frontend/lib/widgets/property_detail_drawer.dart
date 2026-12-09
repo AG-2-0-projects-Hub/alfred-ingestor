@@ -1048,15 +1048,19 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
     );
   }
 
+  // The next thing waiting on the host, if anything. Shared by the Overview
+  // banner and the bottom bar, so the one gold button is decided in one place.
+  SetupStep? _setupStep() => nextStepFor(
+        _property['status'] as String? ?? '',
+        hasMasterJson: _property['master_json'] != null,
+        isDev: widget.isDev,
+      );
+
   Widget _buildOverviewTab() {
     final status = _property['status'] as String? ?? '';
     final airbnbUrl = _property['airbnb_url'] as String? ?? '';
     final createdAt = _property['created_at'] as String? ?? '';
-    final setupStep = nextStepFor(
-      status,
-      hasMasterJson: _property['master_json'] != null,
-      isDev: widget.isDev,
-    );
+    final setupStep = _setupStep();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -2173,6 +2177,26 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
   }
 
   Widget _buildBottomActions() {
+    // Gold only on Overview with nothing waiting on the host; with a setup
+    // step the banner's button is the gold one, and the other tabs keep their
+    // own main buttons.
+    return ListenableBuilder(
+      listenable: _tabController,
+      builder: (context, _) => _bottomActionsBar(
+          gold: _tabController.index == 0 && _setupStep() == null),
+    );
+  }
+
+  Widget _bottomActionsBar({required bool gold}) {
+    void openGuestLink() {
+      Navigator.of(context).pop();
+      showDialog(
+        context: context,
+        builder: (_) =>
+            GenerateGuestLinkDialog(property: _property, isDev: widget.isDev),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       decoration: BoxDecoration(
@@ -2182,19 +2206,17 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
       child: Row(
         children: [
           Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () {
-                Navigator.of(context).pop();
-                showDialog(
-                  context: context,
-                  builder: (_) =>
-                      GenerateGuestLinkDialog(
-                          property: _property, isDev: widget.isDev),
-                );
-              },
-              icon: Icon(Icons.link, size: 16),
-              label: const Text('+ Guest Link'),
-            ),
+            child: gold
+                ? FilledButton.icon(
+                    onPressed: openGuestLink,
+                    icon: const Icon(Icons.link, size: 16),
+                    label: const Text('+ Guest Link'),
+                  )
+                : OutlinedButton.icon(
+                    onPressed: openGuestLink,
+                    icon: const Icon(Icons.link, size: 16),
+                    label: const Text('+ Guest Link'),
+                  ),
           ),
           const SizedBox(width: 10),
           Expanded(

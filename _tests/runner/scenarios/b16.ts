@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, semantics, VP } from '../lib/playwright-helpers.ts';
 import { env } from '../lib/env.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -109,15 +109,17 @@ export async function runB16(): Promise<ScenarioResult> {
     artifacts.popupScreenshot = afterResolve.toString('base64');
     const popupVerdict = await judgeScreenshot(
       afterResolve,
-      'A popup/dialog confirming Alfred is now trained and ready, with a "Back to Dashboard" button. Must NOT be a bare dashboard with no dialog.',
+      'A popup/dialog confirming Alfred is now trained and ready, with a gold "Create guest link" button and a "Back to Dashboard" button or link. Must NOT be a bare dashboard with no dialog.',
     );
     artifacts.popupVerdict = popupVerdict.raw;
     notes.push(`popup judge: ${popupVerdict.pass ? 'PASS' : 'FAIL'} — ${popupVerdict.notes}`);
 
     let dismissVerdict = { pass: false, notes: 'not reached' };
     if (popupVerdict.pass) {
-      const vp = page.viewportSize() ?? VP;
-      await page.mouse.click(vp.width * 0.5, vp.height * 0.642);
+      // By name: B3b added a gold "Create guest link" above "Back to Dashboard" (now a text button),
+      // so the old pixel position (0.5, 0.642) no longer hits it.
+      await semantics(page);
+      await page.getByRole('button', { name: 'Back to Dashboard' }).last().click();
       await page.waitForTimeout(1500);
       const afterDismiss = await page.screenshot({ fullPage: true });
       artifacts.dismissScreenshot = afterDismiss.toString('base64');

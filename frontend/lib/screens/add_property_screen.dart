@@ -799,6 +799,13 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
       onDismiss: () {
         if (mounted) Navigator.of(context).pop();
       },
+      // Leave this screen with the property id: the dashboard opens its guest
+      // link form (see _openAddProperty).
+      onCreateGuestLink: () {
+        if (mounted) {
+          Navigator.of(context).pop(_resolvedPropertyId ?? _propertyId);
+        }
+      },
     );
   }
 

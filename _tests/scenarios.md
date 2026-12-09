@@ -666,8 +666,8 @@ unautomated ones manually before a `staging → main` merge.
 - **action:** escalate with a hostile message, host replies, back to Autopilot without resolving, Alfred chats, Mark Resolved; then a second escalation, handed back, taken over again, resolved; reload; open `/chat-live`
 - **host_expected:** pop-up: every guest, host and Alfred bubble of an escalation is amber while open and green once resolved, whatever the switch did; Alfred's ordinary chat stays plain; a later escalation never repaints a resolved one. `/chat-live`: the same, except the host's own replies are never coloured (founder decision 2026-12-08)
 - **offline:** `flutter test test/utils/escalation_states_test.dart` (also: resolve line missing, old wording, no escalation)
-- **last_tested:** 2026-12-09 — FAIL on deployed staging before the fix (bubbles still amber after resolve); PASS on a local release build of the working tree (`/api` proxied to the staging backend)
-- **status:** pending (not yet run on deployed staging)
+- **last_tested:** 2026-12-09 — FAIL on deployed staging before the fix (bubbles still amber after resolve); PASS on a local release build; PASS on deployed staging after `dc03a9b` (all 4 checkpoints, 182 s)
+- **status:** passing on staging 2026-12-09 (`dc03a9b`)
 
 ---
 
@@ -1145,7 +1145,7 @@ mobile breakpoints so the web/desktop layout is unchanged.
 - **touches:** `frontend/lib/widgets/chat_live_dialog.dart`
 - **layer:** 4
 - **action:** keep the host chat dialog open, then have the guest send a message that auto-escalates
-- **host_expected:** "Mark Issue as Resolved" appears without reopening the dialog (fallback scans all messages for an unresolved escalation + pulls authoritative conversation flags; robust to laggy/dropped realtime and the trailing `__SYS_INTERVENE__` marker)
+- **host_expected:** "Mark as Resolved" (renamed from "Mark Issue as Resolved", 2026-12-09; now inside the Open issue box, see **T5**) appears without reopening the dialog (fallback scans all messages for an unresolved escalation + pulls authoritative conversation flags; robust to laggy/dropped realtime and the trailing `__SYS_INTERVENE__` marker)
 - **last_tested:** 2026-07-09 (user-verified live — "pass!")
 - **status:** passing
 
@@ -1552,6 +1552,46 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **host_expected:** first visit dark, saved light kept; the main button and the walkthrough ring are gold; the ring pulses, and does not move under reduced motion; muted text at 4.5:1 or better on sign-in, dashboard and the guest-link tip, both themes
 - **not covered:** how it looks (founder's eyes), a real phone, the other screens' contrast
 - **status:** passing on deployed staging 2026-12-08 (frontend c135348); also D10 and P14 PASS there after B3
+
+### T2. Guest states on the dashboard: colours, Alfred-active glow, Daylight, and a steady chat order
+- **id:** guest-states-01
+- **touches:** `frontend/lib/utils/guest_state.dart`, `frontend/lib/widgets/conversation_pill.dart`, `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/property_expanded_view.dart`, `frontend/lib/widgets/alfred_writing.dart`, `frontend/lib/screens/dashboard_screen.dart`, `frontend/lib/theme/app_theme.dart`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/t2.ts`; colours read from rendered pixels; dashboard tables faked in the browser, plus one live leg with a throwaway guest on staging)
+- **setup:** QA host; faked rows for emergency / needs-you / Alfred-active / in-stay / messaged / quiet, and one property with three chats of the same colour
+- **action:** open the dashboard dark and light; wait out the 30 s Alfred-active window; flip a stay into Daylight in place; poll several times with the conversation rows delivered in a different order each time; live leg: a real guest message turns a pill purple, then back to its stay colour
+- **host_expected:** each state shows its own colour and glow on the pill and card (red > amber > green > messaged > neutral); the Alfred-active glow and dots show only while the guest waits and fall back to the stay colour after ~30 s; purple does not move a chat in the list; chats sort by colour group, then newest message first, then booking id, and stay in that order across every poll and click; Daylight flips in place with no reload
+- **not covered:** how it looks (founder's eyes), a real phone, a stay crossing a time-zone change
+- **status:** pending (2026-12-09: PASS against a local release build of the working tree, not yet on deployed staging)
+
+### T3. One gold action at a time, and the "New guest link" menu
+- **id:** gold-ladder-01
+- **touches:** `frontend/lib/utils/guest_state.dart`, `frontend/lib/utils/property_phase.dart`, `frontend/lib/screens/dashboard_screen.dart`, `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/property_expanded_view.dart`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/t3.ts`; tables faked in the browser, colours read from pixels)
+- **setup:** QA host; faked properties covering calm / needs-you / conflicts / stalled / ingest error / only-processing / single property
+- **action:** open the dashboard in each situation at desktop and phone width; open the "New guest link" button
+- **host_expected:** a calm dashboard (no guest needs you, no setup step waiting) shows the "New guest link" button in gold; when a guest needs the host nothing else is gold; conflicts / stalled / error put the gold on that property's own action; only-processing leaves Add Property gold; with one property the button opens the form directly, with several it opens a menu of properties; the button is full-width on a phone
+- **not covered:** how it looks (founder's eyes), a real phone
+- **status:** pending (2026-12-09: PASS against a local release build, not yet on deployed staging)
+
+### T4. Guest Links: one Copy per channel, a fallback when the browser blocks copying
+- **id:** guest-links-01
+- **touches:** `frontend/lib/widgets/guest_links.dart`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/widgets/generate_guest_link_dialog.dart`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/t4.ts`; staging backend, throwaway guest; one check uses the Qwen vision judge)
+- **setup:** QA host, throwaway guest on staging
+- **action:** open the guest link form, make a link, open the live chat as popup and as full page at desktop and phone width; press each Copy with the clipboard allowed, then with it blocked
+- **host_expected:** the Guest Links block lists "Guest chat web link" (and WhatsApp / Telegram when set up), each with one Copy button, in the side panel (popup, page) or a sheet on a phone; the clipboard holds the exact link; with the clipboard blocked the link is shown to select by hand; "Copy guest link" is gold after a link is made; there is no row for the host's own link
+- **not covered:** a real WhatsApp / Telegram message with the copied link, a real phone
+- **status:** pending (2026-12-09: all legs PASS locally except the blocked-clipboard text check, which needs the OpenRouter judge and hit 429; confirmed by eye in the screenshot)
+
+### T5. Open issue box: plain words, red for emergencies, reply box stays visible
+- **id:** open-issue-01
+- **touches:** `frontend/lib/widgets/open_issue_box.dart`, `frontend/lib/utils/escalation_reason.dart`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/t5.ts`; staging backend + DB ground truth, throwaway guest)
+- **setup:** QA host; throwaway guest with an escalated conversation (several reason codes, including an unknown one)
+- **action:** open the chat as page and popup, desktop and phone; Autopilot and Intervene; with and without an open issue; press Mark as Resolved
+- **host_expected:** the box sits in the side panel under the Mode switch (phone: under the Mode switch above the thread) with a plain sentence, never a code or anything with underscores — unknown codes and free text without spaces read "Alfred needs you to look at this chat"; emergencies use the red alert style, other issues the amber one; Autopilot + issue: gold "Mark as Resolved"; Intervene + issue: outlined "Mark as Resolved" and the gold Send; no "Step in and reply"; the reply box stays visible at 400x640; no box without an issue; pressing the button clears `requires_attention` in the DB
+- **not covered:** the amber bubbles after Mark Resolved (C17, handled separately), a real phone
+- **status:** pending (2026-12-09: PASS against a local release build, 194 s, not yet on deployed staging)
 
 ---
 

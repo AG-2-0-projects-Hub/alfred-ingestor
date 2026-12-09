@@ -26,6 +26,9 @@ class AuroraBackground extends StatelessWidget {
     final blurSigma = isMobile ? 30.0 : 60.0;
     final blobIntensity = intensity * (isMobile ? 0.75 : 1.0);
     final p = context.palette;
+    // Light theme (B3b "Lilac dawn"): bigger top-right and bottom-right blobs
+    // and the lilac one moved to the bottom-left. Dark keeps its own layout.
+    final light = Theme.of(context).brightness == Brightness.light;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -41,21 +44,22 @@ class AuroraBackground extends StatelessWidget {
         _Blob(
           color: p.auroraSky,
           alignment: const Alignment(0.9, -0.85),
-          size: 640,
+          size: light ? 820 : 640,
           intensity: blobIntensity,
         ),
-        // Bottom-centre (dark theme only).
+        // Bottom-centre in dark, bottom-left in light.
         _Blob(
           color: p.auroraLavender,
-          alignment: const Alignment(0, 1.25),
-          size: 720,
+          alignment:
+              light ? const Alignment(-0.85, 0.95) : const Alignment(0, 1.25),
+          size: light ? 760 : 720,
           intensity: blobIntensity,
         ),
         // Bottom-right anchor.
         _Blob(
           color: p.auroraPeach,
           alignment: const Alignment(0.95, 0.95),
-          size: 600,
+          size: light ? 720 : 600,
           intensity: blobIntensity,
         ),
         // Was gated on MediaQuery.disableAnimations (prefers-reduced-motion)

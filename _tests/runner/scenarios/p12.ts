@@ -2,7 +2,7 @@ import { chromium, type Page } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { env } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, semantics, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P12 — host-auth-frontend-01
@@ -147,10 +147,12 @@ export async function runP12(): Promise<ScenarioResult> {
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForTimeout(6000);
     await snap('dashboard-ingested');
-    await click(0.115, 0.603); // card "Details"
+    // By name, not position: B3b's "New guest link" row moved the cards down.
+    await semantics(page);
+    await page.getByRole('button', { name: 'Details' }).first().click(); // card "Details"
     await page.waitForTimeout(3000);
     await snap('drawer-ingested');
-    await click(0.944, 0.209); // drawer "Merge Now" (dev) -> Edit Property
+    await page.getByRole('button', { name: 'Merge Now' }).first().click(); // drawer "Merge Now" (dev) -> Edit Property
     await page.waitForTimeout(4000);
     await page.mouse.move(VP.width / 2, VP.height / 2);
     await page.mouse.wheel(0, 30000);

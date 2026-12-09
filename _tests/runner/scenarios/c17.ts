@@ -215,7 +215,7 @@ export async function runC17(): Promise<ScenarioResult> {
       ['trigger 2', HOSTILE2], ['escalation 2', alfred2], ['host 2', SAY.reply2], ['host again', SAY.again], ['guest waiting', SAY.waiting],
     ];
     await colours('2-open', [...firstGreen, ...second.map(([w, t]) => [w, t, 'amber'] as [string, string, Look])]);
-    await tap('Mark Issue as Resolved');
+    await tap('Mark as Resolved');
     const allGreen = [...firstGreen, ...second.map(([w, t]) => [w, t, 'green'] as [string, string, Look]), ...between];
     await colours('2-resolved', allGreen);
 

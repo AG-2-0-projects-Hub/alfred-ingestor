@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'chat_live_dialog.dart';
+import 'guest_links.dart';
 import 'guest_stay_fields.dart';
 import 'walkthrough_highlight.dart';
 import 'walkthrough_tip_panel.dart';
@@ -220,11 +219,22 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
     }
   }
 
-  void _copy(String text) {
-    Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Copied!'), duration: Duration(seconds: 1)),
-    );
+  // The gold "Copy guest link" on the Links ready step: copies the web link.
+  bool _copiedMain = false;
+  bool _copyFailed = false;
+
+  Future<void> _copyMain() async {
+    final ok = await copyText(_result!['guest_chat_url'] as String);
+    if (!mounted) return;
+    setState(() {
+      _copiedMain = ok;
+      _copyFailed = !ok;
+    });
+    if (ok) {
+      Future.delayed(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _copiedMain = false);
+      });
+    }
   }
 
   void _openHostChat() {
@@ -291,6 +301,8 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
         ),
       ];
     }
+    // One gold button: copy what the host came here for. Open Host Chat stays
+    // a text button; Done is the quiet way out.
     return [
           WalkthroughHighlight(
             active: _wtActive,
@@ -302,6 +314,10 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
           OutlinedButton(
             onPressed: _wtActive ? null : () => Navigator.of(context).pop(),
             child: const Text('Done'),
+          ),
+          FilledButton(
+            onPressed: (_wtActive || _copiedMain) ? null : _copyMain,
+            child: Text(_copiedMain ? 'Copied!' : 'Copy guest link'),
           ),
         ];
   }
@@ -374,76 +390,24 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
 
   Widget _buildStep2(bool isMobile) {
     final guestUrl = _result!['guest_chat_url'] as String;
-    final hostUrl = _result!['host_chat_url'] as String;
     final telegramUrl = _result!['telegram_link'] as String?;
     final whatsappUrl = _result!['whatsapp_link'] as String?;
-    final guestRows = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _urlRow('Guest link (web)', guestUrl),
-        // WhatsApp before Telegram: it is the primary channel for the
-        // Mexico/LATAM beta, and the first link a host sees is the one they
-        // send. The link carries a PREFILLED message holding the booking id —
-        // that text is how the guest gets connected, so it must not be edited
-        // away (see routers/whatsapp.py).
-        if (whatsappUrl != null && whatsappUrl.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          _urlRow('Guest link (WhatsApp)', whatsappUrl),
-        ],
-        if (telegramUrl != null && telegramUrl.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          _urlRow('Guest link (Telegram)', telegramUrl),
-        ],
-      ],
-    );
-
+    // The host's own chat link is not listed any more: "Open Host Chat" below
+    // is the way in. Nothing else to copy but what the guest needs.
     return SizedBox(
       width: isMobile ? double.maxFinite : 360,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          guestRows,
-          const SizedBox(height: 16),
-          _urlRow('Host link', hostUrl),
+          GuestLinks(
+            webUrl: guestUrl,
+            whatsappUrl: whatsappUrl,
+            telegramUrl: telegramUrl,
+          ),
+          if (_copyFailed) ManualCopy(guestUrl),
         ],
       ),
-    );
-  }
-
-  Widget _urlRow(String label, String url) {
-    final palette = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: GoogleFonts.manrope(
-                fontWeight: FontWeight.w500,
-                fontSize: 12,
-                color: palette.textSecondary)),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                url,
-                style: TextStyle(
-                    fontSize: 12,
-                    fontFamily: 'monospace',
-                    color: palette.primary),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 2,
-              ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.copy_rounded, size: 18),
-              tooltip: 'Copy',
-              onPressed: () => _copy(url),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }

@@ -18,6 +18,9 @@ Future<void> showTrainedResultDialog(
   // also pop itself back to the dashboard; callers already sitting on the
   // dashboard (dashboard_screen.dart) can leave this null.
   VoidCallback? onDismiss,
+  // The gold "Create guest link" button: closes this dialog, then runs this.
+  // Null hides the button and "Back to Dashboard" stays the gold one.
+  VoidCallback? onCreateGuestLink,
 }) async {
   await showDialog<void>(
     context: context,
@@ -103,13 +106,34 @@ Future<void> showTrainedResultDialog(
               ],
               const SizedBox(height: 24),
               Center(
-                child: FilledButton(
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    onDismiss?.call();
-                  },
-                  child: const Text('Back to Dashboard'),
-                ),
+                child: onCreateGuestLink == null
+                    ? FilledButton(
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          onDismiss?.call();
+                        },
+                        child: const Text('Back to Dashboard'),
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FilledButton(
+                            onPressed: () {
+                              Navigator.of(ctx).pop();
+                              onCreateGuestLink();
+                            },
+                            child: const Text('Create guest link'),
+                          ),
+                          const SizedBox(height: 4),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.of(ctx).pop();
+                              onDismiss?.call();
+                            },
+                            child: const Text('Back to Dashboard'),
+                          ),
+                        ],
+                      ),
               ),
             ],
           ),

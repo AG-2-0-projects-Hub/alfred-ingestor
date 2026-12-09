@@ -2,7 +2,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { env, stagingUrlWithBypass } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP, CARD1 } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, VP, tapFirstCardGuest } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P14 — live-chat-layout-01
@@ -186,9 +186,9 @@ export async function runP14(): Promise<ScenarioResult> {
     const header = 'The top shows the property name "Beautiful House with Cascade Pool" and the guest name';
     const matrix = async (w: 'desk' | 'phone') => {
       const layout = w === 'desk'
-        ? 'The conversation is on the left and a right-hand panel holds "Guest Chat Link" and a "Mode" toggle.'
+        ? 'The conversation is on the left and a right-hand panel holds a "Guest Links" section and a "Mode" toggle.'
         : 'Phone-width screen: the conversation fills the full width (messages are normal readable lines, NOT squeezed into a narrow column one letter per line); a link icon sits in the top bar; there is NO side panel.';
-      const reply = `A rounded text box with the placeholder "Reply to guest…" and a round purple send button is fully visible at the BOTTOM of the conversation${w === 'desk' ? ' (left column, not in the right panel)' : ''}.`;
+      const reply = `A rounded text box with the placeholder "Reply to guest…" and a round gold send button is fully visible at the BOTTOM of the conversation${w === 'desk' ? ' (left column, not in the right panel)' : ''}.`;
 
       await setMode(SET, 'autopilot');
       await live(SET);
@@ -202,12 +202,12 @@ export async function runP14(): Promise<ScenarioResult> {
       await setMode(ESC, 'intervene');
       await live(ESC);
       await judge(page, `${w}-escalated`,
-        `${header} "QA-P14-esc". The conversation shows a red-outlined guest message about a fire and a red EMERGENCY reply. "Intervene" is the active mode and a purple "Mark Issue as Resolved" button is visible. ${reply}`);
+        `${header} "QA-P14-esc". The conversation shows a red-outlined guest message about a fire and a red EMERGENCY reply. "Intervene" is the active mode. Under the Mode toggle (or above the conversation on a narrow screen) is a red-tinted box titled "Open issue" with one plain sentence (no code words, no underscores) and an outlined "Mark as Resolved" button. There is no "Step in and reply". ${reply}`);
 
       await tap(page, 'Autopilot');
       need(`${w}: Autopilot click stored (DB)`, await modeIs(ESC, 'autopilot'));
       await judge(page, `${w}-needs-attention`,
-        `${header} "QA-P14-esc". "Autopilot" is the active mode and a warning banner about an issue that is not resolved yet is visible. There is NO "Reply to guest" text box.`);
+        `${header} "QA-P14-esc". "Autopilot" is the active mode and a tinted box titled "Open issue" with one plain sentence and a gold "Mark as Resolved" button is visible (no "Step in and reply"). There is NO "Reply to guest" text box.`);
 
       await live(PROV);
       await judge(page, `${w}-not-set`,
@@ -226,7 +226,7 @@ export async function runP14(): Promise<ScenarioResult> {
       'Phone-width live chat: under the guest name a RED/pink tinted line reading "Stay ended" with two dates joined by an arrow, "Chat closed ..." and an "Edit" link (it may wrap to two lines, but nothing is cut off). A "Reply to guest…" text box is fully visible at the bottom.');
     await tap(page, 'Guest links');
     await judge(page, 'phone-links-sheet',
-      'A bottom sheet over a phone-width screen showing "Guest Chat Link" with a link and a "Copy Guest Link" button.');
+      'A bottom sheet over a phone-width screen showing a "Guest Links" heading and a "Guest chat web link" row with a "Copy" button (WhatsApp and Telegram rows appear only when those channels are set up, so they may be absent; no raw web addresses shown).');
     await page.setViewportSize(VP);
     await live(SET);
     await judge(page, 'desk-ended',
@@ -259,8 +259,7 @@ export async function runP14(): Promise<ScenarioResult> {
     // ── C. The dashboard popup (New Guest Link with the range calendar -> Open Host Chat) ──
     await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
     await page.waitForTimeout(6_000);
-    await page.mouse.click(VP.width * CARD1.guestX, VP.height * CARD1.actionsY); // "+ Guest"
-    await page.waitForTimeout(2_500);
+    await tapFirstCardGuest(page); // "+ Guest"
     await semantics(page);
     await page.mouse.click(DLG.name.x, DLG.name.y);
     await page.keyboard.type('QA-P14-popup', { delay: 25 });
@@ -289,7 +288,7 @@ export async function runP14(): Promise<ScenarioResult> {
     await tap(page, 'Intervene');
     need('popup: Intervene click stored (DB)', await modeIs(pop.booking_id, 'intervene'));
     await judge(page, 'popup-desk-intervene',
-      'A large live-chat dialog: header with a property name, guest "QA-P14-popup", and a line with a calendar icon and two dates joined by an arrow. The conversation is on the left with a "Reply to guest…" text box and send button fully visible at the bottom of the LEFT column; a right panel with "Guest Chat Link" and the Mode toggle with "Intervene" active.');
+      'A large live-chat dialog: header with a property name, guest "QA-P14-popup", and a line with a calendar icon and two dates joined by an arrow. The conversation is on the left with a "Reply to guest…" text box and send button fully visible at the bottom of the LEFT column; a right panel with "Guest Links" and the Mode toggle with "Intervene" active.');
     await page.setViewportSize(PHONE);
     await page.waitForTimeout(2_000);
     await judge(page, 'popup-phone-intervene',

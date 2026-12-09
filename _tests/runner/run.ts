@@ -40,6 +40,10 @@ import { runP15 } from './scenarios/p15.ts';
 import { runQ1 } from './scenarios/q1.ts';
 import { runL1 } from './scenarios/l1.ts';
 import { runT1 } from './scenarios/t1.ts';
+import { runT2 } from './scenarios/t2.ts';
+import { runT3 } from './scenarios/t3.ts';
+import { runT4 } from './scenarios/t4.ts';
+import { runT5 } from './scenarios/t5.ts';
 
 export type ScenarioResult = {
   id: string;
@@ -171,6 +175,14 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runP15,
     // Layer 2 — brand theme: dark first, gold walkthrough, reduced motion, readable muted text
     runT1,
+    // Layer 2 — guest states (colours, Alfred-active, Daylight, chat order) on the dashboard
+    runT2,
+    // Layer 2 — one gold action at a time + "New guest link" menu
+    runT3,
+    // Layer 2 — Guest Links: copy per channel, blocked-clipboard fallback, no host-link row
+    runT4,
+    // Layer 2 — Open issue box: plain words, red for emergencies, reply box visible, Mark as Resolved
+    runT5,
     // Layer 2 — first-login onboarding
     runQ1,
     // Layer 2 — landing waitlist form (static page + Supabase function, staging)

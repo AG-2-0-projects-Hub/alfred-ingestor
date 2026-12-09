@@ -1,17 +1,17 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../utils/relative_time.dart';
 import '../utils/chat_system_messages.dart';
 import '../utils/walkthrough_prefs.dart';
 import 'chat_text.dart';
+import 'guest_links.dart';
+import 'open_issue_box.dart';
 import 'guest_stay_panel.dart';
 import 'walkthrough_highlight.dart';
 import 'walkthrough_tip_panel.dart';
@@ -85,49 +85,6 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
   String? _conversationId;
   String? _guestChatUrl;
   String _guestName = 'the guest';
-  bool _copiedLink = false;
-  bool _copiedTg = false;
-  bool _copiedWa = false;
-
-  /// Telegram deep link for this booking, built from the bot username env var.
-  /// Null when the app wasn't configured with a bot username.
-  ///
-  /// t.me and telegram.me are interchangeable official front-ends for the same
-  /// deep link. We use **t.me**, and TELEGRAM_LINK_DOMAIN is left unset.
-  ///
-  /// The lever exists because on 2026-07-13 t.me stopped resolving and we
-  /// switched to telegram.me — but that turned out to be a global Telegram
-  /// outage, not anything on our side, and it resolved. Keep the escape hatch,
-  /// leave it unset.
-  String? get _telegramUrl {
-    final u = dotenv.env['TELEGRAM_BOT_USERNAME']?.trim();
-    if (u == null || u.isEmpty) return null;
-    final domain = (dotenv.env['TELEGRAM_LINK_DOMAIN']?.trim().isNotEmpty ?? false)
-        ? dotenv.env['TELEGRAM_LINK_DOMAIN']!.trim()
-        : 't.me';
-    return 'https://$domain/${u.replaceFirst('@', '')}?start=${widget.bookingId}';
-  }
-
-  /// WhatsApp deep link for this booking, built from the shared Alfred number.
-  /// Null when the app wasn't configured with one.
-  ///
-  /// Unlike Telegram's `?start=`, which carries the booking id invisibly,
-  /// wa.me can only carry it inside a PREFILLED MESSAGE the guest is free to
-  /// edit or delete before sending. The id therefore sits at the end of the
-  /// text, and routers/whatsapp.py parses it back out — with a spoken fallback
-  /// for when it never arrives. Keep this string in step with the backend's
-  /// version in messages.create_guest.
-  String? get _whatsappUrl {
-    final raw = dotenv.env['WHATSAPP_NUMBER']?.trim();
-    if (raw == null || raw.isEmpty) return null;
-    // wa.me wants E.164 digits only — no '+', spaces or punctuation.
-    final number = raw.replaceAll(RegExp(r'\D'), '');
-    if (number.isEmpty) return null;
-    final text = Uri.encodeComponent(
-      'Hola Alfred, mi reserva es ${widget.bookingId}',
-    );
-    return 'https://wa.me/$number?text=$text';
-  }
   List<Map<String, dynamic>> _messages = [];
   // The host's replies the server has not confirmed yet: sending, or failed.
   final List<Map<String, dynamic>> _outbox = [];
@@ -243,7 +200,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
 
   // Step 4 ("Your turn")'s tip-panel Next: clicking it instead of Send should
   // still complete the step for real -- send the pre-filled reply (if not
-  // already sent) and resolve, same as the Send + Mark Issue as Resolved
+  // already sent) and resolve, same as the Send + Mark as Resolved
   // path, rather than just skipping ahead with the message unsent and the
   // mode still stuck on Intervene. _resolveIssue's wasStep4 branch already
   // advances via _wtNext() once it resets the mode, so this doesn't call it.
@@ -312,7 +269,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                 style: TextStyle(fontWeight: FontWeight.bold)),
             TextSpan(text: " first. Once it's sent, click "),
             TextSpan(
-                text: 'Mark Issue as Resolved',
+                text: 'Mark as Resolved',
                 style: TextStyle(fontWeight: FontWeight.bold)),
             TextSpan(
                 text: " so I can resume control — resolving before the "
@@ -501,41 +458,6 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
             _subscribeToMessages(rowId);
           }
         });
-  }
-
-  Future<void> _copyGuestLink() async {
-    if (_guestChatUrl == null) return;
-    await Clipboard.setData(ClipboardData(text: _guestChatUrl!));
-    if (mounted) {
-      setState(() => _copiedLink = true);
-      Future.delayed(const Duration(seconds: 3), () {
-        if (mounted) setState(() => _copiedLink = false);
-      });
-    }
-  }
-
-  Future<void> _copyTelegramLink() async {
-    final url = _telegramUrl;
-    if (url == null) return;
-    await Clipboard.setData(ClipboardData(text: url));
-    if (mounted) {
-      setState(() => _copiedTg = true);
-      Future.delayed(const Duration(seconds: 3), () {
-        if (mounted) setState(() => _copiedTg = false);
-      });
-    }
-  }
-
-  Future<void> _copyWhatsappLink() async {
-    final url = _whatsappUrl;
-    if (url == null) return;
-    await Clipboard.setData(ClipboardData(text: url));
-    if (mounted) {
-      setState(() => _copiedWa = true);
-      Future.delayed(const Duration(seconds: 3), () {
-        if (mounted) setState(() => _copiedWa = false);
-      });
-    }
   }
 
   Future<void> _insertSystemMessage(String content) async {
@@ -1135,17 +1057,15 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
     );
   }
 
-  /// Mobile: conversation takes the full width; mode toggle + resolve/banner
-  /// sit above it, the reply box below. Guest links live in a bottom sheet
+  /// Mobile: conversation takes the full width; mode toggle + the open-issue
+  /// box sit above it, the reply box below. Guest links live in a bottom sheet
   /// (app-bar link icon). Avoids the fixed 320px side panel crushing the chat.
   Widget _buildMobileBody() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildModeToggle(),
-        if (_mode == 'intervene' && _isEscalated) _buildResolveButton(),
-        if (_mode == 'autopilot' && _escalationReason != null)
-          _buildUnresolvedBanner(),
+        if (_isEscalated) _buildOpenIssue(),
         const Divider(height: 1),
         Expanded(child: _buildMessagesList()),
         if (_mode == 'intervene') _buildHostInput(),
@@ -1200,9 +1120,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                   active: _wtStep == 2 || _wtStep == 3,
                   child: _buildModeToggle(),
                 ),
-                if (_mode == 'intervene' && _isEscalated) _buildResolveButton(),
-                if (_mode == 'autopilot' && _escalationReason != null)
-                  _buildUnresolvedBanner(),
+                if (_isEscalated) _buildOpenIssue(),
                 if (_mode == 'autopilot')
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
@@ -1231,184 +1149,10 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Guest Chat Link',
-                style: GoogleFonts.manrope(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                    color: context.palette.textPrimary),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: context.palette.surfaceAlt,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: context.palette.border),
-                ),
-                child: Text(
-                  _guestChatUrl!,
-                  style: GoogleFonts.manrope(
-                      fontSize: 11, color: context.palette.textSecondary),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: _copiedLink ? null : _copyGuestLink,
-                  icon: Icon(
-                    _copiedLink
-                        ? Icons.check_circle_outline_rounded
-                        : Icons.copy_rounded,
-                    size: 16,
-                  ),
-                  label: Text(_copiedLink ? 'Copied!' : 'Copy Guest Link'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _copiedLink
-                        ? context.palette.success
-                        : context.palette.primary,
-                    side: BorderSide(
-                        color: _copiedLink
-                            ? context.palette.success
-                            : context.palette.border),
-                  ),
-                ),
-              ),
-              if (_copiedLink) ...[
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.check_circle_rounded,
-                        size: 12, color: context.palette.success),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Link copied to clipboard.',
-                      style: GoogleFonts.manrope(
-                          fontSize: 11, color: context.palette.success),
-                    ),
-                  ],
-                ),
-              ],
-              // WhatsApp first — it is the primary channel for the MX/LATAM
-              // beta, so it is the link a host should reach for by default.
-              if (_whatsappUrl != null) ...[
-                const SizedBox(height: 16),
-                Text(
-                  'Guest WhatsApp Link',
-                  style: GoogleFonts.manrope(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                      color: context.palette.textPrimary),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: context.palette.surfaceAlt,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: context.palette.border),
-                  ),
-                  child: Text(
-                    _whatsappUrl!,
-                    style: GoogleFonts.manrope(
-                        fontSize: 11, color: context.palette.textSecondary),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                // The booking id travels inside the prefilled message, so a
-                // guest who clears it arrives unrecognised. Alfred recovers by
-                // asking them to reopen the link, but the host should know why.
-                Text(
-                  'Opens WhatsApp with a message ready to send. The guest must '
-                  'send it as-is so Alfred can match their booking.',
-                  style: GoogleFonts.manrope(
-                      fontSize: 10, color: context.palette.textSecondary),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _copiedWa ? null : _copyWhatsappLink,
-                    icon: Icon(
-                      _copiedWa
-                          ? Icons.check_circle_outline_rounded
-                          : Icons.copy_rounded,
-                      size: 16,
-                    ),
-                    label: Text(_copiedWa ? 'Copied!' : 'Copy WhatsApp Link'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _copiedWa
-                          ? context.palette.success
-                          : context.palette.primary,
-                      side: BorderSide(
-                          color: _copiedWa
-                              ? context.palette.success
-                              : context.palette.border),
-                    ),
-                  ),
-                ),
-              ],
-              if (_telegramUrl != null) ...[
-                const SizedBox(height: 16),
-                Text(
-                  'Guest Telegram Link',
-                  style: GoogleFonts.manrope(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                      color: context.palette.textPrimary),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: context.palette.surfaceAlt,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: context.palette.border),
-                  ),
-                  child: Text(
-                    _telegramUrl!,
-                    style: GoogleFonts.manrope(
-                        fontSize: 11, color: context.palette.textSecondary),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _copiedTg ? null : _copyTelegramLink,
-                    icon: Icon(
-                      _copiedTg
-                          ? Icons.check_circle_outline_rounded
-                          : Icons.copy_rounded,
-                      size: 16,
-                    ),
-                    label: Text(_copiedTg ? 'Copied!' : 'Copy Telegram Link'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _copiedTg
-                          ? context.palette.success
-                          : context.palette.primary,
-                      side: BorderSide(
-                          color: _copiedTg
-                              ? context.palette.success
-                              : context.palette.border),
-                    ),
-                  ),
-                ),
-              ],
-            ],
+          child: GuestLinks(
+            webUrl: _guestChatUrl,
+            whatsappUrl: whatsappLinkFor(widget.bookingId),
+            telegramUrl: telegramLinkFor(widget.bookingId),
           ),
         ),
         const Divider(height: 24),
@@ -1511,95 +1255,22 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
     );
   }
 
-  Widget _buildResolveButton() {
+  // The open-issue box: why it needs the host, in plain words, and the one way
+  // out. Same box in both modes; only its gold changes (see OpenIssueBox).
+  Widget _buildOpenIssue() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: SizedBox(
-        width: double.infinity,
-        child: _wtHighlight(
-          key: _wtResolveKey,
-          active: _wtStep == 4 && _wtReplySent,
-          child: OutlinedButton.icon(
-          onPressed: (_isResolving || (_wtStep == 4 && !_wtReplySent))
+      child: _wtHighlight(
+        key: _wtResolveKey,
+        active: _wtStep == 4 && _wtReplySent,
+        child: OpenIssueBox(
+          reason: _escalationReason,
+          hostLive: _mode == 'intervene',
+          resolving: _isResolving,
+          onResolve: (_isResolving || (_wtStep == 4 && !_wtReplySent))
               ? null
               : _resolveIssue,
-          icon: _isResolving
-              ? SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: context.palette.textMuted,
-                  ),
-                )
-              : const Icon(Icons.check_circle_outline_rounded, size: 18),
-          label: Text(_isResolving ? 'Resolving…' : 'Mark Issue as Resolved'),
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildUnresolvedBanner() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: context.palette.alert(emergency: false),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.warning_amber_rounded,
-                  color: context.palette.warning, size: 15),
-              const SizedBox(width: 6),
-              Text(
-                'Open issue',
-                style: GoogleFonts.manrope(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: context.palette.warning,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _escalationReason ??
-                'Unresolved escalation. Alfred is active but this was not formally resolved.',
-            style: GoogleFonts.manrope(
-                fontSize: 11, color: context.palette.textPrimary),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: _isResolving ? null : _resolveIssue,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: context.palette.warning,
-                side: BorderSide(color: context.palette.warning),
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                textStyle: GoogleFonts.manrope(
-                    fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-              child: _isResolving
-                  ? SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: context.palette.warning))
-                  : const Text('Mark as Resolved'),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1925,8 +1596,9 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
               onPressed: _isSending ? null : _sendHostMessage,
               icon: const Icon(Icons.send_rounded, size: 18),
               style: IconButton.styleFrom(
-                backgroundColor: context.palette.brand,
-                foregroundColor: context.palette.onFill,
+                // The one next step while the host has the chat: gold.
+                backgroundColor: context.palette.hand,
+                foregroundColor: context.palette.onHand,
                 disabledBackgroundColor: context.palette.border,
                 disabledForegroundColor: context.palette.textMuted,
               ),

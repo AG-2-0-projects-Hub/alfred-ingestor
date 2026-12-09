@@ -1,7 +1,7 @@
 import { chromium, type Browser, type Page } from 'playwright';
 import { env, stagingUrlWithBypass } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, saveScreenshot, VP, CARD1 } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, saveScreenshot, VP, tapFirstCardGuest, tapFirstCardBody } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P13 — guest-stay-dates-ui-01 (Stay moved from the side panel into the header line 2026-12-04, see P14)
@@ -98,8 +98,7 @@ export async function runP13(): Promise<ScenarioResult> {
     const page = await ctx.newPage();
     await hydratePage(page);
     await loginAs(page);
-    await page.mouse.click(VP.width * CARD1.guestX, VP.height * CARD1.actionsY); // "+ Guest"
-    await page.waitForTimeout(2_500);
+    await tapFirstCardGuest(page); // "+ Guest"
     return page;
   };
   const type = async (page: Page, at: { x: number; y: number }, text: string) => {
@@ -211,13 +210,12 @@ export async function runP13(): Promise<ScenarioResult> {
     // ── F. The dashboard's live-chat dialog shows the same block ──
     await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
     await page.waitForTimeout(6_000);
-    await page.mouse.click(VP.width * CARD1.bodyX, VP.height * CARD1.bodyY);
-    await page.waitForTimeout(1_500);
+    await tapFirstCardBody(page);
     const active = (await rest(`conversations?property_id=eq.${PROP}&archived_at=is.null&select=id`)).length;
     await page.mouse.click(720, firstRowY(active));
     await page.waitForTimeout(3_500);
     await judge(page, 'dialog-panel',
-      'A large live-chat dialog: the header has a property name, a guest name and, under them, a stay line with a calendar icon (dates, or "Dates not set", any colour) and an "Edit" or "Set dates" link; the conversation on the left and a right-hand panel containing "Guest Chat Link".');
+      'A large live-chat dialog: the header has a property name, a guest name and, under them, a stay line with a calendar icon (dates, or "Dates not set", any colour) and an "Edit" or "Set dates" link; the conversation on the left and a right-hand panel containing "Guest Links".');
 
     // ── E. Stay ended: the host sees it ──
     const past = await post(`/api/guests/${later!.booking_id}/stay`, {

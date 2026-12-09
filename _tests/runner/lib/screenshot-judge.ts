@@ -22,6 +22,18 @@ export async function judgeScreenshot(
 ): Promise<Verdict> {
   const base64 = screenshotPng.toString('base64');
 
+  // JUDGE_MANUAL=<dir>: no model call. Saves each screenshot + its expected text to <dir> and returns
+  // a provisional PASS marked UNJUDGED, so a replay still walks the whole flow while the provider is
+  // down; a person (or Claude) then reads the saved pairs. Never use for a real gate.
+  if (process.env.JUDGE_MANUAL) {
+    const { mkdirSync, writeFileSync, readdirSync } = await import('node:fs');
+    mkdirSync(process.env.JUDGE_MANUAL, { recursive: true });
+    const n = String(readdirSync(process.env.JUDGE_MANUAL).length / 2 + 1).padStart(3, '0');
+    writeFileSync(`${process.env.JUDGE_MANUAL}/${n}.png`, screenshotPng);
+    writeFileSync(`${process.env.JUDGE_MANUAL}/${n}.txt`, expectedDescription);
+    return { pass: true, notes: 'UNJUDGED (manual review)', raw: 'MANUAL' };
+  }
+
   const prompt =
     `You are a strict UI test judge. Look at the screenshot and decide if it matches the expected description.\n\n` +
     `Expected: ${expectedDescription}\n\n` +
@@ -30,11 +42,14 @@ export async function judgeScreenshot(
     `FAIL — <one short sentence describing what is wrong or missing>\n\n` +
     `Do not include any other text on the first line. Only use PASS or FAIL, never both.`;
 
-  // Retry on transient failures (429 rate-limit, 5xx, or a network-level error) — three
-  // attempts with exponential backoff, same policy the prior Gemini-direct judge used.
+  // Retry on transient failures (429 rate-limit, 5xx, or a network-level error). Five attempts:
+  // 5xx / network errors back off 1 s, 3 s, 9 s...; a 429 waits 20 s, 40 s, 60 s... because the
+  // upstream provider's rate limit (seen 2026-12-09, Parasail) lasts a minute or more, not seconds.
   let raw = '';
   let lastErr: Error | undefined;
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  // JUDGE_FAST=1: one attempt, for replays while the provider is down (a failure then says how far the flow got).
+  const attempts = process.env.JUDGE_FAST === '1' ? 1 : 5;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
@@ -67,8 +82,8 @@ export async function judgeScreenshot(
       lastErr = err as Error;
       const status = (err as any).status;
       const transient = status === 429 || (typeof status === 'number' && status >= 500) || status === undefined;
-      if (!transient || attempt === 3) throw err;
-      await new Promise(r => setTimeout(r, 1000 * 3 ** (attempt - 1))); // 1s, 3s
+      if (!transient || attempt === attempts) throw err;
+      await new Promise(r => setTimeout(r, status === 429 ? 20_000 * attempt : 1000 * 3 ** (attempt - 1)));
     }
   }
   if (!raw && lastErr) throw lastErr;
