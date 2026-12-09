@@ -508,8 +508,8 @@ unautomated ones manually before a `staging → main` merge.
 - **layer:** 2
 - **setup:** conversation in intervene mode with escalated messages
 - **action:** host clicks "Resolve" in dialog
-- **guest_expected:** orange banner disappears, __SYS_RESOLVED__ system message rendered for guest, escalated bubbles flip to resolved color
-- **host_expected:** dialog closes (or shows resolved state), bubbles flip to resolved color
+- **guest_expected:** orange banner disappears, __SYS_RESOLVED__ system message rendered for guest (the guest chat has no escalation colours)
+- **host_expected:** dialog closes (or shows resolved state), bubbles flip to resolved color (automated by C17)
 - **dashboard_expected:** property tile pill returns to neutral, conversation no longer bumped to top of requires_attention list
 - **db_expected:** conversation.mode='autopilot', requires_attention=false, escalated messages' resolution_status='resolved'
 - **status:** pending
@@ -657,6 +657,17 @@ unautomated ones manually before a `staging → main` merge.
 - **host_expected:** each change reaches the host within 5 s (measured 0-400 ms); the other guest and anon hear nothing; the other guest does hear its own chat
 - **last_tested:** 2026-12-08 — FAIL before the migration (no event within 5 s: the 10 s poll), PASS after it on staging
 - **status:** passing on staging 2026-12-08 (migration applied to staging only; PROD at the merge)
+
+### C17. Mark Resolved turns every escalated bubble green, also after handing back to Autopilot
+- **id:** chat-resolve-colours-01
+- **touches:** `frontend/lib/utils/chat_system_messages.dart` (`escalationStates`), `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`
+- **layer:** 2 — `_tests/runner/scenarios/c17.ts` (UI + real backend + model; stored rows + bubble colours read from screenshots)
+- **setup:** a throwaway guest on the QA property (chat archived afterwards)
+- **action:** escalate with a hostile message, host replies, back to Autopilot without resolving, Alfred chats, Mark Resolved; then a second escalation, handed back, taken over again, resolved; reload; open `/chat-live`
+- **host_expected:** pop-up: every guest, host and Alfred bubble of an escalation is amber while open and green once resolved, whatever the switch did; Alfred's ordinary chat stays plain; a later escalation never repaints a resolved one. `/chat-live`: the same, except the host's own replies are never coloured (founder decision 2026-12-08)
+- **offline:** `flutter test test/utils/escalation_states_test.dart` (also: resolve line missing, old wording, no escalation)
+- **last_tested:** 2026-12-09 — FAIL on deployed staging before the fix (bubbles still amber after resolve); PASS on a local release build of the working tree (`/api` proxied to the staging backend)
+- **status:** pending (not yet run on deployed staging)
 
 ---
 

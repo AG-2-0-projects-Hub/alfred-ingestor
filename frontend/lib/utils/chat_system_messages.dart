@@ -1,3 +1,7 @@
+/// How the host sees a chat row: part of an open escalation (amber / red), part
+/// of a resolved one (green), or neither.
+enum EscalationState { none, active, resolved }
+
 /// Single source of truth for chat system messages.
 ///
 /// What's stored in the DB is now a marker token (e.g. `__SYS_INTERVENE__`),
@@ -91,5 +95,64 @@ class ChatSystemMessages {
       return 'autopilot';
     }
     return null;
+  }
+
+  /// One state per row of a host-side chat (popup and /chat-live; each decides
+  /// which senders it paints).
+  ///
+  /// An escalation starts at the guest message before Alfred's escalated reply.
+  /// Handing back to Alfred only pauses it: it stays open until the resolve
+  /// line, which turns every open one green. Taking over again continues the
+  /// latest one. Alfred's ordinary replies are never part of it.
+  static List<EscalationState> escalationStates(
+      List<Map<String, dynamic>> messages) {
+    final out = List.filled(messages.length, EscalationState.none);
+    // The row indexes of each escalation still open.
+    final open = <List<int>>[];
+    var collecting = false;
+    bool escalated(int i) => messages[i]['is_escalated_interaction'] == true;
+
+    for (var i = 0; i < messages.length; i++) {
+      final sender = messages[i]['sender_type'];
+      if (sender == 'system') {
+        final content = messages[i]['content'] as String? ?? '';
+        if (content == resumeAfterResolve || content == _legacyResolvedFull) {
+          for (final j in open.expand((rows) => rows)) {
+            out[j] = EscalationState.resolved;
+          }
+          open.clear();
+          collecting = false;
+          continue;
+        }
+        final mode = inferModeFromSystemMessage(content);
+        if (mode == 'autopilot') collecting = false;
+        if (mode == 'intervene' && open.isNotEmpty) collecting = true;
+        continue;
+      }
+      final starts = escalated(i) ||
+          (sender == 'guest' && i + 1 < messages.length && escalated(i + 1));
+      if (!collecting && starts) {
+        open.add([]);
+        collecting = true;
+      }
+      if (collecting && (sender != 'ai' || escalated(i))) open.last.add(i);
+    }
+
+    // No resolve line (it failed to save, or an old chat): the stored flags
+    // decide. Where the issue ended is then unknown, so green stops at the last
+    // escalated row and nothing after it stays amber.
+    for (final rows in open) {
+      final flagged = rows.where(escalated);
+      final done = flagged.isNotEmpty &&
+          flagged.every((j) => messages[j]['resolution_status'] == 'resolved');
+      for (final j in rows) {
+        if (!done) {
+          out[j] = EscalationState.active;
+        } else if (j <= flagged.last) {
+          out[j] = EscalationState.resolved;
+        }
+      }
+    }
+    return out;
   }
 }

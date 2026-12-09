@@ -13,8 +13,6 @@ import '../widgets/aurora_background.dart';
 import '../widgets/chat_text.dart';
 import '../widgets/guest_stay_panel.dart';
 
-enum _EscalationState { none, active, resolved }
-
 class ChatLiveScreen extends StatefulWidget {
   final String bookingId;
   final String propertyId;
@@ -553,7 +551,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
         ),
       );
     }
-    final states = _computeEscalationWindow();
+    final states = ChatSystemMessages.escalationStates(_displayMessages);
     final isEmergency = _escalationReason?.startsWith('emergency_') == true;
     return ListView.builder(
       controller: _scrollController,
@@ -756,41 +754,6 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
     );
   }
 
-  // Classifies each message as part of an active escalation, a resolved
-  // escalation, or neither. When a 'resolved' marker is seen, retroactively
-  // flips every message in the open window from active → resolved so the
-  // bubble renderer can colour them green (closed lifecycle).
-  List<_EscalationState> _computeEscalationWindow() {
-    final messages = _displayMessages;
-    final out =
-        List<_EscalationState>.filled(messages.length, _EscalationState.none);
-    bool inWindow = false;
-    int windowStart = -1;
-    for (int i = 0; i < messages.length; i++) {
-      final m = messages[i];
-      if (!inWindow &&
-          m['sender_type'] == 'guest' &&
-          i + 1 < messages.length &&
-          messages[i + 1]['is_escalated_interaction'] == true) {
-        inWindow = true;
-        windowStart = i;
-      }
-      if (m['is_escalated_interaction'] == true) {
-        if (!inWindow) windowStart = i;
-        inWindow = true;
-      }
-      if (inWindow) out[i] = _EscalationState.active;
-      if (m['resolution_status'] == 'resolved' && inWindow) {
-        for (int j = windowStart; j <= i; j++) {
-          out[j] = _EscalationState.resolved;
-        }
-        inWindow = false;
-        windowStart = -1;
-      }
-    }
-    return out;
-  }
-
   Widget _buildResolveButton() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -880,7 +843,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
 
   Widget _buildBubble(
     Map<String, dynamic> msg, {
-    required _EscalationState escalationState,
+    required EscalationState escalationState,
     required bool isEmergency,
   }) {
     final senderType = msg['sender_type'] as String;
@@ -944,8 +907,8 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
     final isHost = senderType == 'host';
     final isEscalated = msg['is_escalated_interaction'] == true;
     final usedLearned = msg['used_learned_knowledge'] == true;
-    final isActive = escalationState == _EscalationState.active;
-    final isResolved = escalationState == _EscalationState.resolved;
+    final isActive = escalationState == EscalationState.active;
+    final isResolved = escalationState == EscalationState.resolved;
 
     Color bgColor;
     Color textColor = context.palette.textPrimary;

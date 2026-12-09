@@ -7,6 +7,7 @@ import { runC13 } from './scenarios/c13.ts';
 import { runC14 } from './scenarios/c14.ts';
 import { runC15 } from './scenarios/c15.ts';
 import { runC16 } from './scenarios/c16.ts';
+import { runC17 } from './scenarios/c17.ts';
 import { runG2 } from './scenarios/g2.ts';
 import { runG5 } from './scenarios/g5.ts';
 import { runG7 } from './scenarios/g7.ts';
@@ -150,6 +151,8 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runC15,
     // Layer 2 — properties / conversations / guests reach the host live (Realtime), and nobody else
     runC16,
+    // Layer 2 — Mark Resolved turns every escalated bubble green, also after handing back to Autopilot
+    runC17,
     // Layer 2 — Telegram host escalation
     runP1,
     runP8,

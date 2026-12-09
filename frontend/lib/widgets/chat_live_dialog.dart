@@ -16,8 +16,6 @@ import 'guest_stay_panel.dart';
 import 'walkthrough_highlight.dart';
 import 'walkthrough_tip_panel.dart';
 
-enum _EscalationState { none, active, resolved }
-
 /// Glassmorphic modal containing the same two-panel chat layout as
 /// [ChatLiveScreen]. Opens via [ChatLiveDialog.show] on top of
 /// PropertyExpandedView so the user stays on the dashboard.
@@ -1122,7 +1120,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
         ),
       );
     }
-    final states = _computeEscalationWindow();
+    final states = ChatSystemMessages.escalationStates(_displayMessages);
     final isEmergency = _escalationReason?.startsWith('emergency_') == true;
     final messages = _displayMessages;
     return ListView.builder(
@@ -1513,55 +1511,6 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
     );
   }
 
-  // Classifies each message as part of an active escalation, a resolved
-  // escalation, or neither, so the bubble renderer can colour the WHOLE chain
-  // (guest trigger → Alfred's escalation reply → host replies → guest
-  // follow-ups → resolve) amber while active and green once resolved.
-  //
-  // The window closes on the `__SYS_RESOLVED__` marker — which is inserted last,
-  // after the host's replies — NOT on the escalated reply's resolution_status
-  // (that sits early in the chain and would wrongly exclude everything after it).
-  List<_EscalationState> _computeEscalationWindow() {
-    final messages = _displayMessages;
-    final out =
-        List<_EscalationState>.filled(messages.length, _EscalationState.none);
-    bool inWindow = false;
-    int windowStart = -1;
-    for (int i = 0; i < messages.length; i++) {
-      final m = messages[i];
-      final content = m['content'];
-      // Open at the escalation trigger: the guest message right before an
-      // escalated reply, or the escalated reply itself. (A manual Intervene is
-      // not an escalation, so it intentionally does not open a window.)
-      if (!inWindow &&
-          m['sender_type'] == 'guest' &&
-          i + 1 < messages.length &&
-          messages[i + 1]['is_escalated_interaction'] == true) {
-        inWindow = true;
-        windowStart = i;
-      }
-      if (!inWindow && m['is_escalated_interaction'] == true) {
-        inWindow = true;
-        windowStart = i;
-      }
-      if (inWindow) out[i] = _EscalationState.active;
-      // Resolve marker → flip the ENTIRE span green and close the window.
-      if (inWindow && content == ChatSystemMessages.resumeAfterResolve) {
-        for (int j = windowStart; j <= i; j++) {
-          out[j] = _EscalationState.resolved;
-        }
-        inWindow = false;
-        windowStart = -1;
-      } else if (inWindow && content == ChatSystemMessages.resume) {
-        // Manual resume without a formal resolve: stop the window but leave the
-        // span amber (unresolved) — nothing was actually resolved.
-        inWindow = false;
-        windowStart = -1;
-      }
-    }
-    return out;
-  }
-
   Widget _buildResolveButton() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -1657,7 +1606,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
 
   Widget _buildBubble(
     Map<String, dynamic> msg, {
-    required _EscalationState escalationState,
+    required EscalationState escalationState,
     required bool isEmergency,
   }) {
     final senderType = msg['sender_type'] as String;
@@ -1722,8 +1671,8 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
     final isHost = senderType == 'host';
     final isEscalated = msg['is_escalated_interaction'] == true;
     final usedLearned = msg['used_learned_knowledge'] == true;
-    final isActive = escalationState == _EscalationState.active;
-    final isResolved = escalationState == _EscalationState.resolved;
+    final isActive = escalationState == EscalationState.active;
+    final isResolved = escalationState == EscalationState.resolved;
 
     Color bgColor;
     Color textColor = context.palette.textPrimary;
