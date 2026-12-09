@@ -76,8 +76,30 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       touches: `frontend/lib/widgets/profile_dialog.dart`, `_tests/runner/scenarios/p15.ts`
 - [ ] 🟡 **Rotate the Vercel staging bypass token** (2026-12-04): it was printed once, unmasked, in a
       Claude tool output during P14 development (not in chat or any file). Rotate in Vercel, then update
-      the runner's env.
-      touches: `_tests/runner/lib/env.ts`
+      the runner's env. **Exposed again 2026-12-09** (Knowledge tab session): a failed `page.goto` error
+      carried the full bypass URL into tool output. Root cause: `hydratePage` and the ~30 other
+      `stagingUrlWithBypass` call sites let Playwright errors print the URL; fix = redact the token in
+      runner errors/reports before printing. Founder: rotate together with the other exposed keys below,
+      all in one go (Vercel → staging project → Deployment Protection → Protection Bypass for Automation →
+      regenerate; then `VERCEL_BYPASS_TOKEN` in `_tests/fixtures/.env.test`).
+      touches: `_tests/runner/lib/env.ts`, `_tests/runner/lib/playwright-helpers.ts`, `_tests/runner/run.ts`
+- [ ] 🟡 **Adding knowledge while Alfred is training may be lost** (2026-12-09, unconfirmed):
+      `add-knowledge` reads master_json, runs Gemini, writes it back with no status guard, so a merge writing
+      in between could overwrite it (or be overwritten). Repro on a throwaway QA- property: start a merge,
+      POST add-knowledge during it, compare master_json. If confirmed: 409 on the backend + disabled Add with
+      one line on the frontend.
+      touches: `backend/routers/ingest.py`, `frontend/lib/widgets/property_detail_drawer.dart`
+- [ ] 🟡 **B3c leftovers** (2026-12-09, from the B3c build): (a) phone popup with the keyboard open leaves
+      messages 19.6% of the screen (rule: 30%), e.g. fold the Mode caption when short, or full-screen on phones;
+      (b) the /chat-live logo uses pushNamed, so the address bar keeps /chat-live and a refresh returns to the
+      chat; (c) the popup's guest/property header texts are not in the semantics tree (pre-existing);
+      (d) DESIGN.md's LOCKED Glass section numbers disagree with the code (light .60-.44, dark lifted
+      grey-violet ~30%); (e) switching theme with a popup open keeps the old scrim until it reopens.
+      touches: `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`, `brand-assets/DESIGN.md`
+- [ ] ⚪ **Help guide still names the old Knowledge headings** (2026-12-09): "Add New Knowledge",
+      "Automated Learning", "Ask the Knowledge Base" after the minimal Knowledge tab (`02a376d`).
+      Founder: update once the design is final, not before.
+      touches: `frontend/web/guide.html`, `walkthrough.md`
 - [ ] 🟠 **Host alerts + reply on WhatsApp, same features as Telegram** (founder, 2026-12-04: few Mexican
       hosts use Telegram). Needs: approved Meta utility template for the alert (host is usually outside
       the 24 h window, so free-form text isn't allowed), quick-reply buttons for Mark Resolved / Take over,

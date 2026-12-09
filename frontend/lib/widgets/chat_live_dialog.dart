@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -55,7 +56,11 @@ class ChatLiveDialog extends StatefulWidget {
       context: context,
       barrierDismissible: true,
       barrierLabel: 'Close chat',
-      barrierColor: Colors.black54,
+      // Light theme: a purple-ink scrim, so the page behind the frosted window
+      // reads as soft colour instead of a grey wash (B3c "Frost 1").
+      barrierColor: Theme.of(context).brightness == Brightness.light
+          ? const Color(0x521B102C)
+          : Colors.black54,
       transitionDuration: const Duration(milliseconds: 240),
       pageBuilder: (_, __, ___) => ChatLiveDialog(
         bookingId: bookingId,
@@ -125,7 +130,6 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
   final _wtHeaderKey = GlobalKey();
   final _wtLinksKey = GlobalKey();
   final _wtModeKey = GlobalKey();
-  final _wtPillKey = GlobalKey();
   final _wtResolveKey = GlobalKey();
   final _wtSendKey = GlobalKey();
   final _wtDockLink = LayerLink();
@@ -224,8 +228,11 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
         return const _WtStepInfo(
           'Always know who and where',
           TextSpan(
-              text: "This is my live view of that guest's conversation — "
-                  "the header always shows the property and who's booked."),
+              text: "This is my live view of that guest's conversation. "
+                  "The header shows who's booked, at which property and for "
+                  "which dates. I answer until 24 hours after check-out, then "
+                  "the chat closes; you still get an alert if the guest "
+                  "writes."),
           hasBack: false,
         );
       case 1:
@@ -811,6 +818,10 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
     // showing, shrink the card and pin it to the left instead of centering it,
     // guaranteeing real room on the right for the panel to dock into.
     final showWtPanel = _wtStep != null && screenW >= 1000;
+    // Light: the window is real glass, the same recipe as a light card (the
+    // page shows through as soft colour). Dark keeps its denser panel tint.
+    final light = Theme.of(context).brightness == Brightness.light;
+    final glassSigma = light ? AppTheme.glassBlurSigma : 20.0;
     final card = ConstrainedBox(
       constraints: BoxConstraints(
         maxWidth: showWtPanel ? (screenW - 360).clamp(600, 1320) : 1320,
@@ -819,10 +830,11 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          filter: ImageFilter.blur(sigmaX: glassSigma, sigmaY: glassSigma),
           child: Container(
             decoration: BoxDecoration(
-              color: palette.glassTintStrong,
+              color: light ? null : palette.glassTintStrong,
+              gradient: light ? palette.glassFill(palette.glassTint) : null,
               borderRadius: BorderRadius.circular(24),
               border: Border.all(color: palette.glassBorderStrong),
             ),
@@ -849,155 +861,125 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
 
   Widget _buildDialogAppBar(bool isMobile) {
     final palette = context.palette;
-    final isEmergency = _escalationReason?.startsWith('emergency_') == true;
-    final modeColor = _mode == 'intervene'
-        ? palette.warning
-        : (isEmergency
-            ? palette.danger
-            : (_escalationReason != null ? palette.warning : palette.primary));
-    final modeLabel = _mode == 'intervene'
-        ? 'Intervene'
-        : (_escalationReason != null ? 'Needs Attention' : 'Autopilot');
+    final property =
+        widget.propertyName.isEmpty ? 'Live Chat' : widget.propertyName;
 
+    // Guest first, then one quiet line: property · the stay's dates. The
+    // booking id and the "Chat closes" line are out of the header (the id is in
+    // the ⋮ menu, the closing rule is explained in the walkthrough's first tip
+    // and on hover over the dates). The Mode switch beside the chat already
+    // says the mode, so there is no mode pill here.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+      padding: EdgeInsets.fromLTRB(20, isMobile ? 8 : 12, 8, isMobile ? 6 : 10),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _wtHighlight(
-                  key: _wtHeaderKey,
-                  active: _wtStep == 0,
-                  child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      widget.propertyName.isEmpty ? 'Live Chat' : widget.propertyName,
-                      style: GoogleFonts.marcellus(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w400,
-                        color: palette.primary,
+          Expanded(
+            child: _wtHighlight(
+              key: _wtHeaderKey,
+              active: _wtStep == 0,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _guestName,
+                    style: GoogleFonts.marcellus(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w400,
+                      color: palette.textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 1),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          property,
+                          style: GoogleFonts.manrope(
+                              fontSize: 12, color: palette.textMuted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.person_outline_rounded,
-                            size: 12, color: palette.textMuted),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            _guestName,
-                            style: GoogleFonts.manrope(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: palette.textSecondary,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            '· ${widget.bookingId}',
-                            style: GoogleFonts.manrope(
-                                fontSize: 11, color: palette.textMuted),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                  ),
-                ),
-              ),
-              // Phone: the Mode toggle right below already shows the mode, so the
-              // pill gives its room to the property/guest name.
-              if (!isMobile) _wtHighlight(
-                key: _wtPillKey,
-                active: _wtStep == 2 || _wtStep == 3,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: modeColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: modeColor.withValues(alpha: 0.45)),
-                  ),
-                  child: Text(
-                    modeLabel,
-                    style: GoogleFonts.manrope(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: modeColor,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              // On mobile the guest-link panel moves out of view (the conversation
-              // takes the full width), so expose it from the app bar instead.
-              if (isMobile && _guestChatUrl != null)
-                IconButton(
-                  icon: const Icon(Icons.link_rounded),
-                  tooltip: 'Guest links',
-                  onPressed: _showGuestLinkSheet,
-                  color: palette.textMuted,
-                ),
-              PopupMenuButton<String>(
-                tooltip: 'More',
-                icon: Icon(Icons.more_vert_rounded, color: palette.textMuted),
-                color: palette.surface,
-                onSelected: (v) {
-                  if (v == 'archive') _archiveConversation();
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem<String>(
-                    value: 'archive',
-                    child: Row(
-                      children: [
-                        Icon(Icons.archive_outlined,
-                            size: 16, color: palette.textSecondary),
-                        const SizedBox(width: 8),
-                        const Text('Archive conversation'),
-                      ],
-                    ),
+                      GuestStayPanel(
+                        bookingId: widget.bookingId,
+                        propertyId: widget.propertyId,
+                      ),
+                    ],
                   ),
                 ],
               ),
-              IconButton(
-                icon: const Icon(Icons.close_rounded),
-                tooltip: 'Close',
-                onPressed: () {
-                  // Previously only the tip panel's own close icon called
-                  // _wtFinish() — dismissing via this main close button (the more
-                  // obvious one) left the walkthrough unmarked, so it re-ran on
-                  // the next guest link generated.
-                  if (_wtStep != null) _wtFinish();
-                  Navigator.of(context).pop();
-                },
-                color: palette.textMuted,
+            ),
+          ),
+          const SizedBox(width: 4),
+          // On mobile the guest-link panel moves out of view (the conversation
+          // takes the full width), so expose it from the app bar instead.
+          if (isMobile && _guestChatUrl != null)
+            IconButton(
+              icon: const Icon(Icons.link_rounded),
+              tooltip: 'Guest links',
+              onPressed: _showGuestLinkSheet,
+              color: palette.textMuted,
+            ),
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            icon: Icon(Icons.more_vert_rounded, color: palette.textMuted),
+            color: palette.surface,
+            onSelected: (v) {
+              if (v == 'archive') _archiveConversation();
+              if (v == 'copy_id') _copyBookingId();
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem<String>(
+                value: 'copy_id',
+                child: Row(
+                  children: [
+                    Icon(Icons.tag_rounded,
+                        size: 16, color: palette.textSecondary),
+                    const SizedBox(width: 8),
+                    const Text('Copy booking id'),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'archive',
+                child: Row(
+                  children: [
+                    Icon(Icons.archive_outlined,
+                        size: 16, color: palette.textSecondary),
+                    const SizedBox(width: 8),
+                    const Text('Archive conversation'),
+                  ],
+                ),
               ),
             ],
           ),
-          // Third header line: the guest's stay (wraps on narrow widths).
-          const SizedBox(height: 2),
-          GuestStayPanel(
-            bookingId: widget.bookingId,
-            propertyId: widget.propertyId,
-            compact: isMobile,
+          IconButton(
+            icon: const Icon(Icons.close_rounded),
+            tooltip: 'Close',
+            onPressed: () {
+              // Previously only the tip panel's own close icon called
+              // _wtFinish() — dismissing via this main close button (the more
+              // obvious one) left the walkthrough unmarked, so it re-ran on
+              // the next guest link generated.
+              if (_wtStep != null) _wtFinish();
+              Navigator.of(context).pop();
+            },
+            color: palette.textMuted,
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _copyBookingId() async {
+    await Clipboard.setData(ClipboardData(text: widget.bookingId));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+          content: Text('Booking id copied'), duration: Duration(seconds: 2)),
     );
   }
 
@@ -1084,7 +1066,10 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
             children: [
               Container(
                 width: double.infinity,
-                color: context.palette.surfaceAlt,
+                // Light: no grey band across the glass.
+                color: Theme.of(context).brightness == Brightness.light
+                    ? Colors.transparent
+                    : context.palette.surfaceAlt,
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Text(
                   'Conversation',
@@ -1162,8 +1147,10 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
 
   Widget _buildModeToggle() {
     final isAutopilot = _mode == 'autopilot';
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      // Phone: less air under the switch, so the messages keep the room.
+      padding: EdgeInsets.fromLTRB(16, 0, 16, phone ? 8 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1259,7 +1246,8 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
   // out. Same box in both modes; only its gold changes (see OpenIssueBox).
   Widget _buildOpenIssue() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: EdgeInsets.fromLTRB(
+          16, 0, 16, MediaQuery.sizeOf(context).width < 600 ? 8 : 16),
       child: _wtHighlight(
         key: _wtResolveKey,
         active: _wtStep == 4 && _wtReplySent,
@@ -1396,8 +1384,12 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
         border = Border.all(color: context.palette.hand, width: 1.5);
         glow = context.palette.glowNeedsYou;
       } else {
-        bgColor = context.palette.textPrimary;
-        textColor = context.palette.background;
+        bgColor = context.palette.hostBubble;
+        textColor = context.palette.onHostBubble;
+        // Daylight: a soft tint needs its hairline; Midnight's solid pearl none.
+        if (context.palette.hostBubbleEdge.a > 0) {
+          border = Border.all(color: context.palette.hostBubbleEdge);
+        }
         solid = true;
       }
     } else if (isResolved) {

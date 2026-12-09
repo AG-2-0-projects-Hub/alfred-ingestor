@@ -10,8 +10,8 @@ import type { ScenarioResult } from '../run.ts';
 //      from the listing, editable); no time zone field (it is the listing's); "Add later" makes a link
 //      without dates; a check-out before check-in shows an error and keeps Generate off; the very first
 //      link's walkthrough opens with the dates filled so its tip ("hit Generate Link") still works
-//   2. the live-chat screen's "Stay" block (the alert link /chat-live) and the dashboard's live-chat
-//      dialog: summary, "dates not set" with Set dates -> editor -> Save, and "Stay ended"
+//   2. the live-chat screen's stay words (the alert link /chat-live) and the dashboard's live-chat
+//      dialog: quiet dates, "Dates not set" (tap it) -> editor -> Save, and "Stay ended" (B3c, 2026-12-09)
 // Ground truth is the guests row read back over REST (exact UTC instants, zone, provisional end), not the
 // pixels. Needs a backend that has the stay-defaults / stay endpoints (local or deployed staging).
 
@@ -30,8 +30,8 @@ const DLG = {
   outDate: { x: 650, y: 504 }, outTime: { x: 835, y: 504 },
   addLater: { x: 574, y: 556 }, generate: { x: 833, y: 556 },
 };
-// The Stay line lives in the live-chat header since 2026-12-04; "Set dates"/"Edit" opens a small
-// centred "Stay" dialog (fields measured on a real 1440x900 screenshot). Buttons are tapped through
+// The stay lives in the live-chat header since 2026-12-04 (quiet words after the property since B3c);
+// tapping them opens a small centred "Stay" dialog (fields measured on a real 1440x900 screenshot). Buttons are tapped through
 // Flutter's semantics tree (enabled after each page load).
 const STAY_DLG = { inDate: { x: 640, y: 415 }, outDate: { x: 640, y: 463 } };
 const semantics = async (page: Page) => {
@@ -191,8 +191,8 @@ export async function runP13(): Promise<ScenarioResult> {
     };
     await live(later!.booking_id);
     await judge(page, 'panel-not-set',
-      'A live chat screen whose header, under the guest name, has an AMBER/yellow tinted line reading "Dates not set" with "Chat closes <date>" and a "Set dates" link.');
-    await tap(page, 'Set dates');
+      'A live chat screen whose header, under the guest name, shows the property name, a dot and the AMBER/yellow words "Dates not set" (no "Chat closes" line, no "Set dates" link).');
+    await tap(page, 'Dates not set');
     await type(page, STAY_DLG.inDate, localDay(20));
     await type(page, STAY_DLG.outDate, localDay(22));
     await judge(page, 'panel-editing',
@@ -205,7 +205,7 @@ export async function runP13(): Promise<ScenarioResult> {
       && new Date(saved!.check_out).getTime() === mxInstant(localDay(22), '11:00')
       && saved!.stay_timezone === 'America/Mexico_City', `${saved!.check_in} / ${saved!.check_out} / ${saved!.stay_timezone}`);
     await judge(page, 'panel-set',
-      'A live chat screen, no dialog open. Under the guest name a neutral (not yellow, not red) line with a calendar icon, two dates joined by an arrow like "Sat 12 Dec 15:00 → Mon 14 Dec 11:00", then "Chat closes ..." and an "Edit" link.');
+      'A live chat screen, no dialog open. Under the guest name, after the property name and a dot, quiet muted (not yellow, not red) dates like "12–14 Dec" or "30 Nov–2 Dec" (no calendar icon, no arrow, no times, no "Chat closes", no "Edit" link).');
 
     // ── F. The dashboard's live-chat dialog shows the same block ──
     await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
@@ -215,7 +215,7 @@ export async function runP13(): Promise<ScenarioResult> {
     await page.mouse.click(720, firstRowY(active));
     await page.waitForTimeout(3_500);
     await judge(page, 'dialog-panel',
-      'A large live-chat dialog: the header has a property name, a guest name and, under them, a stay line with a calendar icon (dates, or "Dates not set", any colour) and an "Edit" or "Set dates" link; the conversation on the left and a right-hand panel containing "Guest Links".');
+      'A large live-chat dialog: the header has the guest name and, under it, the property name, a dot and the stay (quiet dates like "12–14 Dec", or "Dates not set", any colour; no calendar icon, no "Edit" link); the conversation on the left and a right-hand panel containing "Guest Links".');
 
     // ── E. Stay ended: the host sees it ──
     const past = await post(`/api/guests/${later!.booking_id}/stay`, {
@@ -224,7 +224,7 @@ export async function runP13(): Promise<ScenarioResult> {
     need('move the stay into the past (API)', past.ok, String(past.status));
     await live(later!.booking_id);
     await judge(page, 'panel-ended',
-      'A live chat screen whose header line under the guest name is RED/pink tinted and reads "Stay ended" with two dates joined by an arrow, "Chat closed ..." and an "Edit" link.');
+      'A live chat screen whose header line under the guest name shows the property name, a dot and the RED words "Stay ended" (no "Chat closed" line, no "Edit" link).');
     await page.context().close();
 
     status = 'pass';

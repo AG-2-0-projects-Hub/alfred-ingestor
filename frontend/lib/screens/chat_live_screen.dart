@@ -378,23 +378,54 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
               backgroundColor: p.glassTint,
               surfaceTintColor: Colors.transparent,
               elevation: 0,
+              // The way back to the dashboard: the word and mark where there
+              // is room, the mark alone on a phone.
+              automaticallyImplyLeading: false,
+              leadingWidth: narrow ? 60 : 132,
+              leading: Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _BackToDashboardLogo(withWord: !narrow),
+                ),
+              ),
+              // Guest first, then one quiet line: property · the stay's dates.
               title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    _propertyName ?? 'Live Chat',
-                    style: GoogleFonts.marcellus(
-                        fontWeight: FontWeight.w400,
-                        fontSize: 18,
-                        color: p.primary),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  // container: the dates below are their own button; without
+                  // these the app bar's title would stop reading the names.
+                  Semantics(
+                    container: true,
+                    child: Text(
+                      _guestName,
+                      style: GoogleFonts.marcellus(
+                          fontWeight: FontWeight.w400,
+                          fontSize: 18,
+                          color: p.textPrimary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                  Text(
-                    '$_guestName · ${widget.bookingId}',
-                    style: GoogleFonts.manrope(fontSize: 11, color: p.textMuted),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Semantics(
+                          container: true,
+                          child: Text(
+                            _propertyName ?? 'Live Chat',
+                            style: GoogleFonts.manrope(
+                                fontSize: 12, color: p.textMuted),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      GuestStayPanel(
+                        bookingId: widget.bookingId,
+                        propertyId: widget.propertyId,
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -420,17 +451,6 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // The guest's stay: one header line, wraps on a phone.
-              Container(
-                color: p.glassTint,
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                alignment: Alignment.centerLeft,
-                child: GuestStayPanel(
-                  bookingId: widget.bookingId,
-                  propertyId: widget.propertyId,
-                  compact: narrow,
-                ),
-              ),
               const Divider(height: 1),
               Expanded(child: narrow ? _buildNarrowBody() : _buildWideBody()),
             ],
@@ -587,8 +607,10 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
 
   Widget _buildModeToggle() {
     final isAutopilot = _mode == 'autopilot';
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      // Phone: less air under the switch, so the messages keep the room.
+      padding: EdgeInsets.fromLTRB(16, 0, 16, phone ? 8 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -680,7 +702,8 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
   // out (shared with the popup). Shown while an issue is open, in either mode.
   Widget _buildOpenIssue() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: EdgeInsets.fromLTRB(
+          16, 0, 16, MediaQuery.sizeOf(context).width < 600 ? 8 : 16),
       child: OpenIssueBox(
         reason: _escalationReason,
         hostLive: _mode == 'intervene',
@@ -790,8 +813,12 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
         bottomRight: Radius.circular(3),
       );
     } else if (isHost) {
-      bgColor = context.palette.textPrimary;
-      textColor = context.palette.background;
+      bgColor = context.palette.hostBubble;
+      textColor = context.palette.onHostBubble;
+      // Daylight: a soft tint needs its hairline; Midnight's solid pearl none.
+      if (context.palette.hostBubbleEdge.a > 0) {
+        border = Border.all(color: context.palette.hostBubbleEdge);
+      }
       solid = true;
       radius = const BorderRadius.only(
         topLeft: Radius.circular(3),
@@ -997,6 +1024,50 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The dashboard's mark (and, where there is room, its word) as ONE tappable
+/// "back to the dashboard" at the left of the full-page live chat. Only here,
+/// not in the dashboard's popup (the popup already has a close button).
+class _BackToDashboardLogo extends StatelessWidget {
+  final bool withWord;
+  const _BackToDashboardLogo({required this.withWord});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      button: true,
+      label: 'Back to dashboard',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => Navigator.of(context)
+            .pushNamedAndRemoveUntil('/dashboard', (_) => false),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.home_work_outlined, color: p.textPrimary, size: 22),
+                if (withWord) ...[
+                  const SizedBox(width: 8),
+                  Text('Alfred',
+                      style: GoogleFonts.marcellus(
+                          color: p.textPrimary,
+                          fontWeight: FontWeight.w400,
+                          fontSize: 20,
+                          letterSpacing: 0.5)),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -151,6 +151,14 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color emergencyFill;
   final Color needsYouFill;
 
+  /// The host's own message bubble in a live chat, its words, and its edge
+  /// (transparent where the fill already stands out). Midnight: solid pearl.
+  /// Daylight: a soft tint with a hairline, so "you" stays quiet next to
+  /// Alfred's purple.
+  final Color hostBubble;
+  final Color onHostBubble;
+  final Color hostBubbleEdge;
+
   // ── Glass edge + glow ───────────────────────────────────────────────────
   final Color rimLight;
   final Color rimEdge;
@@ -208,6 +216,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.onFill,
     required this.emergencyFill,
     required this.needsYouFill,
+    required this.hostBubble,
+    required this.onHostBubble,
+    required this.hostBubbleEdge,
     required this.rimLight,
     required this.rimEdge,
     required this.glassFall,
@@ -279,6 +290,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? onFill,
     Color? emergencyFill,
     Color? needsYouFill,
+    Color? hostBubble,
+    Color? onHostBubble,
+    Color? hostBubbleEdge,
     Color? rimLight,
     Color? rimEdge,
     double? glassFall,
@@ -328,6 +342,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
       onFill: onFill ?? this.onFill,
       emergencyFill: emergencyFill ?? this.emergencyFill,
       needsYouFill: needsYouFill ?? this.needsYouFill,
+      hostBubble: hostBubble ?? this.hostBubble,
+      onHostBubble: onHostBubble ?? this.onHostBubble,
+      hostBubbleEdge: hostBubbleEdge ?? this.hostBubbleEdge,
       rimLight: rimLight ?? this.rimLight,
       rimEdge: rimEdge ?? this.rimEdge,
       glassFall: glassFall ?? this.glassFall,
@@ -382,6 +399,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
       onFill: Color.lerp(onFill, other.onFill, t)!,
       emergencyFill: Color.lerp(emergencyFill, other.emergencyFill, t)!,
       needsYouFill: Color.lerp(needsYouFill, other.needsYouFill, t)!,
+      hostBubble: Color.lerp(hostBubble, other.hostBubble, t)!,
+      onHostBubble: Color.lerp(onHostBubble, other.onHostBubble, t)!,
+      hostBubbleEdge: Color.lerp(hostBubbleEdge, other.hostBubbleEdge, t)!,
       rimLight: Color.lerp(rimLight, other.rimLight, t)!,
       rimEdge: Color.lerp(rimEdge, other.rimEdge, t)!,
       glassFall: glassFall + (other.glassFall - glassFall) * t,
@@ -551,6 +571,10 @@ final AppPalette _daylightPalette = AppPalette(
   onFill: const Color(0xFFFCF8F1),
   emergencyFill: _a(_oxideDeep, 0.10),
   needsYouFill: _a(_gold, 0.20),
+  // Soft tint with a hairline in the light outline colour (as on light cards).
+  hostBubble: const Color(0xFFE1DBDC),
+  onHostBubble: _ink,
+  hostBubbleEdge: _a(_ink, 0.14),
   rimLight: const Color.fromRGBO(255, 255, 255, 0.95),
   rimEdge: _a(_deepAmethyst, 0.30),
   glassFall: 0.733,
@@ -632,6 +656,9 @@ final AppPalette _midnightPalette = AppPalette(
   onFill: _aubergine,
   emergencyFill: _a(_oxide, 0.20),
   needsYouFill: _a(_gold, 0.18),
+  hostBubble: _pearl,
+  onHostBubble: _aubergine,
+  hostBubbleEdge: Colors.transparent,
   rimLight: const Color.fromRGBO(255, 255, 255, 0.55),
   rimEdge: const Color.fromRGBO(255, 255, 255, 0.08),
   glassFall: 0.90,

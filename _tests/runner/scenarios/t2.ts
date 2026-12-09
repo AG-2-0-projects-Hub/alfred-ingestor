@@ -2,7 +2,7 @@ import { chromium, type BrowserContext, type Locator, type Page } from 'playwrig
 import { env, stagingUrlWithBypass } from '../lib/env.ts';
 import { hydratePage, loginAs, qaHost, recorder, semantics, screenText, VP } from '../lib/playwright-helpers.ts';
 import { fakeDashboard, at, type FakeData } from '../lib/fake-dashboard.ts';
-import { family, pixelAt, strongest, type Family } from '../lib/pixels.ts';
+import { family, pixelAt, pixels, strongest, type Box, type Family } from '../lib/pixels.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // T2 — guest-states-01
@@ -11,6 +11,7 @@ import type { ScenarioResult } from '../run.ts';
 //   red = emergency · amber = needs you · purple = Alfred is active (30 s) · green = in their stay
 //   or has written · muted = nothing yet.
 // Colour is never the only signal: each pill also says its state in its accessible name.
+// The background's spots move on every load (B3c): every theme also asserts muted text >= 4.5:1.
 //   1. invented rows (nothing written): every state, dark then light, read from the real pixels;
 //   2. the purple clears by itself after 30 s (no realtime event: the poll seeded it), the dots
 //      go with it, and flipping the theme in place keeps every colour right;
@@ -132,6 +133,27 @@ export async function runT2(): Promise<ScenarioResult> {
     return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
   };
 
+  // The background's spots land somewhere new on every load (B3c), so muted text must still read at 4.5:1
+  // on THIS load. The text sits in a box of its own: the median pixel is the background, the pixel
+  // furthest from it the solid core of a letter (the same method as T1).
+  const mutedReads = async (p: Page, theme: string) => {
+    const hit = p.getByText('Alfred replies', { exact: false });
+    let best: Box | null = null;
+    for (let i = 0; i < (await hit.count()); i++) {
+      const b = await hit.nth(i).boundingBox();
+      if (b && b.width > 0 && (!best || b.width * b.height < best.width * best.height)) best = b;
+    }
+    if (!best) return check(`${theme}: muted text found for the contrast read`, false);
+    const lum = (await pixels(p, best)).map(([r, g, b]) => {
+      const [R, G, B] = [r, g, b].map((v) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+    }).sort((a, b) => a - b);
+    const bg = lum[Math.floor(lum.length / 2)];
+    const ink = bg < 0.2 ? lum[lum.length - 1] : lum[0];
+    const value = (Math.max(ink, bg) + 0.05) / (Math.min(ink, bg) + 0.05);
+    check(`${theme}: muted text on the dashboard at least 4.5:1`, value >= 4.5, value.toFixed(2));
+  };
+
   try {
     const login = await browser.newContext({ viewport: VP });
     page = await login.newPage();
@@ -149,6 +171,7 @@ export async function runT2(): Promise<ScenarioResult> {
       await hydratePage(page);
       await semantics(page);
       const loaded = Date.now();
+      await mutedReads(page, theme);
       // The purple one first: it only lasts 30 s from the seeded message.
       for (const w of [WANT[2], ...WANT.filter((x) => x !== WANT[2])]) await read(page, w, theme);
       await orderIsNewestFirst(page, `${theme} at load`);
@@ -176,6 +199,7 @@ export async function runT2(): Promise<ScenarioResult> {
         await page.waitForTimeout(2_500);
         const flipped = await luminance(page);
         check('dark -> light in place: the page turned light', flipped > 0.6, flipped.toFixed(2));
+        await mutedReads(page, 'dark -> light in place');
         for (const w of WANT.filter((x) => x !== WANT[2])) await read(page, w, 'flipped to light');
         await shot(page, 'states-flipped-light');
       } else {

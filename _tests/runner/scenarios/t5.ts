@@ -14,7 +14,9 @@ import type { ScenarioResult } from '../run.ts';
 //     generic line for a code nobody mapped; an emergency gets the red alert, anything else amber;
 //   - gold goes to the next step: "Mark as Resolved" while Alfred has the chat, Send while the host
 //     does (then "Mark as Resolved" is an outline); there is no "Step in and reply";
-//   - the reply box stays fully visible on a short phone screen; "Mark as Resolved" resolves.
+//   - the reply box stays fully visible on a short phone screen; "Mark as Resolved" resolves;
+//   - (B3c) under 600 px the box is ONE row (84 px or less, red edge kept for an emergency); on desktop it
+//     is still the tall box in the side panel.
 // The conversation's flags are set the way the backend sets them (REST, as the host). Throwaway
 // guest QA-T5-… on the QA property, archived afterwards.
 
@@ -68,10 +70,24 @@ export async function runT5(): Promise<ScenarioResult> {
     return { tb, sendGold: px.some((c) => near(c, GOLD, 16)) };
   };
 
-  // One look at one state of the chat. `where` is for the notes.
+  // The whole Open issue box (smallest semantics node holding its title and its button), or null.
+  const boxRect = (p: Page) =>
+    p.evaluate(() => {
+      let best: { x: number; y: number; w: number; h: number } | null = null;
+      for (const e of Array.from(document.querySelectorAll('flt-semantics'))) {
+        const text = `${e.getAttribute('aria-label') ?? ''} ${(e as HTMLElement).innerText ?? ''}`;
+        if (!text.includes('Open issue') || !text.includes('Mark as Resolved')) continue;
+        const r = e.getBoundingClientRect();
+        if (r.width && r.height && (!best || r.width * r.height < best.w * best.h)) best = { x: r.x, y: r.y, w: r.width, h: r.height };
+      }
+      return best;
+    });
+
+  // One look at one state of the chat. `where` is for the notes. `row`: under 600 px the box is ONE row
+  // (B3c); `tall`: on desktop it is still the tall box in the side panel.
   const look = async (
     p: Page, where: string,
-    want: { box: boolean; gold?: boolean; words?: string; red?: boolean; reply?: boolean; phone?: boolean },
+    want: { box: boolean; gold?: boolean; words?: string; red?: boolean; reply?: boolean; phone?: boolean; row?: boolean; tall?: boolean },
   ) => {
     await semantics(p);
     const text = await screenText(p);
@@ -102,6 +118,12 @@ export async function runT5(): Promise<ScenarioResult> {
       if (want.phone) {
         const firstWords = (await p.evaluate(() => Array.from(document.querySelectorAll('flt-semantics')).map((e) => ({ t: (e.getAttribute('aria-label') ?? '') + ' ' + ((e as HTMLElement).innerText ?? ''), y: e.getBoundingClientRect().y, h: e.getBoundingClientRect().height })).filter((n) => /Bienvenid|Welcome|Hola/.test(n.t) && n.h < 300).map((n) => n.y)[0]));
         if (firstWords !== undefined) check(`${where}: above the conversation`, b.y < firstWords, `${Math.round(b.y)} < ${Math.round(firstWords)}`);
+      }
+      if (want.row || want.tall) {
+        const whole = await boxRect(p);
+        if (!whole) check(`${where}: the whole box was found`, false);
+        else if (want.row) check(`${where}: the box is ONE row (84 px or less)`, whole.h <= 84, `${Math.round(whole.h)} px`);
+        else check(`${where}: the box is still the tall one (100 px or more)`, whole.h >= 100, `${Math.round(whole.h)} px`);
       }
     }
     if (want.reply !== undefined) {
@@ -141,7 +163,7 @@ export async function runT5(): Promise<ScenarioResult> {
     // ── The full page, desktop ──
     await setFlags({ mode: 'autopilot', requires_attention: true, escalation_reason: 'unknown_question' });
     await live(VP);
-    await look(page, 'page desktop: issue + Autopilot', { box: true, gold: true, words: "Alfred didn't know the answer", red: false, reply: false });
+    await look(page, 'page desktop: issue + Autopilot', { box: true, gold: true, words: "Alfred didn't know the answer", red: false, reply: false, tall: true });
 
     await setFlags({ mode: 'intervene', requires_attention: true, escalation_reason: 'unknown_question' });
     await live(VP);
@@ -162,10 +184,19 @@ export async function runT5(): Promise<ScenarioResult> {
     // ── The full page, phone, short screen: the box is above the thread, the reply box still fits ──
     await setFlags({ mode: 'intervene', requires_attention: true, escalation_reason: 'unknown_question' });
     await live({ width: 400, height: 640 });
-    await look(page, 'page phone: issue + Intervene', { box: true, gold: false, words: "Alfred didn't know the answer", reply: true, phone: true });
+    await look(page, 'page phone: issue + Intervene', { box: true, gold: false, words: "Alfred didn't know the answer", reply: true, phone: true, row: true });
     await setFlags({ mode: 'autopilot', requires_attention: true, escalation_reason: 'unknown_question' });
     await live({ width: 400, height: 640 });
-    await look(page, 'page phone: issue + Autopilot', { box: true, gold: true, phone: true });
+    await look(page, 'page phone: issue + Autopilot', { box: true, gold: true, phone: true, row: true });
+    // The emergency keeps the red alert style in the one-row box, so it cannot be mistaken for a normal one.
+    await setFlags({ mode: 'autopilot', requires_attention: true, escalation_reason: 'emergency_fire' });
+    await live({ width: 400, height: 640 });
+    await look(page, 'page phone: emergency', { box: true, gold: true, words: 'The guest reported a fire', phone: true, row: true });
+    {
+      const e = await boxRect(page);
+      const rim = e ? family(await strongest(page, { x: e.x - 1, y: e.y + 14, width: 4, height: 20 }), 40) : 'none';
+      check('page phone: emergency box keeps the red alert edge', rim === 'red', rim);
+    }
 
     // ── The popup on the dashboard ──
     await setFlags({ mode: 'autopilot', requires_attention: true, escalation_reason: 'unknown_question' });
@@ -185,7 +216,7 @@ export async function runT5(): Promise<ScenarioResult> {
     await popup(VP);
     await look(page, 'popup desktop: issue + Intervene', { box: true, gold: false, reply: true });
     await popup({ width: 400, height: 760 });
-    await look(page, 'popup phone: issue + Intervene', { box: true, gold: false, reply: true });
+    await look(page, 'popup phone: issue + Intervene', { box: true, gold: false, reply: true, row: true });
 
     // ── Mark as Resolved resolves, and the box goes ──
     await live(VP);

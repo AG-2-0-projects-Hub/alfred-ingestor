@@ -446,7 +446,18 @@ unautomated ones manually before a `staging → main` merge.
 - **host_expected:** first screen = the writing box, Record Voice Note, a grey Add, and exactly two folded rows ("Learned from chats" with a gold dot and "N to review"; "Ask Alfred a question") — no learning entry, Vault, Ask box or Delete in sight; every one of those still works one tap deeper; Delete lives in the header ⋮ menu and still asks first; Add posts to the backend and shows "Added. Alfred will use it from now on."; with no knowledge yet, Ask is switched off and says "Alfred hasn't learned this place yet."; walkthrough steps 3-5 sit on the writing box, open the Learned row, then the Ask row, and everything folds when it ends; a developer account gets "Master JSON · Developer view" folded; at 390 px the same two rows fit
 - **not covered:** the phone keyboard sliding over the Ask box (bottom padding follows the keyboard; needs a real phone), the real Vault delete + Undo grace, Edit → Save (browser writes are blocked), Add while a training run is going (QUEUE candidate)
 - **last_tested:** 2026-12-09 — PASS on a local release build (`/api` proxied to the staging backend); not yet run on deployed staging
-- **status:** pending — passes locally; re-run on deployed staging after the push
+- **status:** passing on staging 2026-12-09 (`02a376d`, all checks PASS, QA property knowledge restored)
+
+### B19. Live chat window (B3c): guest-first header, logo back to the dashboard, one-row issue box on a phone, soft host bubble, frosted popup
+- **id:** chat-window-b3c-01
+- **touches:** `frontend/lib/widgets/chat_live_dialog.dart` (`_buildDialogAppBar`, `_copyBookingId`, host bubble, popup glass + scrim), `frontend/lib/screens/chat_live_screen.dart` (app bar, `_BackToDashboardLogo`, host bubble), `frontend/lib/widgets/guest_stay_panel.dart`, `frontend/lib/widgets/open_issue_box.dart` (compact row under 600 px), `frontend/lib/theme/app_theme.dart` (`hostBubble`, `onHostBubble`, `hostBubbleEdge`)
+- **layer:** 2 — `_tests/runner/scenarios/b19.ts` (staging backend + a throwaway guest `QA-B19-…` on the QA property, resolved + archived in `finally`; colours and sizes read from the rendered pixels and Flutter's semantics tree)
+- **setup:** QA host; one guest with a stay in 3 days, escalated (`unknown_question`), Intervene, one host message
+- **action:** light: `/chat-live` at 1440 px and 390 px, then the dashboard popup at 1440 px and 390 px (⋮ → Copy booking id); the logo on the full page; dark: page desktop, page phone, popup desktop
+- **host_expected:** header = guest name, then one quiet line "property · dates" (reading order checked), no booking id and no "Chat closes" line anywhere on screen; the id is in the ⋮ menu ("Copy booking id" puts exactly the id on the clipboard); full page: a logo "Back to dashboard" (mark + word at 1440 px, the mark alone at 390 px, at least 44 px tall) that lands on the dashboard; the popup has no logo; phone: the Open issue box is ONE row (≤ 84 px; 54 px on the page, 70 px in the popup) and the "Mode" caption stays; desktop: the box keeps its tall form (≥ 100 px); light: the host's bubble is the soft tint #E1DBDC with a visible hairline (darker than both the fill and the glass), dark: solid pearl with no hairline; light popup: muted stay dates and the "Conversation" bar read at 4.5:1 or better on the frosted glass
+- **not covered:** how it looks (founder's eyes); a real phone; the popup's guest name and property are not in Flutter's semantics tree (they were not before B3c), so the popup header's guest name is only checked by screenshot; after the logo the browser's address bar still says `/chat-live…` (see QUEUE), a refresh returns to the chat; the Host Chat walkthrough steps 3-9 (screenshots only, `_tests/reports/b3c/after/walkthrough/`)
+- **last_tested:** 2026-12-09 — PASS (138 s) on a LOCAL release build (`/api` proxied to staging). Its first runs found two real things: the full page's app bar merged the stay-dates button into its title (so a screen reader could not reach "Dates not set"), fixed with `container: true` on the button and on the two title texts, which also keeps the names readable
+- **status:** passing on a local build; not yet run on deployed staging
 
 ---
 
@@ -1496,10 +1507,10 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **layer:** 2 (Playwright + REST ground truth — `_tests/runner/scenarios/p13.ts`)
 - **setup:** the QA host's trained staging property (Mexico City, 14:00 / 11:00); stray `Test walkthrough` / `QA-P13-*` guests of earlier runs are swept first; every guest it creates is resolved + archived in `finally`
 - **action:** (A) first-ever link (walkthrough) → Generate; (B) walkthrough already seen → dialog with empty dates and listing times, hover a time field, type dates, a check-out before check-in, fix it, change the check-out time, Generate; (C) "Add later"; (D) alert-link screen: "dates not set" → Set dates → type → Save; (F) dashboard live-chat dialog; (E) move the stay into the past and reload
-- **host_expected:** no time zone field; times pre-filled from the listing; dates empty at first; Generate greyed out until both dates are valid; the error line "Check-out is before check-in."; a dark hover tooltip on the time field; the guests row holds the EXACT UTC instants (listing zone, REST), "Add later" = no zone and ~7 d provisional end; the Stay block shows amber "Stay — dates not set" → editor → neutral summary with an arrow and "Chat closes …", and red "Stay ended" after the cutoff, in both live-chat screens
+- **host_expected:** no time zone field; times pre-filled from the listing; dates empty at first; Generate greyed out until both dates are valid; the error line "Check-out is before check-in."; a dark hover tooltip on the time field; the guests row holds the EXACT UTC instants (listing zone, REST), "Add later" = no zone and ~7 d provisional end; the header's quiet line (property · dates) shows amber "Dates not set" → tap → Stay editor → quiet dates like "12–14 Dec" (no arrow, no times, no "Chat closes", no calendar icon), and red "Stay ended" after the cutoff, in both live-chat screens (B3c: no more Stay block or "Edit" link; the closing rule is in the walkthrough tip and a hover on the dates)
 - **not covered:** the mobile bottom-sheet copy of the Stay block (the 390 px dialog was checked by screenshot on 2026-11-12, the sheet was not reached), dark theme, a non-Mexico listing
-- **last_tested:** 2026-12-04 — PASS (207 s) on a LOCAL release build (Stay moved from the side-panel box into the header line + "Stay" edit dialog; (D)/(E)/(F) now tap "Set dates"/"Save dates" through Flutter's semantics tree) against staging backend `00057-gwq`. Before: 2026-11-12 PASS (166 s local, 199 s on Vercel staging `1b7a37d`).
-- **status:** passing
+- **last_tested:** 2026-12-09 — PASS (190 s) on a LOCAL release build after B3c (header = guest, then property · dates; "Dates not set" / dates are the tap target). The vision judge was rate-limited (429), so it ran with `JUDGE_MANUAL`: the header screenshots (amber "Dates not set", red "Stay ended", quiet dates) were read by eye and match; the rest were not re-read this time. Before: 2026-12-04 PASS (207 s local), 2026-11-12 PASS.
+- **status:** passing on a local build; not yet run on deployed staging
 
 ### P14. Live chat: the reply box is visible in every mode at desktop AND phone width; Stay in the header; one range calendar
 - **id:** live-chat-layout-01
@@ -1507,10 +1518,10 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **layer:** 2 (Playwright + REST ground truth — `_tests/runner/scenarios/p14.ts`; buttons and calendar days are found through Flutter's semantics tree)
 - **setup:** the QA host's trained staging property; three guests made over the API (`QA-P14-set` with dates, `QA-P14-later` without, `QA-P14-esc` with a real emergency message → intervene + escalation); stray `QA-P14-*` guests swept first; everything resolved + archived in `finally`
 - **action:** `/chat-live` at 1440 px then 400 px: autopilot → click Intervene → escalated → click Autopilot (needs attention) → dates not set; stay moved to the past (both widths, plus the phone link sheet); stay moved to next month → Edit → Stay dialog → check-in calendar → tap the 20th, then the 23rd → Done → Save dates; dashboard → + Guest → type dates → calendar → 14th → 16th → Generate Link → Open Host Chat → Intervene, at 1440 px then 400 px
-- **host_expected:** the "Reply to guest…" box + send button sits under the conversation and is fully visible in every Intervene/escalated state at both widths (never in the side panel); no reply box in Autopilot; on a phone the conversation is full width (no 320 px side panel) with guest links behind the link icon; the header shows property + guest + one stay line (neutral, amber "Dates not set", red "Stay ended"), wrapping on a phone; the range calendar is a dialog-sized window on desktop with the stay's days highlighted as a band; the mode clicks and both picked ranges are stored exactly (REST)
+- **host_expected:** the "Reply to guest…" box + send button sits under the conversation and is fully visible in every Intervene/escalated state at both widths (never in the side panel); no reply box in Autopilot; on a phone the conversation is full width (no 320 px side panel) with guest links behind the link icon; the header shows the guest, then one quiet line "property · dates" (quiet dates, amber "Dates not set", red "Stay ended"; on a phone the property name is cut with "…" before the dates are); the range calendar is a dialog-sized window on desktop with the stay's days highlighted as a band; the mode clicks and both picked ranges are stored exactly (REST)
 - **not covered:** dark theme; the range calendar at phone width (full-screen by design, not screenshotted); the Host Chat walkthrough steps 3-9 (P13 (A) covers steps 1-2)
-- **last_tested:** 2026-12-04 — PASS (238 s) on a LOCAL release build served by `local-serve.ts` against staging backend `00057-gwq`; every screenshot also eyeballed.
-- **status:** passing
+- **last_tested:** 2026-12-09 — PASS (268 s) on a LOCAL release build after B3c (header = guest, then property · dates; phone header wraps nothing, the property name is cut with "…"). Judge rate-limited (429), so it ran with `JUDGE_MANUAL`: the phone "Stay ended" header and the popup header screenshots were read by eye and match; the others were not re-read this time. Before: 2026-12-04 PASS (238 s).
+- **status:** passing on a local build; not yet run on deployed staging
 
 ### P15. Phone alerts (web push): the Profile switch, the push worker, one alert per device, sign-out
 - **id:** web-push-01
@@ -1561,8 +1572,9 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **setup:** QA host
 - **action:** first visit on a device that prefers light; save light and reload; open "+ Guest" with the walkthrough not seen, in dark, in light and with reduced motion
 - **host_expected:** first visit dark, saved light kept; the main button and the walkthrough ring are gold; the ring pulses, and does not move under reduced motion; muted text at 4.5:1 or better on sign-in, dashboard and the guest-link tip, both themes
-- **not covered:** how it looks (founder's eyes), a real phone, the other screens' contrast
-- **status:** passing on deployed staging 2026-12-08 (frontend c135348); also D10 and P14 PASS there after B3
+- **b3c addition (2026-12-09):** the background's spots are drawn at random once per app launch, in BOTH themes, so the dashboard is loaded four times per theme (a reload is a new launch) and muted text must read at 4.5:1 or better on every load
+- **not covered:** how it looks (founder's eyes), a real phone, the other screens' contrast, and only 4 draws per theme (the random zones were also checked by computing 200 draws, worst case 4.8:1 in light)
+- **status:** passing on deployed staging 2026-12-08 (frontend c135348); also D10 and P14 PASS there after B3. Random-spots run: PASS on a LOCAL release build 2026-12-09 (141 s; muted text 8.9-10.2:1 on all 8 loads), not yet on deployed staging
 
 ### T2. Guest states on the dashboard: colours, Alfred-active glow, Daylight, and a steady chat order
 - **id:** guest-states-01
@@ -1571,8 +1583,9 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **setup:** QA host; faked rows for emergency / needs-you / Alfred-active / in-stay / messaged / quiet, and one property with three chats of the same colour
 - **action:** open the dashboard dark and light; wait out the 30 s Alfred-active window; flip a stay into Daylight in place; poll several times with the conversation rows delivered in a different order each time; live leg: a real guest message turns a pill purple, then back to its stay colour
 - **host_expected:** each state shows its own colour and glow on the pill and card (red > amber > green > messaged > neutral); the Alfred-active glow and dots show only while the guest waits and fall back to the stay colour after ~30 s; purple does not move a chat in the list; chats sort by colour group, then newest message first, then booking id, and stay in that order across every poll and click; Daylight flips in place with no reload
+- **b3c addition (2026-12-09):** muted text on the dashboard reads at 4.5:1 or better in each theme and after the in-place flip, so a random background draw can neither hide a state colour nor wash out the small text
 - **not covered:** how it looks (founder's eyes), a real phone, a stay crossing a time-zone change
-- **status:** passing on staging 2026-12-09 (`4eca3a3`, 163 s)
+- **status:** passing on staging 2026-12-09 (`4eca3a3`, 163 s); with the random background + contrast reads PASS on a LOCAL release build 2026-12-09 (163 s; muted 8.1:1 dark, 10.2:1 light), not yet on deployed staging
 
 ### T3. One gold action at a time, and the "New guest link" menu
 - **id:** gold-ladder-01
@@ -1601,8 +1614,9 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **setup:** QA host; throwaway guest with an escalated conversation (several reason codes, including an unknown one)
 - **action:** open the chat as page and popup, desktop and phone; Autopilot and Intervene; with and without an open issue; press Mark as Resolved
 - **host_expected:** the box sits in the side panel under the Mode switch (phone: under the Mode switch above the thread) with a plain sentence, never a code or anything with underscores — unknown codes and free text without spaces read "Alfred needs you to look at this chat"; emergencies use the red alert style, other issues the amber one; Autopilot + issue: gold "Mark as Resolved"; Intervene + issue: outlined "Mark as Resolved" and the gold Send; no "Step in and reply"; the reply box stays visible at 400x640; no box without an issue; pressing the button clears `requires_attention` in the DB
+- **b3c additions (2026-12-09):** on a phone (under 600 px) the box is ONE row — 84 px or less in every phone look (54 px on the full page, 70 px in the popup), the emergency keeps its red edge on that row, and on desktop it stays the tall box (100 px or more); the "Mode" caption stays
 - **not covered:** the amber bubbles after Mark Resolved (C17, handled separately), a real phone
-- **status:** passing on staging 2026-12-09 (`4eca3a3`, 196 s)
+- **status:** passing on staging 2026-12-09 (`4eca3a3`, 196 s); the b3c additions (one-row phone box, red edge on the row, tall desktop box) PASS on a LOCAL release build 2026-12-09 (216 s), not yet on deployed staging
 
 ---
 

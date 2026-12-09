@@ -2,6 +2,7 @@ import { writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import type { ScenarioResult } from '../run.ts';
+import { redact } from './env.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const reportsDir = resolve(__dirname, '../../reports');
@@ -21,7 +22,7 @@ export async function generateReport(
   const filename = `${timestamp.replace(/[:.]/g, '-')}-${runId.slice(0, 8)}.html`;
   const fullPath = resolve(reportsDir, filename);
 
-  await writeFile(fullPath, html, 'utf-8');
+  await writeFile(fullPath, redact(html), 'utf-8');
   return fullPath;
 }
 

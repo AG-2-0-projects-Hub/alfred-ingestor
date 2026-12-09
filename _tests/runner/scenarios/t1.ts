@@ -9,7 +9,8 @@ import type { ScenarioResult } from '../run.ts';
 //   - a first visit is dark, even when the device prefers light; a saved light choice is kept;
 //   - the walkthrough's target button has a gold ring that pulses, and stands still under
 //     reduced motion;
-//   - muted text reads at 4.5:1 or better on three screens, in both themes.
+//   - muted text reads at 4.5:1 or better on three screens, in both themes;
+//   - ... and on four loads of the dashboard in each theme (its background spots move on every load, B3c).
 // The dashboard's tables are faked in the browser, so no staging data is written.
 
 const PID = '00000000-0000-4000-8000-0000000000a1';
@@ -152,6 +153,16 @@ export async function runT1(): Promise<ScenarioResult> {
       await semantics(page);
       await shot(page, `dashboard-${v.label.replace(' ', '-')}`);
       await checkText(page, `dashboard ${v.label}`, 'Alfred replies');
+      // The background's spots land somewhere new on every load (B3c, light AND dark): a few more draws.
+      if (v.reducedMotion !== 'reduce') {
+        for (let load = 2; load <= 4; load++) {
+          await page.reload({ waitUntil: 'networkidle' });
+          await page.waitForTimeout(5_000);
+          await semantics(page);
+          await checkText(page, `dashboard ${v.label}, load ${load} (new random background)`, 'Alfred replies');
+        }
+        await shot(page, `dashboard-${v.label}-load-4`);
+      }
 
       await page.getByRole('button', { name: '+ Guest', exact: true }).first().click();
       await page.waitForTimeout(2_500);

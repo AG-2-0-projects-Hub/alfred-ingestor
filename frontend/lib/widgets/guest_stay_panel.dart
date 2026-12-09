@@ -26,21 +26,32 @@ String _dayTime(String date, String? time, {bool weekday = false}) {
   return time == null ? d : '$d $time';
 }
 
-/// The guest's stay as ONE line of the live-chat header (both chat screens):
-/// "📅 Thu 10 Dec 14:00 → Sat 12 Dec 11:00 · Chat closes 13 Dec 11:00  Edit".
-/// Amber when no dates are set yet, red once the stay has ended. "Edit" /
-/// "Set dates" opens a small dialog with the date/time fields. Wraps on narrow
-/// widths. Everything shown comes from GET /api/guests/{id}/stay (local dates
-/// and times in the listing's zone, computed by the server).
+/// '2026-12-10','2026-12-12' -> '10–12 Dec'; across months '30 Nov–2 Dec'; the
+/// year is added when it isn't the current one.
+String _range(String a, String b) {
+  final x = DateTime.tryParse(a), y = DateTime.tryParse(b);
+  if (x == null || y == null) return '$a–$b';
+  final now = DateTime.now().year;
+  final yr = (x.year == now && y.year == now) ? '' : ' ${y.year}';
+  if (x.month == y.month && x.year == y.year) {
+    return '${x.day}–${y.day} ${_months[y.month - 1]}$yr';
+  }
+  return '${x.day} ${_months[x.month - 1]}–${y.day} ${_months[y.month - 1]}$yr';
+}
+
+/// The guest's stay as a few quiet words after the property name in the
+/// live-chat header (both chat screens): " · 10–12 Dec". Amber "Dates not set"
+/// when no dates are set yet, red "Stay ended" once the stay has ended. Tapping
+/// it opens a small dialog with the date/time fields; hovering shows when the
+/// chat closes. Everything shown comes from GET /api/guests/{id}/stay (local
+/// dates and times in the listing's zone, computed by the server).
 class GuestStayPanel extends StatefulWidget {
   final String bookingId;
   final String propertyId;
-  final bool compact; // phone width: no weekdays
   const GuestStayPanel({
     super.key,
     required this.bookingId,
     required this.propertyId,
-    this.compact = false,
   });
 
   @override
@@ -123,7 +134,6 @@ class _GuestStayPanelState extends State<GuestStayPanel> {
     final s = _stay!;
     final provisional = s['provisional'] == true;
     final ended = s['ended'] == true;
-    final wd = !widget.compact;
     final verb = ended ? 'closed' : 'closes';
 
     String closes;
@@ -134,57 +144,54 @@ class _GuestStayPanelState extends State<GuestStayPanel> {
           : 'Chat $verb ${_day(GuestStayController.formatDate(at))}';
     } else if (s['closes_time'] != null) {
       closes =
-          'Chat $verb ${_dayTime(s['closes_date'] as String, s['closes_time'] as String?)}';
+          'Chat $verb ${_dayTime(s['closes_date'] as String, s['closes_time'] as String?, weekday: true)}';
     } else {
       closes = 'Chat $verb end of ${_day(s['closes_date'] as String)}';
     }
 
+    // Quiet words; colour only for the two states that need the host's eye.
+    final needsEye = provisional || ended;
     final Color color =
-        ended ? p.danger : (provisional ? p.warning : p.textSecondary);
-    final String main = provisional
+        ended ? p.danger : (provisional ? p.warning : p.textMuted);
+    final String text = provisional
         ? 'Dates not set'
-        : '${ended ? 'Stay ended · ' : ''}'
-            '${_dayTime(s['check_in_date'] as String, s['check_in_time'] as String?, weekday: wd)} → '
-            '${_dayTime(s['check_out_date'] as String, s['check_out_time'] as String?, weekday: wd)}';
+        : ended
+            ? 'Stay ended'
+            : _range(s['check_in_date'] as String, s['check_out_date'] as String);
 
     final tip = ended
-        ? "Alfred has stopped answering. You'll get an alert if the guest writes."
-        : provisional
-            ? null
-            : 'Alfred answers until 24 h after check-out.';
+        ? "$closes. Alfred has stopped answering; you'll get an alert if the guest writes."
+        : closes;
 
-    Widget line = Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 6,
-      runSpacing: 2,
-      children: [
-        Icon(Icons.event_outlined, size: 13, color: color),
-        Text(main,
-            style: GoogleFonts.manrope(
-                fontSize: 12,
-                fontWeight: provisional || ended ? FontWeight.w600 : FontWeight.w500,
-                color: color)),
-        if (closes.isNotEmpty) Text('· $closes', style: small),
-        _linkButton(provisional ? 'Set dates' : 'Edit', _edit),
-      ],
+    // container: the dates stay their own button for screen readers even inside
+    // the full page's app bar (which would otherwise merge them into its title).
+    Widget line = Semantics(
+      button: true,
+      container: true,
+      child: InkWell(
+        onTap: _edit,
+        borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+          child: Text(text,
+              style: GoogleFonts.manrope(
+                  fontSize: 12,
+                  fontWeight: needsEye ? FontWeight.w600 : FontWeight.w400,
+                  color: color)),
+        ),
+      ),
     );
-    if (tip != null) {
+    if (closes.isNotEmpty) {
       line = Tooltip(
           message: tip,
+          excludeFromSemantics: true,
           waitDuration: const Duration(milliseconds: 500),
           child: line);
     }
-    if (!provisional && !ended) return line;
-    // Tinted only for the two states that need the host's eye.
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: ended ? p.dangerContainer : p.warningContainer,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: line,
-    );
+    // Sits after the property name in the header, so it brings its own " · ".
+    return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [Text('  ·  ', style: small), line]);
   }
 
   Widget _linkButton(String label, VoidCallback onTap) => TextButton(
