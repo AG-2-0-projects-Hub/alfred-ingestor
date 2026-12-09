@@ -184,7 +184,7 @@ export async function runP14(): Promise<ScenarioResult> {
     };
 
     // ── A. /chat-live: every mode, desktop then phone (the mode toggle is clicked, like a host) ──
-    const header = 'The top shows the guest name in a serif font and, on the line under it, the property name "Beautiful House with Cascade Pool" (no booking id anywhere in the header) for the guest';
+    const header = 'The top shows the guest name and, on the line under it, the property name "Beautiful House with Cascade Pool" followed by the stay dates written like "12-14 Dec" (those are dates, which is correct; what must NOT appear is a long slug-style booking id such as "beautiful-house-with-cascade-p-1ygizn6qz7") for the guest';
     const matrix = async (w: 'desk' | 'phone') => {
       const layout = w === 'desk'
         ? 'The conversation is on the left and a right-hand panel holds a "Guest Links" section and a "Mode" toggle.'

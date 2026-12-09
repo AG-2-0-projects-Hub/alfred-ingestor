@@ -3,6 +3,12 @@ _Discoveries logged here during sessions. Global candidates flagged for promotio
 
 ---
 
+## 2026-12-09 — Orchestrator: stale tabs, judge misreads, and secrets in Playwright errors
+**Context:** Orchestrated B3b/B3c/Knowledge-tab rounds; founder retests on staging between deploys.
+**Discovery:** (1) The founder saw the "unfixed" bug once because their tab predated the deploy; Flutter web keeps the old `main.dart.js` until a hard reload. (2) The small Qwen vision judge, when not rate-limited, still fails correct screens on misreads (dates taken for an id, Marcellus not seen as serif, text read from a different element); font claims and ambiguous nouns in expectations make it worse. (3) A failed `page.goto` error carries the full URL, so the Vercel bypass token leaked into tool output; masking once in `lib/env.ts` (stdout/stderr + uncaught + reports) covers every call site. (4) Step sessions editing from the Windows side flipped LF files to CRLF (800 noise lines); `git diff --stat --ignore-cr-at-eol` catches it. (5) A handoff that paraphrased founder feedback ("flat card fill disliked") inverted their wish; quote feedback verbatim in handoffs.
+**Impact:** Every founder checklist starts with "hard reload"; judge expectations avoid fonts and spell out what looks similar; runner output is masked centrally; check CRLF before every commit; handoffs link the verbatim feedback file.
+**Global Candidate:** Yes, (3) and (4) apply to any Playwright/WSL project.
+
 ## 2026-12-08 — Orchestrator: green tests are not "done" for safety wording; checklists must say what is already verified
 **Context:** Main Orchestrator trial. The P0 batch and the emergency follow-ups were verified on deployed staging (all scenarios PASS), then the founder tested them.
 **Discovery:** (1) The emergency fix passed every check (911 in 31/31 danger runs) and was still wrong for the real case: a gas smell is usually a burner left on, so the first step is "check the stove", and an automatic "call 911 now, do not wait" stacked on Alfred's own reply felt alarming. The probe measured presence of 911, not whether the advice fit the most likely situation. (2) The founder's 8-item staging checklist had only 1 item that truly needed them (Telegram/WhatsApp on a real phone); the rest were already covered by scenarios. (3) Driving WSL from the Bash tool: Git Bash rewrites `/home/...` arguments to `C:/Program Files/Git/home/...` (use the PowerShell tool for `wsl bash -l /home/...`), and `flutter analyze` exits 1 on info-only notes, so a `set -e` script stops there (`|| true`).
