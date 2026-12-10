@@ -6,7 +6,7 @@ import type { ScenarioResult } from '../run.ts';
 
 // P13 — guest-stay-dates-ui-01 (Stay moved from the side panel into the header line 2026-12-04, see P14)
 // Layer 2 (Playwright UI + REST ground truth). Item C UI (2026-11-12): the host types the stay in
-//   1. the New Guest Link dialog: check-in/out DATES (empty at first, typed YYYY-MM-DD) + TIMES (pre-filled
+//   1. the New Guest Link dialog: check-in/out DATES (empty at first, picked in the calendar) + TIMES (pre-filled
 //      from the listing, editable); no time zone field (it is the listing's); "Add later" makes a link
 //      without dates; a check-out before check-in shows an error and keeps Generate off; the very first
 //      link's walkthrough opens with the dates filled so its tip ("hit Generate Link") still works
@@ -46,6 +46,33 @@ const tap = async (page: Page, name: string) => {
 const localDay = (offset: number) => {
   const d = new Date(Date.now() + offset * 86_400_000);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const day = (offset: number) => new Date(Date.now() + offset * 86_400_000);
+// The range picker's day-cell label, e.g. "20, Wednesday, January 20, 2027".
+const dayLabel = (d: Date) =>
+  `${d.getDate()}, ${d.toLocaleDateString('en-US', { weekday: 'long' })}, ${d.toLocaleDateString('en-US', { month: 'long' })} ${d.getDate()}, ${d.getFullYear()}`;
+// The range calendar (2026-12-10: the only way to set a date; the fields can't be typed into).
+// It builds only the months near the screen: wheel down until the day is there, then tap it.
+const pickDay = async (page: Page, d: Date) => {
+  const cell = page.getByRole('button', { name: dayLabel(d) });
+  for (let i = 0; i < 10; i++) {
+    const bb = (await cell.count()) ? await cell.boundingBox() : null;
+    if (bb && bb.y + bb.height < 740) break;
+    await page.mouse.move(720, 500);
+    await page.mouse.wheel(0, 200);
+    await page.waitForTimeout(600);
+  }
+  await cell.click();
+  await page.waitForTimeout(500);
+};
+// Tap a date field (it opens the calendar), pick check-in then check-out, Done.
+const pickRange = async (page: Page, field: { x: number; y: number }, a: Date, b: Date) => {
+  await page.mouse.click(field.x, field.y);
+  await page.waitForTimeout(1_500);
+  await semantics(page);
+  await pickDay(page, a);
+  await pickDay(page, b);
+  await tap(page, 'Done');
 };
 const mxInstant = (date: string, hhmm: string) => Date.parse(`${date}T${hhmm}:00Z`) + MX_OFFSET_H * 3_600_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -141,7 +168,7 @@ export async function runP13(): Promise<ScenarioResult> {
       && wt!.stay_timezone === 'America/Mexico_City', `${wt!.check_in} / ${wt!.check_out} / ${wt!.stay_timezone}`);
     await page.context().close();
 
-    // ── B. Typed dates + a customised time, with the error state ──
+    // ── B. Picked dates + a customised time, with the error state ──
     page = await openDialog(true);
     await judge(page, 'empty-dialog',
       'A "New Guest Link" dialog with an empty Guest name field, EMPTY "Check-in" and "Check-out" date fields (just those words as placeholders, each with a small calendar icon), two Time fields showing 15:00 and 11:00 with clock icons, a "Add later" link-style button on the left, a "Cancel" button and a GREYED-OUT / disabled-looking "Generate Link" button. There is NO time zone field.');
@@ -149,11 +176,12 @@ export async function runP13(): Promise<ScenarioResult> {
     await page.waitForTimeout(1_200);
     await judge(page, 'time-tooltip', 'A small dark tooltip bubble near the check-in Time field that mentions times coming from the listing.');
     await type(page, DLG.name, 'QA-P13-dates');
-    await type(page, DLG.inDate, localDay(10));
-    await type(page, DLG.outDate, localDay(8)); // before check-in
+    // The calendar can't give a check-out before the check-in any more; the same day with check-out
+    // 11:00 after check-in 15:00 still can.
+    await pickRange(page, DLG.inDate, day(10), day(10));
     await judge(page, 'order-error',
       'A "New Guest Link" dialog with a RED error line reading "Check-out is before check-in." under the date rows, and a greyed-out / disabled "Generate Link" button.');
-    await type(page, DLG.outDate, localDay(12));
+    await pickRange(page, DLG.outDate, day(10), day(12));
     await type(page, DLG.outTime, '15:30');
     await judge(page, 'valid-dialog',
       'A "New Guest Link" dialog with Guest name "QA-P13-dates", both a Check-in and a Check-out date filled in, a Time next to each, NO red error text anywhere, and an enabled (solid gold) "Generate Link" button.');
@@ -193,8 +221,7 @@ export async function runP13(): Promise<ScenarioResult> {
     await judge(page, 'panel-not-set',
       'A live chat screen whose header, under the guest name, shows the property name, a dot and the AMBER/yellow words "Dates not set" (no "Chat closes" line, no "Set dates" link).');
     await tap(page, 'Dates not set');
-    await type(page, STAY_DLG.inDate, localDay(20));
-    await type(page, STAY_DLG.outDate, localDay(22));
+    await pickRange(page, STAY_DLG.inDate, day(20), day(22));
     await judge(page, 'panel-editing',
       'A small "Stay" dialog with Check-in and Check-out date fields filled in, Time fields (15:00 and 11:00), and "Cancel" and "Save dates" buttons, the Save button enabled (gold).');
     await tap(page, 'Save dates');

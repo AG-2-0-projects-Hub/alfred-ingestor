@@ -2,6 +2,9 @@ import asyncio
 import copy
 import json
 import logging
+import re
+import unicodedata
+
 import sentry_sdk
 from google import genai
 from google.genai import types
@@ -787,6 +790,10 @@ UNIVERSAL_FIELDS_SCHEMA = {
             },
         },
         "emergency_contact": {"type": "STRING"},
+        # Not a fact about the property: training's suggestion for the name
+        # guests see. Popped before the grounding guard and checked against the
+        # listing title by _clean_guest_facing_name; never stored in master_json.
+        "guest_facing_name": {"type": "STRING"},
     },
 }
 
@@ -824,6 +831,12 @@ neither exists.
 commercial_photography_allowed, smoke_alarm, co_alarm, security_camera.present, \
 weapons_on_property, dangerous_animals, accessible_spot) reflect what the sources \
 actually state; omit any that aren't addressed at all.
+- guest_facing_name: a short name (2-4 words) a guest would use for this home, \
+made only from words in the listing title, kept in the title's language (do not \
+translate). Keep what makes it recognisable (a house or building name, a street, \
+neighbourhood or landmark); drop adjectives, room counts, amenity lists, emojis \
+and punctuation. If the title has nothing that works as a name, omit it. Never \
+use the host-provided nickname for this field.
 - Output valid JSON only, no markdown fences, no commentary.
 """
 
@@ -980,6 +993,45 @@ def _verify_grounded_strings(data: dict, source_text: str, nickname: str, path: 
     return result
 
 
+def _fold(s: str) -> str:
+    """Lower-case with accents removed, so 'Río' matches 'rio'."""
+    return "".join(
+        c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c)
+    ).casefold()
+
+
+def _listing_title(scraped_markdown: str, universal: dict, nickname: str) -> str:
+    """The listing title a guest-facing name may be built from: the scraper's own
+    JSON, else the grounded universal property_name (uploads-only and pre-JSON
+    properties), but never the host's nickname."""
+    try:
+        title = (json.loads(scraped_markdown).get("property_identity") or {}).get("property_name")
+    except (json.JSONDecodeError, TypeError, AttributeError):
+        title = None
+    if isinstance(title, str) and title.strip():
+        return title
+    name = (universal.get("property_identity") or {}).get("property_name") or ""
+    return "" if _norm_grounding(name) == _norm_grounding(nickname) else name
+
+
+def _clean_guest_facing_name(suggestion, title: str) -> str:
+    """The suggested name with emojis, separators and quotes removed, or "" if it
+    isn't a short name made from the title's own words. Never truncates."""
+    if not isinstance(suggestion, str):
+        return ""
+    kept = "".join(
+        " " if c in '|•·"“”„«»‹›' or unicodedata.category(c)[0] in "SC" else c
+        for c in suggestion
+        if c not in "︎️"  # emoji variation selectors
+    )
+    name = " ".join(kept.split()).strip(" -–—,.:;!/'’‘()")
+    if not 2 <= len(name) <= 30 or len(name.split()) > 5:
+        return ""
+    words = [w for w in re.findall(r"[^\W_]+", _fold(name)) if len(w) >= 3]
+    title_words = set(re.findall(r"[^\W_]+", _fold(title)))
+    return name if words and all(w in title_words for w in words) else ""
+
+
 async def _extract_universal_fields(
     scraped_markdown: str, ingested_markdown: str, nickname: str
 ) -> dict:
@@ -1002,9 +1054,17 @@ async def _extract_universal_fields(
         ),
     )
     result = _parse_json_response(response.text)
+    # Popped first: the grounding guard only keeps literal quotes, and this name
+    # is deliberately a shortened one with its own check.
+    suggestion = result.pop("guest_facing_name", None)
     source_text = f"{scraped_markdown or ''}\n{ingested_markdown or ''}"
     result = _guard_coordinates(result, scraped_markdown or "", source_text)
     result = _verify_grounded_strings(result, source_text, nickname or "")
+    suggestion = _clean_guest_facing_name(
+        suggestion, _listing_title(scraped_markdown or "", result, nickname or "")
+    )
+    if suggestion:
+        result["_guest_facing_name_suggestion"] = suggestion
     return result
 
 

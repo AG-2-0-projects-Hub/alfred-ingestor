@@ -56,7 +56,7 @@ class AddPropertyWalkthroughPanel extends StatelessWidget {
     final (title, body) = switch (current) {
       WalkthroughScreen.url => (
           'Paste your listing URL',
-          'Nickname is optional, but the Airbnb URL is what I read the listing from — amenities, house rules, photos, all of it, automatically.',
+          'Your name for it is optional, but the Airbnb URL is what I read the listing from — amenities, house rules, photos, all of it, automatically.',
         ),
       WalkthroughScreen.upload => (
           'Upload what I should know',

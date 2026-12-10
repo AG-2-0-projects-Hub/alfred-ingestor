@@ -861,6 +861,13 @@ class AppTheme {
         titleTextStyle:
             GoogleFonts.marcellus(fontSize: 19, color: p.textPrimary),
       ),
+      // The calendar has its own shape slots and is square by default: give it
+      // the same corners as every other pop-up.
+      datePickerTheme: DatePickerThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        rangePickerShape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: p.surfaceAlt,

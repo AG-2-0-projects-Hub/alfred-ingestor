@@ -218,12 +218,13 @@ the founder-merges-manually rule, and what actually needs a manual prod redeploy
    `git -C projects/the-ingestor push origin staging` from the AG root) works
    directly, no PR needed.
 2. **Shipping to `main`** — a plain push to `main` is **rejected** (GitHub
-   branch protection requires a pull request, error `GH013`; confirmed twice,
-   2026-09-03 and 2026-09-07). Open a PR from `staging`→`main` (GitHub UI
-   "Compare & pull request", or `gh pr create` if `gh` is available — it
-   wasn't in either session that hit this) and merge it there. **The founder
-   merges these PRs manually on purpose, as their own final QA gate before
-   anything reaches real users — do not try to script or bypass this step.**
+   ruleset requires a pull request, error `GH013`). Open the PR with
+   `gh pr create` (`gh` installed in WSL at `~/.local/bin/gh`, logged in as
+   the founder's account, 2026-12-10). **Claude may merge it with
+   `gh pr merge <n> --merge`, but only after the founder's explicit "merge"
+   for that PR** (founder's change, 2026-12-10; the merge stays their final QA
+   gate, now given by word instead of by click). Full steps:
+   `MERGE_TO_MAIN_PROTOCOL.md` → Merging.
 3. Verify remote SHA matches local after pushing/merging.
 
 ---

@@ -1,7 +1,7 @@
 fastapi
 uvicorn[standard]
 firecrawl-py
-google-genai
+google-genai==3.9.0
 supabase
 httpx
 python-dotenv

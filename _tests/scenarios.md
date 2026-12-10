@@ -211,6 +211,17 @@ unautomated ones manually before a `staging → main` merge.
 - **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); not yet run on deployed staging
 - **status:** passing — deployed staging 2026-12-08 (e4a6fce, backend rev 00061)
 
+### A10. Sign-in and sign-up forms are visible to password managers
+- **id:** auth-autofill-01
+- **touches:** `frontend/lib/screens/auth_screen.dart`
+- **layer:** 2 — `_tests/runner/scenarios/a10.ts`
+- **setup:** none (QA host credentials for the final sign-in)
+- **action:** open the sign-in screen, focus the email field, read the page's `<input>` elements; switch to Sign up and read them again; sign in for real
+- **host_expected:** sign in: inputs inside a `<form>` marked `autocomplete="username"` and `"current-password"`; sign up: `"new-password"`; signing in still reaches the dashboard. The browser's "save password?" prompt itself is browser UI Playwright cannot see: founder checks it on Android Chrome and a PC.
+- **why:** founder 2026-12-10: password managers never offered to save the login (no AutofillGroup/autofillHints, so Flutter web exposed no login form).
+- **last_tested:** 2026-12-10 — FAIL on deployed staging before the fix (`e6afcf5`: `autocomplete="on"`, no password input); PASS on a local release build with the fix (`/api` proxied to staging); **PASS on deployed staging `70796da`** (sign-in username/current-password, sign-up new-password, sign-in still reaches the dashboard)
+- **status:** passing
+
 ---
 
 ## B. Ingestor (property creation)
@@ -232,7 +243,7 @@ unautomated ones manually before a `staging → main` merge.
 - **action:** upload the files to `Property_assets/{id}/user_uploads/`, `POST /api/ingest`, poll the property row until a terminal status (≤ 9 min), then soft-delete the property
 - **db_expected:** status Trained/Conflict_Pending; every `ingest_files` entry `done`; `master_json.location.country` and `.city` present; a real `property_name` (never the "Not specified" placeholder); `curated_photos` non-empty (photo-triage persistence); `hero_image/main.jpg` exists in storage (even when the model omits `media.thumbnail_url`); `scraped_markdown.meta.data_completeness` ∈ High/Medium/Low; `scrape_retry` empty; **(2026-11-12)** `GET /api/properties/{id}/stay-defaults` for the new listing returns the Mexico City zone from the listing itself (never the browser fallback) and both check-in/out times (14:00 / 11:00)
 - **covers:** the 2026-09-28 structured-JSON scraper, `UNIVERSAL_FIELDS` extraction, the Phase 2 worker rewrite (happy path), photo-triage persistence, the official-name fallback, and the Gemini model pin (a retired model fails every file)
-- **last_tested:** 2026-10-01 (automated, real staging)
+- **last_tested:** 2026-12-10 (automated, real staging, scraper rev 00014: PASS 82 s); first 2026-10-01
 - **status:** passing — first run found the hero-image/completeness bugs (fixed the same day, see `lessons.md` 2026-10-01); re-run PASS in 188 s after the fix was deployed.
 
 ### B2. Re-ingest same URL deduplicates property
@@ -317,6 +328,7 @@ unautomated ones manually before a `staging → main` merge.
 - **action:** `POST https://alfred-scraper-staging-798387479883.europe-west3.run.app/scrape` with body `{"url": "<test_url>"}` (was Render `scraper-staging-bn7w.onrender.com` — the staging scraper moved to Cloud Run on 2026-07-16)
 - **db_expected:** HTTP 200, response body has `{"status": "success", "data": "<non-empty structured markdown>"}`
 - **resilience (`01033c1`, 2026-07-16):** the Gemini structuring call now goes through a local `_generate_with_retry` (429-only, jittered ~0.5/1/2s), so a transient Vertex dynamic-shared-quota 429 no longer fails the ingest outright. This was the one raw `generate_content` in the repo with no retry.
+- **photo-check time limit (`2a544e1`, 2026-12-10):** phase 1 and phase 2 photo calls each stop at 45 s (thread + SDK request timeout); on a stall `/scrape` still returns 200 with no curated photos and the backend keeps the earlier photos; the fast path is unchanged. Offline check: `_tests/scraper_photo_cap.py` (fails on the old code). `google-genai` pinned to 3.9.0. Staging: B1 PASS 82 s on scraper rev 00014 (p1 7.7 s, p2 10.4 s, 8 curated).
 - **why this is in the matrix:** regression guardrail for the 2026-06-02 incident (BUG-006: Gemini preview model `gemini-3-flash-preview` was retired, scraper crashed on every call). Any future preview-model retirement or model name change shows up here before it breaks the whole ingest flow.
 - **last_tested:** 2026-06-08 (200 + markdown on Render); 429-retry code-verified 2026-07-16 (deploy-to-test on Cloud Run staging rev 00002)
 - **status:** passing
@@ -952,6 +964,17 @@ unautomated ones manually before a `staging → main` merge.
 - **last_tested:** 2026-12-03, rev `alfred-backend-staging-00057-gwq`, 2 of 2 runs PASS (EN "by 10:30 AM on Tuesday, December 8", after the edit "by 1:00 PM", ES "martes 8 de diciembre … 10:30 AM", dateless guest "Check-out time is at 11:00 AM" and never given a date, early check-in -> `host_approval_required_early_checkin`). G7 + G8 replayed PASS on the same rev.
 - **status:** passing
 
+### G10. The name guests see: Trained popup, guest link, welcome, web chat, Alfred, Edit Property
+- **id:** guest-facing-name-01
+- **touches:** `backend/routers/guest_auth.py` (`_resolve_identity`), `backend/routers/messages.py` (`_slugify`, `create_guest`, `home_name` to both passes), `backend/services/gemini_messenger.py` (`_home_name_section`), `backend/services/gemini_merge_resolve.py` + `backend/routers/merge_resolve.py` (the suggestion), `frontend/lib/widgets/training_result_dialogs.dart`, `frontend/lib/screens/edit_property_screen.dart`, `frontend/lib/utils/guest_name.dart`
+- **layer:** 2 (UI + backend API + real Gemini, deployed staging backend — `_tests/runner/scenarios/g10.ts`; offline part `_tests/guest_facing_name.py`)
+- **setup:** migration `2026-12-10_property_guest_facing_name.sql` applied. Uses the QA property, restores its status and name.
+- **action:** seed a suggested name, move the property Merging → Trained; in the popup press Change and save an accented name; make a guest link; open the web chat and ask what the home is called; empty the field in Edit Property
+- **expected:** (1) popup says "Guests will see your home as: <name>"; "Create guest link" is disabled while editing. (2) the code is the name without accents. (3) welcome, chat header and Alfred's reply use the name. (4) emptied → stored as '', guests get the listing title again.
+- **why:** guests saw the long Airbnb title, and the guest link code carried the host's own nickname (accented ones broke the WhatsApp match).
+- **last_tested:** 2026-12-10, deployed staging (frontend `2855d4c`, backend `alfred-backend-staging-00066-bfd`): PASS dark and light, all 16 checks. Earlier the same day: local release build against deployed staging backend `alfred-backend-staging-00066-bfd`: PASS dark and light (popup, link code `casa-cabana-qa`, welcome, header, Alfred "This home is named Casa Cabaña QA", Edit Property, emptied name). Re-run on the deployed staging frontend after the commit.
+- **status:** passing
+
 ---
 
 ## H. Push notifications (web only)
@@ -1515,7 +1538,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **touches:** `frontend/lib/widgets/guest_stay_fields.dart`, `frontend/lib/widgets/guest_stay_panel.dart`, `frontend/lib/widgets/generate_guest_link_dialog.dart`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/services/api_client.dart` (`getJson`, 422 detail), `backend/services/stay.py`, `backend/routers/messages.py`
 - **layer:** 2 (Playwright + REST ground truth — `_tests/runner/scenarios/p13.ts`)
 - **setup:** the QA host's trained staging property (Mexico City, 14:00 / 11:00); stray `Test walkthrough` / `QA-P13-*` guests of earlier runs are swept first; every guest it creates is resolved + archived in `finally`
-- **action:** (A) first-ever link (walkthrough) → Generate; (B) walkthrough already seen → dialog with empty dates and listing times, hover a time field, type dates, a check-out before check-in, fix it, change the check-out time, Generate; (C) "Add later"; (D) alert-link screen: "dates not set" → Set dates → type → Save; (F) dashboard live-chat dialog; (E) move the stay into the past and reload
+- **action:** (A) first-ever link (walkthrough) → Generate; (B) walkthrough already seen → dialog with empty dates and listing times, hover a time field, pick dates in the calendar (same day, so check-out 11:00 is before check-in 15:00), fix it, change the check-out time, Generate; (C) "Add later"; (D) alert-link screen: "dates not set" → Set dates → type → Save; (F) dashboard live-chat dialog; (E) move the stay into the past and reload
 - **host_expected:** no time zone field; times pre-filled from the listing; dates empty at first; Generate greyed out until both dates are valid; the error line "Check-out is before check-in."; a dark hover tooltip on the time field; the guests row holds the EXACT UTC instants (listing zone, REST), "Add later" = no zone and ~7 d provisional end; the header's quiet line (property · dates) shows amber "Dates not set" → tap → Stay editor → quiet dates like "12–14 Dec" (no arrow, no times, no "Chat closes", no calendar icon), and red "Stay ended" after the cutoff, in both live-chat screens (B3c: no more Stay block or "Edit" link; the closing rule is in the walkthrough tip and a hover on the dates)
 - **not covered:** the mobile bottom-sheet copy of the Stay block (the 390 px dialog was checked by screenshot on 2026-11-12, the sheet was not reached), dark theme, a non-Mexico listing
 - **last_tested:** 2026-12-09 — PASS (190 s) on a LOCAL release build after B3c (header = guest, then property · dates; "Dates not set" / dates are the tap target). The vision judge was rate-limited (429), so it ran with `JUDGE_MANUAL`: the header screenshots (amber "Dates not set", red "Stay ended", quiet dates) were read by eye and match; the rest were not re-read this time. Before: 2026-12-04 PASS (207 s local), 2026-11-12 PASS.
@@ -1526,7 +1549,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **touches:** `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/widgets/guest_stay_panel.dart`, `frontend/lib/widgets/guest_stay_fields.dart`, `frontend/lib/widgets/generate_guest_link_dialog.dart`
 - **layer:** 2 (Playwright + REST ground truth — `_tests/runner/scenarios/p14.ts`; buttons and calendar days are found through Flutter's semantics tree)
 - **setup:** the QA host's trained staging property; three guests made over the API (`QA-P14-set` with dates, `QA-P14-later` without, `QA-P14-esc` with a real emergency message → intervene + escalation); stray `QA-P14-*` guests swept first; everything resolved + archived in `finally`
-- **action:** `/chat-live` at 1440 px then 400 px: autopilot → click Intervene → escalated → click Autopilot (needs attention) → dates not set; stay moved to the past (both widths, plus the phone link sheet); stay moved to next month → Edit → Stay dialog → check-in calendar → tap the 20th, then the 23rd → Done → Save dates; dashboard → + Guest → type dates → calendar → 14th → 16th → Generate Link → Open Host Chat → Intervene, at 1440 px then 400 px
+- **action:** `/chat-live` at 1440 px then 400 px: autopilot → click Intervene → escalated → click Autopilot (needs attention) → dates not set; stay moved to the past (both widths, plus the phone link sheet); stay moved to next month → Edit → Stay dialog → check-in calendar → tap the 20th, then the 23rd → Done → Save dates; dashboard → + Guest → calendar → 14th → 16th → Generate Link → Open Host Chat → Intervene, at 1440 px then 400 px
 - **host_expected:** the "Reply to guest…" box + send button sits under the conversation and is fully visible in every Intervene/escalated state at both widths (never in the side panel); no reply box in Autopilot; on a phone the conversation is full width (no 320 px side panel) with guest links behind the link icon; the header shows the guest, then one quiet line "property · dates" (quiet dates, amber "Dates not set", red "Stay ended"; on a phone the property name is cut with "…" before the dates are); the range calendar is a dialog-sized window on desktop with the stay's days highlighted as a band; the mode clicks and both picked ranges are stored exactly (REST)
 - **not covered:** dark theme; the range calendar at phone width (full-screen by design, not screenshotted); the Host Chat walkthrough steps 3-9 (P13 (A) covers steps 1-2)
 - **last_tested:** 2026-12-09 — PASS (268 s) on a LOCAL release build after B3c (header = guest, then property · dates; phone header wraps nothing, the property name is cut with "…"). Judge rate-limited (429), so it ran with `JUDGE_MANUAL`: the phone "Stay ended" header and the popup header screenshots were read by eye and match; the others were not re-read this time. Before: 2026-12-04 PASS (238 s).
@@ -1620,7 +1643,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **layer:** 2 (Playwright — `_tests/runner/scenarios/t4.ts`; staging backend, throwaway guest; one check uses the Qwen vision judge)
 - **setup:** QA host, throwaway guest on staging
 - **action:** open the guest link form, make a link, open the live chat as popup and as full page at desktop and phone width; press each Copy with the clipboard allowed, then with it blocked
-- **host_expected:** the Guest Links block lists "Guest chat web link" (and WhatsApp / Telegram when set up), each with one Copy button, in the side panel (popup, page) or a sheet on a phone; the clipboard holds the exact link; with the clipboard blocked the link is shown to select by hand; "Copy guest link" is gold after a link is made; there is no row for the host's own link
+- **host_expected:** the Guest Links block lists "Guest chat web link" (and WhatsApp / Telegram when set up), each with one Copy button, in the side panel (popup, page) or a sheet on a phone; the clipboard holds the exact link; with the clipboard blocked the link is shown to select by hand; after a link is made the Copy buttons are gold and there is no separate "Copy guest link" button (2026-12-10); there is no row for the host's own link
 - **not covered:** a real WhatsApp / Telegram message with the copied link, a real phone
 - **status:** passing on staging 2026-12-09 (`4eca3a3`, 125 s; the blocked-clipboard check ran with JUDGE_MANUAL because OpenRouter was 429, screenshot checked by eye and matches; rerun with the judge when it recovers)
 
@@ -1634,6 +1657,17 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **b3c additions (2026-12-09):** on a phone (under 600 px) the box is ONE row — 84 px or less in every phone look (54 px on the full page, 70 px in the popup), the emergency keeps its red edge on that row, and on desktop it stays the tall box (100 px or more); the "Mode" caption stays
 - **not covered:** the amber bubbles after Mark Resolved (C17, handled separately), a real phone
 - **status:** passing on staging 2026-12-09 (`14d7057`)
+
+### T6. New Guest Link on a phone keyboard, tap-to-open calendar, gold Copy buttons only
+- **id:** guest-link-dialog-01
+- **touches:** `frontend/lib/widgets/generate_guest_link_dialog.dart`, `frontend/lib/widgets/guest_links.dart`, `frontend/lib/widgets/guest_stay_fields.dart`, `frontend/lib/widgets/guest_stay_panel.dart`, `frontend/lib/theme/app_theme.dart` (`datePickerTheme`)
+- **layer:** 2 (Playwright + REST ground truth — `_tests/runner/scenarios/t6.ts`; `T6_THEME=dark` for dark)
+- **setup:** QA host and its trained staging property; every guest it makes is resolved + archived
+- **action:** phone (touch, 390 wide): open the form, shrink the height to 508 and 420 (keyboard), tap each date field, try typing, pick a range, Generate; desktop: open the calendar, Add later; then the live chat and its Stay editor at both widths
+- **host_expected:** with the keyboard open no button covers a field; tapping a date field opens the calendar and nothing can be typed into it; the calendar has rounded corners; "Links ready" has no big "Copy guest link" button, its Copy buttons are gold and copy the right link; the live chat's Copy buttons stay outlined; the Stay editor opens the same calendar from its fields
+- **not covered:** a real phone keyboard (the viewport is shrunk), the time picker, how it looks (founder's eyes)
+- **last_tested:** 2026-12-10, deployed staging (frontend `e6afcf5`, backend `alfred-backend-staging-00066-bfd`): PASS light and dark
+- **status:** passing
 
 ---
 
@@ -1813,6 +1847,9 @@ sections above, then delete the row.
 
 | Date | Commit(s) | Flow | What to assert | Group with |
 |---|---|---|---|---|
+
+> **PROMOTED 2026-12-10 — the queue was cleared before the `staging → main` merge of 2026-12-10.** 1 row: scraper photo-check 45 s time limit (`2a544e1`) → **B0** (new resilience bullet; B1's staging run of 82 s on scraper rev 00014 is recorded there).
+
 > **PROMOTED 2026-12-09 — the queue was cleared before the `staging → main` merge of 2026-12-09.** 16 rows grouped by flow: Knowledge tab → **B18** (+ B14, B15, R9, L7 replayed); Train Now merge-parse/speed/scraper timing → **B1** (extended, passing on staging); Realtime tables → **C16**; emergency/gas wording → **C15** (+C14); P0 batch → **D10, C13, A9**; guest booking in the Brain + English-line welcome → **G9, C12, L2, O1**; live-chat layout → **P14, P13**; host alert naming the guest + Brevo email → **P16** (new, offline-verified + founder-received); web push → **P15** (existing, frontend switch) + **H2** (new, backend + real phone, pending live check on prod); landing shell + privacy notice → **L1**. Prod migrations for this merge applied 2026-12-09 (column hashes match staging); H2 stays `pending` until a real phone alert is seen on prod.
 
 > **PROMOTED 2026-10-01 — the queue was cleared before the `staging → main` merge of 2026-10-01.** All 42 rows were grouped by flow: Train Now E2E (scraper JSON rewrite, UNIVERSAL_FIELDS, photo triage, official-name fallback, model swaps) → **B1** (now automated); worker rewrite / stuck-run recovery / dropped connection / polling backstop / offline retry → **R1**; completion popups, wait-dialog and stacked-popup fixes → **R2**; scrape failsafe ×3 → **R3**; ghost-property recovery → **R4**; Submit Resolutions on prod → **R5**; audio silence → **R6**; Generate Link guards → **R7**; retrain trigger → **R8**; Dev/User split + walkthrough Parts A/B/C, replay toggle, Step 0, seen-state → **R9** (+ **D6**); Sentry → **R10**; WhatsApp prod go-live → **O1–O6** (already prod-verified). Exempt, dropped: training-tips tiers, popup/panel copy, guide.html screenshots (QUEUE item). Statuses in **R** are honest — `partial`/`pending` where no clean end-to-end pass is on record.

@@ -425,6 +425,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       _enqueueResultDialog(() => showTrainedResultDialog(
             context,
             name,
+            propertyId: id,
             onDismiss: () => Navigator.of(context, rootNavigator: true)
                 .popUntil((r) => r.isFirst),
             onCreateGuestLink: () => _createGuestLinkFrom(row),
@@ -492,6 +493,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         _enqueueResultDialog(() => showTrainedResultDialog(
               context,
               name,
+              propertyId: id,
               caveat: _scrapeRetryCaveatFor(row['scrape_retry']),
               onDismiss: () => Navigator.of(context, rootNavigator: true)
                   .popUntil((r) => r.isFirst),

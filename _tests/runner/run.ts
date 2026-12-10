@@ -13,6 +13,7 @@ import { runG5 } from './scenarios/g5.ts';
 import { runG7 } from './scenarios/g7.ts';
 import { runG8 } from './scenarios/g8.ts';
 import { runG9 } from './scenarios/g9.ts';
+import { runG10 } from './scenarios/g10.ts';
 // Layer 2
 import { runA2 } from './scenarios/a2.ts';
 import { runA3 } from './scenarios/a3.ts';
@@ -46,6 +47,8 @@ import { runT2 } from './scenarios/t2.ts';
 import { runT3 } from './scenarios/t3.ts';
 import { runT4 } from './scenarios/t4.ts';
 import { runT5 } from './scenarios/t5.ts';
+import { runT6 } from './scenarios/t6.ts';
+import { runA10 } from './scenarios/a10.ts';
 
 export type ScenarioResult = {
   id: string;
@@ -125,6 +128,8 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runA2,
     runA3,
     runA4,
+    // Layer 2 — sign-in/sign-up fields visible to password managers (autofill inputs in a form)
+    runA10,
     // Layer 2 — 12 h inactivity sign-out; /host-panel removed
     runA9,
     // Layer 2 — host endpoints require host auth + ownership (backend API, deployed staging)
@@ -135,6 +140,8 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runG8,
     // Layer 2 — Alfred answers check-in/out from the guest's own booking (backend API + Gemini, deployed staging)
     runG9,
+    // Layer 2 — the name guests see: Trained popup, link code, welcome, web chat, Alfred, Edit Property
+    runG10,
     // Layer 3 — core Train Now end-to-end (backend, real deployed staging)
     runB1,
     // Layer 2 — ingest error paths
@@ -189,6 +196,8 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runT4,
     // Layer 2 — Open issue box: plain words, red for emergencies, reply box visible, Mark as Resolved
     runT5,
+    // Layer 2 — New Guest Link: phone keyboard, tap-to-open calendar, rounded corners, gold Copy
+    runT6,
     // Layer 2 — first-login onboarding
     runQ1,
     // Layer 2 — landing waitlist form (static page + Supabase function, staging)

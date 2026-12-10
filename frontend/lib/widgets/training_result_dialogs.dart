@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
+import '../utils/guest_name.dart';
 import 'glass_panel.dart';
 
 // Shared "training finished" result popups -- extracted from
@@ -21,7 +22,12 @@ Future<void> showTrainedResultDialog(
   // The gold "Create guest link" button: closes this dialog, then runs this.
   // Null hides the button and "Back to Dashboard" stays the gold one.
   VoidCallback? onCreateGuestLink,
+  // Shows "Guests will see your home as: <name> Change". Null hides it.
+  String? propertyId,
 }) async {
+  // True while the name editor is open: the footer buttons wait for it, so a
+  // typed name cannot be left behind by pressing "Create guest link".
+  final editingName = ValueNotifier(false);
   await showDialog<void>(
     context: context,
     useRootNavigator: true,
@@ -46,7 +52,9 @@ Future<void> showTrainedResultDialog(
           // Light sheen over the opaque dialog backing above (see Dialog).
           tint: context.palette.glassTintStrong,
           padding: const EdgeInsets.fromLTRB(28, 32, 28, 20),
-          child: Column(
+          // Scrolls when the phone keyboard is up under the name editor.
+          child: SingleChildScrollView(
+              child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
@@ -104,43 +112,202 @@ Future<void> showTrainedResultDialog(
                   ),
                 ),
               ],
+              if (propertyId != null)
+                _GuestNameBlock(propertyId: propertyId, editing: editingName),
               const SizedBox(height: 24),
               Center(
-                child: onCreateGuestLink == null
-                    ? FilledButton(
-                        onPressed: () {
-                          Navigator.of(ctx).pop();
-                          onDismiss?.call();
-                        },
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: editingName,
+                  builder: (_, editing, __) {
+                    final back = editing
+                        ? null
+                        : () {
+                            Navigator.of(ctx).pop();
+                            onDismiss?.call();
+                          };
+                    if (onCreateGuestLink == null) {
+                      return FilledButton(
+                        onPressed: back,
                         child: const Text('Back to Dashboard'),
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          FilledButton(
-                            onPressed: () {
-                              Navigator.of(ctx).pop();
-                              onCreateGuestLink();
-                            },
-                            child: const Text('Create guest link'),
-                          ),
-                          const SizedBox(height: 4),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.of(ctx).pop();
-                              onDismiss?.call();
-                            },
-                            child: const Text('Back to Dashboard'),
-                          ),
-                        ],
-                      ),
+                      );
+                    }
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FilledButton(
+                          onPressed: editing
+                              ? null
+                              : () {
+                                  Navigator.of(ctx).pop();
+                                  onCreateGuestLink();
+                                },
+                          child: const Text('Create guest link'),
+                        ),
+                        const SizedBox(height: 4),
+                        TextButton(
+                          onPressed: back,
+                          child: const Text('Back to Dashboard'),
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ],
-          ),
+          )),
         ),
       ),
     ),
   );
+}
+
+/// The Trained popup's "Guests will see your home as" box. Shows nothing while
+/// loading, or if the property cannot be read (the popup is then as before).
+class _GuestNameBlock extends StatefulWidget {
+  const _GuestNameBlock({required this.propertyId, required this.editing});
+  final String propertyId;
+  final ValueNotifier<bool> editing;
+
+  @override
+  State<_GuestNameBlock> createState() => _GuestNameBlockState();
+}
+
+class _GuestNameBlockState extends State<_GuestNameBlock> {
+  final _controller = TextEditingController();
+  String? _saved;
+  String? _fallback; // null until loaded
+  bool _saving = false;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    loadGuestName(widget.propertyId).then((value) {
+      if (!mounted || value == null) return;
+      setState(() {
+        _saved = value.saved;
+        _fallback = value.fallback;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _setEditing(bool editing) => setState(() {
+        _failed = false;
+        widget.editing.value = editing;
+      });
+
+  Future<void> _save() async {
+    final name = cleanGuestName(_controller.text);
+    // Unchanged: just close. Writing '' over "never set" would stop a later
+    // training from suggesting a name.
+    if (name == (_saved ?? '')) return _setEditing(false);
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    final ok = await saveGuestName(widget.propertyId, name);
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _failed = !ok;
+      if (ok) _saved = name;
+    });
+    if (ok) _setEditing(false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = _fallback;
+    if (fallback == null) return const SizedBox.shrink();
+    final shown = guestNameShown(_saved, fallback);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 18),
+      padding: widget.editing.value
+          ? const EdgeInsets.all(14)
+          : const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: context.palette.primaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: widget.editing.value
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _controller,
+                  autofocus: true,
+                  enabled: !_saving,
+                  maxLength: kGuestNameMaxLength,
+                  decoration: const InputDecoration(
+                      labelText: 'Name guests see', counterText: ''),
+                  onSubmitted: (_) => _save(),
+                ),
+                if (_failed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      kGuestNameSaveError,
+                      style: GoogleFonts.manrope(
+                          fontSize: 12, color: context.palette.danger),
+                    ),
+                  ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: _saving ? null : () => _setEditing(false),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 6),
+                    OutlinedButton(
+                      onPressed: _saving ? null : _save,
+                      child: Text(_saving ? 'Saving…' : 'Save'),
+                    ),
+                  ],
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Guests will see your home as:',
+                        style: GoogleFonts.manrope(
+                            fontSize: 12, color: context.palette.textSecondary),
+                      ),
+                      Text(
+                        shown.isEmpty ? 'No name yet' : shown,
+                        style: GoogleFonts.manrope(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: context.palette.textPrimary),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: () {
+                    _controller.text = _saved ?? '';
+                    _setEditing(true);
+                  },
+                  child: const Text('Change'),
+                ),
+              ],
+            ),
+    );
+  }
 }
 
 Future<void> showConflictResultDialog(

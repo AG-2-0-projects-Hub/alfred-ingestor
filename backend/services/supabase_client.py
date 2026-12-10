@@ -501,6 +501,24 @@ def save_merge_result(
     return bool(result.data)
 
 
+def set_guest_facing_name_if_unset(
+    property_id: str, name: str, expected_run_id: str | None = None
+) -> None:
+    """Store training's suggested guest-facing name only while the column is
+    NULL: a name the host saved, or '' (they emptied it), is never overwritten.
+    expected_run_id fences it like save_merge_result, so a stopped run leaves
+    no name behind."""
+    query = (
+        get_client().table("properties")
+        .update({"guest_facing_name": name})
+        .eq("id", property_id)
+        .is_("guest_facing_name", "null")
+    )
+    if expected_run_id is not None:
+        query = query.eq("ingest_run_id", expected_run_id)
+    query.execute()
+
+
 def get_property_for_resolve(property_id: str) -> dict | None:
     """Fetch fields needed by the resolve endpoint."""
     client = get_client()
@@ -661,7 +679,7 @@ def get_property_for_chat(property_id: str) -> dict | None:
     result = (
         client.table("properties")
         .select("id, owner_id, master_json, name, learned_knowledge, deleted_at, "
-                "welcome_also_english")
+                "welcome_also_english, guest_facing_name")
         .eq("id", property_id)
         .maybe_single()
         .execute()

@@ -795,6 +795,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     await showTrainedResultDialog(
       context,
       propertyName,
+      propertyId: _resolvedPropertyId ?? _propertyId,
       caveat: caveat,
       onDismiss: () {
         if (mounted) Navigator.of(context).pop();
@@ -1229,7 +1230,11 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
                       TextField(
                         controller: _nicknameController,
                         decoration: const InputDecoration(
-                          labelText: 'Nickname (Optional)',
+                          // Shrinks rather than cutting the words off on a phone.
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('Your name for it (only you see this)'),
+                          ),
                           hintText: 'e.g. Beach House Malibu',
                           border: OutlineInputBorder(),
                         ),

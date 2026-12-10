@@ -25,6 +25,7 @@ calls this).
 
 import asyncio
 import json
+import logging
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 
@@ -32,6 +33,7 @@ from services import supabase_client
 from services import gemini_merge_resolve
 from routers.messages import _require_property_owner
 
+log = logging.getLogger(__name__)
 router = APIRouter()
 
 _POST_MERGE_STATUSES = {"Merged", "Conflict_Pending", "Trained", "Fully_Trained"}
@@ -82,6 +84,19 @@ async def run_merge_and_save(
     result = await gemini_merge_resolve.run_merger(
         scraped, ingested, prop.get("name") or "", prop.get("curated_photos")
     )
+
+    # Training's suggested guest-facing name is its own column, not part of
+    # master_json. Written before the status flips so the Trained popup, which
+    # that flip opens, can already show it. Never worth failing a training for.
+    suggestion = result.pop("_guest_facing_name_suggestion", None)
+    if suggestion:
+        try:
+            await asyncio.to_thread(
+                supabase_client.set_guest_facing_name_if_unset,
+                property_id, suggestion, expected_run_id,
+            )
+        except Exception as exc:
+            log.warning("guest-facing name suggestion not saved for %s: %s", property_id, exc)
 
     has_conflicts = result.get("_conflicts_summary", {}).get("_has_conflicts", False)
     new_status = "Conflict_Pending" if has_conflicts else "Merged"

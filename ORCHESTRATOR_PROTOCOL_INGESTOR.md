@@ -23,7 +23,19 @@ checks this.
   (`_tests/runner/lib/local-serve.ts`).
 - **Backend offline checks:** `_tests/*.py` style, using `backend/venv/bin/python`.
 - **Replay:** every scenario whose `touches:` overlaps the changed files. App-wide changes (theme) replay all UI scenarios.
-- **Screenshots:** 1280 and ~400 wide, dark and light, every changed state.
+- **Screenshots:** 2 per changed screen/state: phone (~400) LIGHT + desktop (1280) DARK, after only (a "before"
+  shot only when it is the reproduction). The full 1280/400 x dark/light set only for theme or colour changes.
+  Read each image once; don't re-open shots already described in the report.
+
+## Token budget (founder, 2026-12-10: "the sessions are using waaay too many tokens")
+Step sessions grew expensive from screenshot reads, whole-file reads and long-running contexts. So:
+- **Handoffs cite line ranges**, not whole files; step sessions read those ranges and grep outward, and never
+  read a file over ~400 lines in full unless they must.
+- **Small fixes stay in the main session** (one or two files, no new UI decision); no step session, no handoff.
+- **Preview artifact only for a real look decision** (new layout, colour, wording the founder must pick). Behaviour
+  fixes skip it. When needed: Today/A/B per section in phone light + desktop dark only (not all four views).
+- **Phase 1 for small or clear fixes is a short message**, not a plan file; plan files are for multi-file work.
+- Command output: pipe long logs through `tail`/`grep`; never paste whole build or test logs into context.
 
 ## Main session: deploy and verify
 - **Backend (staging):** `wsl bash -l /home/santoskoy/AG_master_files/projects/the-ingestor/_scripts/deploy_staging_backend.sh deploy`,
@@ -36,6 +48,8 @@ checks this.
 - **Running chosen scenarios:** `run.ts` has no single-scenario mode. Use a temporary runner that imports the
   scenario's `runX`, and delete it afterwards.
 - **After passing on deployed staging:** set the `scenarios.md` rows to `passing` with the commit and revision.
+- **Merging to main (overrides the base protocol's "founder merges", 2026-12-10):** the main session opens the
+  PR and merges it with `gh`, only after the founder's explicit "merge" for that PR (`MERGE_TO_MAIN_PROTOCOL.md`).
 - **PROD:** never inside the loop. Prod migrations, keys and deploys happen only on the founder's explicit "go" at
   the staging → main merge (`MERGE_TO_MAIN_PROTOCOL.md`).
 

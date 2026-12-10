@@ -29,8 +29,7 @@ const MX_OFFSET_H = 6; // Mexico City is UTC-6 all year since 2022
 // New Guest Link dialog at 1440x900, measured on a real screenshot (2026-12-04).
 const DLG = {
   name: { x: 720, y: 400 },
-  inDate: { x: 640, y: 453 }, inDateIcon: { x: 760, y: 453 },
-  outDate: { x: 640, y: 501 },
+  inDateIcon: { x: 760, y: 453 },
 };
 
 const ymd = (d: Date) =>
@@ -68,12 +67,24 @@ const tapCheckInCalendar = async (page: Page) => {
   await page.mouse.click(boxes[0].x, boxes[0].y);
   await page.waitForTimeout(1_500);
 };
+// The range calendar (2026-12-10: the only way to set a date; the fields can't be typed into).
+// It builds only the months near the screen: wheel down until the day is there, then tap it.
+const pickDay = async (page: Page, d: Date) => {
+  const cell = page.getByRole('button', { name: dayLabel(d) });
+  for (let i = 0; i < 10; i++) {
+    const bb = (await cell.count()) ? await cell.boundingBox() : null;
+    if (bb && bb.y + bb.height < 740) break;
+    await page.mouse.move(720, 500);
+    await page.mouse.wheel(0, 200);
+    await page.waitForTimeout(600);
+  }
+  await cell.click();
+  await page.waitForTimeout(500);
+};
 // Tap check-in, then check-out in the range calendar, then "Done".
 const pickRange = async (page: Page, a: Date, b: Date) => {
-  for (const d of [a, b]) {
-    await page.getByRole('button', { name: dayLabel(d) }).click();
-    await page.waitForTimeout(500);
-  }
+  await pickDay(page, a);
+  await pickDay(page, b);
   await tap(page, 'Done');
 };
 
@@ -264,13 +275,6 @@ export async function runP14(): Promise<ScenarioResult> {
     await semantics(page);
     await page.mouse.click(DLG.name.x, DLG.name.y);
     await page.keyboard.type('QA-P14-popup', { delay: 25 });
-    // Typed dates first (next month 5 -> 7), so the calendar opens on next month; then re-pick there.
-    // (coordinates: the dashboard behind this dialog also has unlabelled buttons in the semantics tree)
-    await page.mouse.click(DLG.inDate.x, DLG.inDate.y);
-    await page.keyboard.type(ymd(nextMonth(5)), { delay: 25 });
-    await page.mouse.click(DLG.outDate.x, DLG.outDate.y);
-    await page.keyboard.type(ymd(nextMonth(7)), { delay: 25 });
-    await page.waitForTimeout(500);
     await page.mouse.click(DLG.inDateIcon.x, DLG.inDateIcon.y);
     await page.waitForTimeout(1_500);
     await pickRange(page, nextMonth(14), nextMonth(16));
