@@ -24,6 +24,9 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 - [ ] 🟡 **Merge step never gets the nickname** (found 2026-12-10): `get_property_for_merge` doesn't select
       `name`, so the ingest worker's merge runs without it (grounding/nickname guards get "").
       touches: `backend/services/supabase_client.py`, `backend/routers/ingest_worker.py`
+- [ ] 🟡 **T2 "writing dots show while Alfred is active" (dark) fails** (2026-12-10): also fails on deployed
+      staging without the guest-link changes; guess: the 30 s purple window ends before the check reads it.
+      touches: `_tests/runner/scenarios/t2.ts`
 - [ ] 🟡 **C15 test regex too wide** (2026-12-10): a reply "You can also contact the guardhouse at …" counted
       as a claim; flaked once, passed on rerun.
       touches: `_tests/runner/scenarios/c15.ts`

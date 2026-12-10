@@ -219,24 +219,6 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
     }
   }
 
-  // The gold "Copy guest link" on the Links ready step: copies the web link.
-  bool _copiedMain = false;
-  bool _copyFailed = false;
-
-  Future<void> _copyMain() async {
-    final ok = await copyText(_result!['guest_chat_url'] as String);
-    if (!mounted) return;
-    setState(() {
-      _copiedMain = ok;
-      _copyFailed = !ok;
-    });
-    if (ok) {
-      Future.delayed(const Duration(seconds: 3), () {
-        if (mounted) setState(() => _copiedMain = false);
-      });
-    }
-  }
-
   void _openHostChat() {
     final bookingId = _result!['booking_id'] as String;
     final propertyId = widget.property['id'] as String;
@@ -283,14 +265,22 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
         ),
       );
       // Desktop: Add later on the left, Cancel + Generate on the right.
-      // Mobile: stacked, Generate first.
+      // Mobile: Generate full width, Cancel and Add later share one row, so
+      // the form keeps its room while the keyboard is open.
       return [
         SizedBox(
           width: double.infinity,
           child: isMobile
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [generate, addLater, cancel])
+                  children: [
+                      generate,
+                      const SizedBox(height: 4),
+                      Row(children: [
+                        Expanded(child: cancel),
+                        Expanded(child: addLater),
+                      ]),
+                    ])
               : Row(children: [
                   addLater,
                   const Spacer(),
@@ -301,25 +291,21 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
         ),
       ];
     }
-    // One gold button: copy what the host came here for. Open Host Chat stays
-    // a text button; Done is the quiet way out.
+    // The gold buttons are the Copy buttons in the content. Open Host Chat
+    // stays a text button; Done is the quiet way out.
     return [
-          WalkthroughHighlight(
-            active: _wtActive,
-            child: TextButton(
-              onPressed: _openHostChat,
-              child: const Text('Open Host Chat'),
-            ),
-          ),
-          OutlinedButton(
-            onPressed: _wtActive ? null : () => Navigator.of(context).pop(),
-            child: const Text('Done'),
-          ),
-          FilledButton(
-            onPressed: (_wtActive || _copiedMain) ? null : _copyMain,
-            child: Text(_copiedMain ? 'Copied!' : 'Copy guest link'),
-          ),
-        ];
+      WalkthroughHighlight(
+        active: _wtActive,
+        child: TextButton(
+          onPressed: _openHostChat,
+          child: const Text('Open Host Chat'),
+        ),
+      ),
+      OutlinedButton(
+        onPressed: _wtActive ? null : () => Navigator.of(context).pop(),
+        child: const Text('Done'),
+      ),
+    ];
   }
 
   String get _titleText => _result != null
@@ -354,6 +340,9 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
           isMobile ? 14 : 16, 8, isMobile ? 14 : 16, isMobile ? 14 : 12),
       actionsOverflowDirection: VerticalDirection.up,
       actionsOverflowButtonSpacing: isMobile ? 8 : null,
+      // With the phone keyboard open the form is taller than the room left:
+      // let it scroll, or the buttons are painted over the fields.
+      scrollable: true,
       title: Text(_titleText),
       content: content,
       actions: _actions(isMobile),
@@ -404,8 +393,8 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
             webUrl: guestUrl,
             whatsappUrl: whatsappUrl,
             telegramUrl: telegramUrl,
+            gold: true,
           ),
-          if (_copyFailed) ManualCopy(guestUrl),
         ],
       ),
     );

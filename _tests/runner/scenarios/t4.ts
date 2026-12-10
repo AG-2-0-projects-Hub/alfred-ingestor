@@ -13,7 +13,8 @@ import type { ScenarioResult } from '../run.ts';
 //   - Copy puts the right link on the clipboard (web link, wa.me link with the booking in its
 //     message, t.me link with ?start=);
 //   - a browser that blocks the clipboard gets the link as selectable text instead of "Copied!";
-//   - "Links ready" has no host-link row, a gold "Copy guest link", and "Open Host Chat" stays.
+//   - "Links ready" has no host-link row and no big "Copy guest link" button; its Copy buttons are
+//     gold (2026-12-10; in the live chat they stay outlined), and "Open Host Chat" stays.
 // Throwaway guests QA-T4-… on the QA property, archived afterwards.
 
 const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
@@ -194,13 +195,15 @@ export async function runT4(): Promise<ScenarioResult> {
     const rec = ((await (await host.rest(`guests?name=eq.${readyName}&select=booking_id&limit=1`)).json()) as { booking_id: string }[])[0];
     if (rec) bookings.push(rec.booking_id);
     check('ready: the guest was stored', !!rec);
-    // The gold one is "Copy guest link".
-    const main = page.getByRole('button', { name: 'Copy guest link', exact: true }).last();
+    // No big button any more; the row's own Copy is the gold one.
+    check('ready: no "Copy guest link" button', (await page.getByRole('button', { name: 'Copy guest link', exact: true }).count()) === 0);
+    const main = page.getByRole('button', { name: 'Copy Guest chat web link', exact: true }).last();
     const mb = await main.boundingBox();
-    check('ready: "Copy guest link" is there', !!mb);
+    check('ready: the web link has its Copy button', !!mb);
     if (mb) {
-      const [fill] = await samplePoints(page, [[mb.x + 6, mb.y + mb.height / 2]]);
-      check('ready: ... and gold', near(fill, GOLD, 16), fill.join(','));
+      await page.mouse.move(1, 1);
+      const [fill] = await samplePoints(page, [[mb.x + 8, mb.y + mb.height / 2]]);
+      check('ready: ... and it is gold', near(fill, GOLD, 16), fill.join(','));
       await main.click();
       await page.waitForTimeout(800);
       const link = await clip(page);

@@ -47,6 +47,7 @@ import { runT2 } from './scenarios/t2.ts';
 import { runT3 } from './scenarios/t3.ts';
 import { runT4 } from './scenarios/t4.ts';
 import { runT5 } from './scenarios/t5.ts';
+import { runT6 } from './scenarios/t6.ts';
 
 export type ScenarioResult = {
   id: string;
@@ -136,9 +137,9 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runG8,
     // Layer 2 — Alfred answers check-in/out from the guest's own booking (backend API + Gemini, deployed staging)
     runG9,
-    // Layer 3 — core Train Now end-to-end (backend, real deployed staging)
     // Layer 2 — the name guests see: Trained popup, link code, welcome, web chat, Alfred, Edit Property
     runG10,
+    // Layer 3 — core Train Now end-to-end (backend, real deployed staging)
     runB1,
     // Layer 2 — ingest error paths
     runB6,
@@ -192,6 +193,8 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runT4,
     // Layer 2 — Open issue box: plain words, red for emergencies, reply box visible, Mark as Resolved
     runT5,
+    // Layer 2 — New Guest Link: phone keyboard, tap-to-open calendar, rounded corners, gold Copy
+    runT6,
     // Layer 2 — first-login onboarding
     runQ1,
     // Layer 2 — landing waitlist form (static page + Supabase function, staging)

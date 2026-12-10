@@ -148,7 +148,8 @@ const _timeTip =
     'Times come from the listing. Change them for an early or late agreement.';
 const _checkOutTip = 'The chat stays open until 24 h after check-out.';
 
-/// Check-in / Check-out rows: a typed-or-picked date and an optional time each.
+/// Check-in / Check-out rows: a date picked in the calendar (tapping the field
+/// opens it) and an optional time each.
 /// Explanations live in hover tooltips (long-press on phones); only an error
 /// is ever shown as text.
 class GuestStayFields extends StatelessWidget {
@@ -186,20 +187,16 @@ class GuestStayFields extends StatelessWidget {
 
   Widget _row(BuildContext context, String label, TextEditingController date,
       TextEditingController time, String? dateTip, bool pairError) {
-    // Red only once the text is fully typed (a half-typed date isn't "wrong" yet).
-    final dateInvalid =
-        date.text.length == 10 && GuestStayController.parseDate(date.text) == null;
+    // Red only once the text is fully typed (a half-typed time isn't "wrong" yet).
     final timeInvalid =
         time.text.length == 5 && !GuestStayController.validTime(time.text);
     final dateField = _field(
       context,
       controller: date,
       label: label,
-      hint: 'YYYY-MM-DD',
       icon: Icons.calendar_today_outlined,
-      invalid: dateInvalid || pairError && label == 'Check-out',
-      formatter: RegExp(r'[0-9-]'),
-      maxLen: 10,
+      invalid: pairError && label == 'Check-out',
+      pickOnly: true,
       onPick: () => _pickRange(context),
     );
     final timeField = Tooltip(
@@ -237,11 +234,12 @@ class GuestStayFields extends StatelessWidget {
     BuildContext context, {
     required TextEditingController controller,
     required String label,
-    required String hint,
+    String? hint,
     required IconData icon,
     required bool invalid,
-    required RegExp formatter,
-    required int maxLen,
+    RegExp? formatter,
+    int? maxLen,
+    bool pickOnly = false, // no typing: a tap anywhere on it runs [onPick]
     required VoidCallback onPick,
   }) {
     final p = context.palette;
@@ -250,11 +248,15 @@ class GuestStayFields extends StatelessWidget {
         borderSide: BorderSide(color: c, width: w));
     return TextField(
       controller: controller,
+      readOnly: pickOnly,
+      onTap: pickOnly ? onPick : null,
+      selectAllOnFocus: pickOnly ? false : null, // no highlighted date after picking
+      mouseCursor: pickOnly ? SystemMouseCursors.click : null,
       keyboardType: TextInputType.datetime,
       style: TextStyle(fontSize: compact ? 13 : 14),
       inputFormatters: [
-        FilteringTextInputFormatter.allow(formatter),
-        LengthLimitingTextInputFormatter(maxLen),
+        if (formatter != null) FilteringTextInputFormatter.allow(formatter),
+        if (maxLen != null) LengthLimitingTextInputFormatter(maxLen),
       ],
       decoration: InputDecoration(
         labelText: label,

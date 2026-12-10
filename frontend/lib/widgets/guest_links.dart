@@ -91,11 +91,15 @@ class GuestLinks extends StatefulWidget {
   final String? webUrl;
   final String? whatsappUrl;
   final String? telegramUrl;
+  /// Gold Copy buttons: only where copying is the thing to do (Links ready).
+  /// In a live chat the gold action belongs to Send / Mark as Resolved.
+  final bool gold;
   const GuestLinks({
     super.key,
     this.webUrl,
     this.whatsappUrl,
     this.telegramUrl,
+    this.gold = false,
   });
 
   static const line =
@@ -161,8 +165,14 @@ class _GuestLinksState extends State<GuestLinks> {
                   ),
                   label: Text(copied ? 'Copied!' : 'Copy'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: copied ? p.success : p.primary,
-                    side: BorderSide(color: copied ? p.success : p.border),
+                    foregroundColor: copied
+                        ? p.success
+                        : (widget.gold ? p.onHand : p.primary),
+                    backgroundColor: widget.gold && !copied ? p.hand : null,
+                    side: BorderSide(
+                        color: copied
+                            ? p.success
+                            : (widget.gold ? p.hand : p.border)),
                     minimumSize: const Size(88, 36),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     textStyle: GoogleFonts.manrope(
