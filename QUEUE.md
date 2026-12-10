@@ -14,7 +14,15 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
-- [ ] 🟠 **Password managers don't offer to save the login** (founder, 2026-12-10, Android + PC): confirmed cause:
+- [ ] 🟡 **Manage files: three fixes before/after a retrain** (founder, 2026-12-10, found during B12 on staging):
+      (1) once a new file is added, show the Retrain button at the bottom of the list too, not only at the top;
+      (2) hide "Alfred is up to date with your latest files." while an added file is still untrained;
+      (3) a file added but not yet trained (Queued) can be removed before training or retraining, not only after
+      it is trained. FIX_VERIFY + a Playwright scenario (extend B12).
+      touches: `frontend/lib/screens/edit_property_screen.dart`, `frontend/lib/widgets/drop_zone.dart`
+- [x] ~~🟠 **Password managers don't offer to save the login**~~ — **shipped 2026-12-10** (`70796da`, merged to
+      prod in PR #13 `a7628ca`; A10 passing on staging). Founder still to confirm the real save prompt on Android
+      and a PC. (founder, 2026-12-10, Android + PC): confirmed cause:
       no `AutofillGroup`/`autofillHints` anywhere in `frontend/lib`, so Flutter web never exposes the sign-in
       fields to the browser as a login form. Fix: wrap email + password in `AutofillGroup`, hints `email` /
       `password` (`newPassword` on sign-up), call `TextInput.finishAutofillContext()` after a successful sign-in.
