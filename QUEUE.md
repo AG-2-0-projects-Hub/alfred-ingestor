@@ -14,6 +14,23 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
+- [ ] 🟠 **Password managers don't offer to save the login** (founder, 2026-12-10, Android + PC): confirmed cause:
+      no `AutofillGroup`/`autofillHints` anywhere in `frontend/lib`, so Flutter web never exposes the sign-in
+      fields to the browser as a login form. Fix: wrap email + password in `AutofillGroup`, hints `email` /
+      `password` (`newPassword` on sign-up), call `TextInput.finishAutofillContext()` after a successful sign-in.
+      Small fix (main session, FIX_VERIFY): Playwright checks the page exposes `autocomplete` username/password
+      inputs; the real save prompt only the founder can confirm (Android Chrome + PC). After the merge.
+      touches: `frontend/lib/screens/auth_screen.dart`
+- [ ] 🟠 **Automatic retry of the photo sort after a time-limit skip** (founder, 2026-12-10): since `2a544e1`
+      a stalled Gemini photo step (45 s cap) makes that training skip photo sorting: the property trains but has
+      no curated photos (no per-room photo descriptions for Alfred, main photo falls back), and nothing retries
+      unless the host retrains. Build: when the scraper reports the photo step was skipped, the backend
+      schedules a photo-only retry a few minutes later (Cloud Task; no new scrape, reuses the scraped markdown),
+      writes the result only if the property's `ingest_run_id` is unchanged (never overwrite a newer retrain),
+      at most 1-2 attempts, Sentry on final failure; nothing for the host to do. Needs a scraper flag in the
+      /scrape response + a photo-only scraper endpoint (or reuse /scrape's triage functions). FIX_VERIFY, offline
+      stalled-call test + a staging run. After the next merge.
+      touches: `scraper/main.py`, `backend/routers/ingest_worker.py`, `backend/services/task_queue.py`, `backend/services/supabase_client.py`
 - [ ] 🟡 **Phone chat view shrinks to a sliver while replying** (founder, 2026-12-10, post-merge): not urgent;
       for the pre-launch UI overhaul.
       touches: `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/widgets/chat_live_dialog.dart`

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/app_theme.dart';
@@ -149,6 +150,8 @@ class _AuthScreenState extends State<AuthScreen> {
           // by design), so this is the only way to tell it apart from a real
           // new sign-up.
           final alreadyRegistered = res.user?.identities?.isEmpty ?? false;
+          // A real new account: let the password manager save it now.
+          if (!alreadyRegistered) TextInput.finishAutofillContext();
           if (mounted) {
             setState(() {
               if (alreadyRegistered) {
@@ -161,6 +164,9 @@ class _AuthScreenState extends State<AuthScreen> {
           return;
         }
       }
+      // Signed in: this is what makes the browser offer to save the login.
+      // Only after success, so a mistyped password is never saved.
+      TextInput.finishAutofillContext();
       if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
@@ -724,7 +730,12 @@ class _AuthScreenState extends State<AuthScreen> {
     if (_resetSentTo != null) return _buildResetSent();
     if (_showForgotPassword) return _buildForgotPasswordForm();
 
-    return Column(
+    // Marks the fields as a login form for the browser's password manager
+    // (Flutter web draws its own fields, so without this none is offered).
+    // cancel on dispose: only a successful sign-in/sign-up saves (see _submit).
+    return AutofillGroup(
+      onDisposeAction: AutofillContextAction.cancel,
+      child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -844,12 +855,18 @@ class _AuthScreenState extends State<AuthScreen> {
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
           autofocus: true,
+          // On web only the first hint counts: "username" is what password
+          // managers pair with the password.
+          autofillHints: const [AutofillHints.username, AutofillHints.email],
         ),
         const SizedBox(height: 16),
         // Password
         TextField(
           controller: _passwordController,
           focusNode: _passwordFocus,
+          autofillHints: [
+            _isLogin ? AutofillHints.password : AutofillHints.newPassword
+          ],
           onChanged: (_) {
             if (_fieldError != null) setState(() => _fieldError = null);
           },
@@ -917,6 +934,7 @@ class _AuthScreenState extends State<AuthScreen> {
           TextField(
             controller: _confirmController,
             focusNode: _confirmFocus,
+            autofillHints: const [AutofillHints.newPassword],
             onChanged: (_) {
               if (_fieldError != null) setState(() => _fieldError = null);
             },
@@ -998,6 +1016,7 @@ class _AuthScreenState extends State<AuthScreen> {
           ],
         ),
       ],
+      ),
     );
   }
 }

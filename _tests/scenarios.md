@@ -211,6 +211,17 @@ unautomated ones manually before a `staging → main` merge.
 - **last_tested:** 2026-12-08 — PASS on a local release build of the working tree (`/api` proxied to the staging backend); not yet run on deployed staging
 - **status:** passing — deployed staging 2026-12-08 (e4a6fce, backend rev 00061)
 
+### A10. Sign-in and sign-up forms are visible to password managers
+- **id:** auth-autofill-01
+- **touches:** `frontend/lib/screens/auth_screen.dart`
+- **layer:** 2 — `_tests/runner/scenarios/a10.ts`
+- **setup:** none (QA host credentials for the final sign-in)
+- **action:** open the sign-in screen, focus the email field, read the page's `<input>` elements; switch to Sign up and read them again; sign in for real
+- **host_expected:** sign in: inputs inside a `<form>` marked `autocomplete="username"` and `"current-password"`; sign up: `"new-password"`; signing in still reaches the dashboard. The browser's "save password?" prompt itself is browser UI Playwright cannot see: founder checks it on Android Chrome and a PC.
+- **why:** founder 2026-12-10: password managers never offered to save the login (no AutofillGroup/autofillHints, so Flutter web exposed no login form).
+- **last_tested:** 2026-12-10 — FAIL on deployed staging before the fix (`e6afcf5`: `autocomplete="on"`, no password input); PASS on a local release build with the fix (`/api` proxied to staging)
+- **status:** pending
+
 ---
 
 ## B. Ingestor (property creation)
