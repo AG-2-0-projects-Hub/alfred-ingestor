@@ -382,6 +382,10 @@ _MAX_CONCURRENT_DOWNLOADS = 10  # bounded, not unbounded fan-out — avoids look
 # only certain preset widths are pre-generated, arbitrary values aren't. 480 is plenty
 # for Phase 1's coarse room/property classification; Phase 2 stays full resolution.
 _PHASE1_IMG_WIDTH = 480
+# Wall-clock limits on the photo check; past them /scrape returns without curated photos (the backend gives up at 120 s).
+# ponytail: time queued for a worker thread counts too; give these calls their own executor if many scrapes run at once.
+_PHASE1_CAP_S = 45
+_PHASE2_CAP_S = 45
 
 
 def _extract_candidate_photos(raw_markdown: str) -> list[dict]:
@@ -508,12 +512,15 @@ async def _run_photo_triage_phase1(client, candidates: list[dict], property_cont
 
     parts.append(genai.types.Part(text=_PHASE1_OUTPUT_INSTRUCTIONS))
     t0 = time.perf_counter()
-    response = _generate_with_retry(
+    response = await asyncio.to_thread(
+        _generate_with_retry,
         client,
         model="gemini-3.6-flash",
         contents=[genai.types.Content(role="user", parts=parts)],
         config=genai.types.GenerateContentConfig(
-            temperature=0.0, response_mime_type="application/json"
+            temperature=0.0, response_mime_type="application/json",
+            # Milliseconds. Ends the thread wait_for abandons: it stops waiting, not the request.
+            http_options=genai.types.HttpOptions(timeout=_PHASE1_CAP_S * 1000),
         ),
     )
     _log_timing("p1_gemini", t0, photos=len(by_index))
@@ -643,7 +650,8 @@ def _run_photo_triage_phase2(
         model="gemini-3.6-flash",
         contents=[genai.types.Content(role="user", parts=parts)],
         config=genai.types.GenerateContentConfig(
-            temperature=0.0, response_mime_type="application/json"
+            temperature=0.0, response_mime_type="application/json",
+            http_options=genai.types.HttpOptions(timeout=_PHASE2_CAP_S * 1000),  # ms
         ),
     )
     _log_timing("p2_gemini", t0, photos=len(by_index))
@@ -677,14 +685,16 @@ async def _triage_phase1(client, raw_markdown: str) -> list[dict]:
     not the structured JSON (2026-10-14 speed harness: same photo yes/no and
     selected photos; the whole page beat a 3000-char excerpt on room labels).
     Never raises — a triage failure must never block the scrape itself, so any
-    error here just yields no curation at all."""
+    error here, including running past _PHASE1_CAP_S, just yields no curation."""
     try:
         candidates = _extract_candidate_photos(raw_markdown)
         if not candidates:
             return []
-        return await _run_photo_triage_phase1(client, candidates, raw_markdown)
+        return await asyncio.wait_for(
+            _run_photo_triage_phase1(client, candidates, raw_markdown), _PHASE1_CAP_S
+        )
     except Exception as e:
-        print(f"Photo triage phase 1 failed (non-fatal, scrape continues): {e}")
+        print(f"Photo triage phase 1 failed (non-fatal, scrape continues): {e!r}")
         sentry_sdk.capture_exception(e)
         return []
 
@@ -752,8 +762,8 @@ async def _fetch_and_structure(client, url: str) -> tuple[str, str, list[dict]]:
     if not extracted_markdown:
         raise RuntimeError("Firecrawl returned empty markdown content")
 
-    # The structuring call is sync (runs in a thread); phase 1's own Gemini call is
-    # sync too and blocks this loop, which is fine — the thread keeps running.
+    # Both Gemini calls are sync, so each runs in its own thread: the event loop
+    # stays free and phase 1's time limit can fire.
     t0 = time.perf_counter()
     structure_task = asyncio.create_task(asyncio.to_thread(_structure, client, extracted_markdown))
     phase1 = await _triage_phase1(client, extracted_markdown)
@@ -815,7 +825,14 @@ async def scrape_airbnb(req: ScrapeRequest):
 
     # 2.5. Photo triage finish (selection + phase 2) — non-fatal, never blocks the scrape
     t0 = time.perf_counter()
-    curated_photos, rejected_photos = _triage_finish(client, phase1, structured_output)
+    try:
+        curated_photos, rejected_photos = await asyncio.wait_for(
+            asyncio.to_thread(_triage_finish, client, phase1, structured_output), _PHASE2_CAP_S
+        )
+    except TimeoutError as e:
+        print(f"Photo triage phase 2 failed (non-fatal, scrape continues): {e!r}")
+        sentry_sdk.capture_exception(e)
+        curated_photos, rejected_photos = [], []  # both empty: the backend keeps any earlier photos
     _log_timing("photo_triage_finish", t0)
     _log_timing("scrape_total", t_scrape)
 
