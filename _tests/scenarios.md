@@ -219,8 +219,8 @@ unautomated ones manually before a `staging → main` merge.
 - **action:** open the sign-in screen, focus the email field, read the page's `<input>` elements; switch to Sign up and read them again; sign in for real
 - **host_expected:** sign in: inputs inside a `<form>` marked `autocomplete="username"` and `"current-password"`; sign up: `"new-password"`; signing in still reaches the dashboard. The browser's "save password?" prompt itself is browser UI Playwright cannot see: founder checks it on Android Chrome and a PC.
 - **why:** founder 2026-12-10: password managers never offered to save the login (no AutofillGroup/autofillHints, so Flutter web exposed no login form).
-- **last_tested:** 2026-12-10 — FAIL on deployed staging before the fix (`e6afcf5`: `autocomplete="on"`, no password input); PASS on a local release build with the fix (`/api` proxied to staging)
-- **status:** pending
+- **last_tested:** 2026-12-10 — FAIL on deployed staging before the fix (`e6afcf5`: `autocomplete="on"`, no password input); PASS on a local release build with the fix (`/api` proxied to staging); **PASS on deployed staging `70796da`** (sign-in username/current-password, sign-up new-password, sign-in still reaches the dashboard)
+- **status:** passing
 
 ---
 
