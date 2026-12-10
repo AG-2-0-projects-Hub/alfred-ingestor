@@ -232,7 +232,7 @@ unautomated ones manually before a `staging → main` merge.
 - **action:** upload the files to `Property_assets/{id}/user_uploads/`, `POST /api/ingest`, poll the property row until a terminal status (≤ 9 min), then soft-delete the property
 - **db_expected:** status Trained/Conflict_Pending; every `ingest_files` entry `done`; `master_json.location.country` and `.city` present; a real `property_name` (never the "Not specified" placeholder); `curated_photos` non-empty (photo-triage persistence); `hero_image/main.jpg` exists in storage (even when the model omits `media.thumbnail_url`); `scraped_markdown.meta.data_completeness` ∈ High/Medium/Low; `scrape_retry` empty; **(2026-11-12)** `GET /api/properties/{id}/stay-defaults` for the new listing returns the Mexico City zone from the listing itself (never the browser fallback) and both check-in/out times (14:00 / 11:00)
 - **covers:** the 2026-09-28 structured-JSON scraper, `UNIVERSAL_FIELDS` extraction, the Phase 2 worker rewrite (happy path), photo-triage persistence, the official-name fallback, and the Gemini model pin (a retired model fails every file)
-- **last_tested:** 2026-10-01 (automated, real staging)
+- **last_tested:** 2026-12-10 (automated, real staging, scraper rev 00014: PASS 82 s); first 2026-10-01
 - **status:** passing — first run found the hero-image/completeness bugs (fixed the same day, see `lessons.md` 2026-10-01); re-run PASS in 188 s after the fix was deployed.
 
 ### B2. Re-ingest same URL deduplicates property
@@ -317,6 +317,7 @@ unautomated ones manually before a `staging → main` merge.
 - **action:** `POST https://alfred-scraper-staging-798387479883.europe-west3.run.app/scrape` with body `{"url": "<test_url>"}` (was Render `scraper-staging-bn7w.onrender.com` — the staging scraper moved to Cloud Run on 2026-07-16)
 - **db_expected:** HTTP 200, response body has `{"status": "success", "data": "<non-empty structured markdown>"}`
 - **resilience (`01033c1`, 2026-07-16):** the Gemini structuring call now goes through a local `_generate_with_retry` (429-only, jittered ~0.5/1/2s), so a transient Vertex dynamic-shared-quota 429 no longer fails the ingest outright. This was the one raw `generate_content` in the repo with no retry.
+- **photo-check time limit (`2a544e1`, 2026-12-10):** phase 1 and phase 2 photo calls each stop at 45 s (thread + SDK request timeout); on a stall `/scrape` still returns 200 with no curated photos and the backend keeps the earlier photos; the fast path is unchanged. Offline check: `_tests/scraper_photo_cap.py` (fails on the old code). `google-genai` pinned to 3.9.0. Staging: B1 PASS 82 s on scraper rev 00014 (p1 7.7 s, p2 10.4 s, 8 curated).
 - **why this is in the matrix:** regression guardrail for the 2026-06-02 incident (BUG-006: Gemini preview model `gemini-3-flash-preview` was retired, scraper crashed on every call). Any future preview-model retirement or model name change shows up here before it breaks the whole ingest flow.
 - **last_tested:** 2026-06-08 (200 + markdown on Render); 429-retry code-verified 2026-07-16 (deploy-to-test on Cloud Run staging rev 00002)
 - **status:** passing
@@ -1654,7 +1655,8 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **action:** phone (touch, 390 wide): open the form, shrink the height to 508 and 420 (keyboard), tap each date field, try typing, pick a range, Generate; desktop: open the calendar, Add later; then the live chat and its Stay editor at both widths
 - **host_expected:** with the keyboard open no button covers a field; tapping a date field opens the calendar and nothing can be typed into it; the calendar has rounded corners; "Links ready" has no big "Copy guest link" button, its Copy buttons are gold and copy the right link; the live chat's Copy buttons stay outlined; the Stay editor opens the same calendar from its fields
 - **not covered:** a real phone keyboard (the viewport is shrunk), the time picker, how it looks (founder's eyes)
-- **status:** pending
+- **last_tested:** 2026-12-10, deployed staging (frontend `e6afcf5`, backend `alfred-backend-staging-00066-bfd`): PASS light and dark
+- **status:** passing
 
 ---
 
@@ -1834,7 +1836,8 @@ sections above, then delete the row.
 
 | Date | Commit(s) | Flow | What to assert | Group with |
 |---|---|---|---|---|
-| 2026-12-10 | (uncommitted) | Scraper photo check time limit | Phase 1 and phase 2 photo calls each stop at 45 s (thread + SDK request timeout); on a stall `/scrape` still returns 200 with no curated photos and the backend keeps earlier photos; fast path unchanged. Offline: `_tests/scraper_photo_cap.py` (fails on old code). Staging: B1 PASS 82 s on scraper rev 00014 (p1 7.7 s, p2 10.4 s, 8 curated). google-genai pinned 3.9.0. | B1, B0 |
+
+> **PROMOTED 2026-12-10 — the queue was cleared before the `staging → main` merge of 2026-12-10.** 1 row: scraper photo-check 45 s time limit (`2a544e1`) → **B0** (new resilience bullet; B1's staging run of 82 s on scraper rev 00014 is recorded there).
 
 > **PROMOTED 2026-12-09 — the queue was cleared before the `staging → main` merge of 2026-12-09.** 16 rows grouped by flow: Knowledge tab → **B18** (+ B14, B15, R9, L7 replayed); Train Now merge-parse/speed/scraper timing → **B1** (extended, passing on staging); Realtime tables → **C16**; emergency/gas wording → **C15** (+C14); P0 batch → **D10, C13, A9**; guest booking in the Brain + English-line welcome → **G9, C12, L2, O1**; live-chat layout → **P14, P13**; host alert naming the guest + Brevo email → **P16** (new, offline-verified + founder-received); web push → **P15** (existing, frontend switch) + **H2** (new, backend + real phone, pending live check on prod); landing shell + privacy notice → **L1**. Prod migrations for this merge applied 2026-12-09 (column hashes match staging); H2 stays `pending` until a real phone alert is seen on prod.
 
