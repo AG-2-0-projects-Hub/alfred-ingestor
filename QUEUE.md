@@ -123,7 +123,13 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       and works on PCs too. Rename the section, its help title ("How phone alerts work") and help lines
       to a device-neutral name: founder suggested "Device alerts"; Claude suggests "Alerts on this device".
       Pick in the C1 profile-screen preview (Spanish wording in C2). Copy only, no behaviour change.
-      touches: `frontend/lib/widgets/profile_dialog.dart`, `_tests/runner/scenarios/p15.ts`
+      **+ PC bug (founder, 2026-12-10, prod, Brave on PC):** the switch shows "Couldn't turn on phone alerts" though
+      alerts work (one arrived from an escalation test). Prod logs 18:24-18:25 UTC: one enable went through
+      (unsubscribe, subscribe 200, test sent); later tries fetched `/api/push/public-key` and never POSTed
+      `/subscribe`, so the browser-side step fails (service worker register or `pushManager.subscribe`). Unconfirmed
+      guesses: the switch reads "off" while a subscription exists, and/or Brave's push setting ("Use Google services
+      for push messaging"). Reproduce in Brave first; show a clear browser-specific message if it's the setting.
+      touches: `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/services/push_notification_service.dart`, `_tests/runner/scenarios/p15.ts`
 - [ ] 🟡 **Rotate the Vercel staging bypass token** (2026-12-04): it was printed once, unmasked, in a
       Claude tool output during P14 development (not in chat or any file). Rotate in Vercel, then update
       the runner's env. **Exposed again 2026-12-09** (Knowledge tab session): a failed `page.goto` error
