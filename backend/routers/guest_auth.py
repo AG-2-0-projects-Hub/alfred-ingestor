@@ -36,15 +36,17 @@ def _sanitize_host_name(raw) -> str | None:
 
 
 def _resolve_identity(prop: dict | None) -> tuple[str | None, str | None]:
-    """Compute (property_name, host_name) from the property's Master JSON,
-    using the same fallback chain the guest chat header expects. Done here on
-    the server because RLS blocks the anon guest from reading the properties
-    table directly."""
+    """Compute (property_name, host_name): the name guests see if the home has
+    one (properties.guest_facing_name; null or '' = none), else the Master
+    JSON fallback chain. Done here on the server because RLS blocks the anon
+    guest from reading the properties table directly. Mirrored for the host UI
+    in frontend/lib/utils/guest_name.dart."""
     if not prop:
         return None, None
     master_json = prop.get("master_json") or {}
     identity = master_json.get("property_identity") or {}
     candidates = [
+        prop.get("guest_facing_name"),
         identity.get("listing_name"),
         identity.get("property_name"),
         identity.get("name"),

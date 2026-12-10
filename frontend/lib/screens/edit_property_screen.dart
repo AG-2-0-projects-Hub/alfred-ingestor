@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
+import '../utils/guest_name.dart';
 import '../utils/setup_status.dart';
 import '../widgets/drop_zone.dart';
 import '../widgets/file_thumbnail.dart';
@@ -70,6 +71,8 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
   String? _ingestedMarkdown;
   String? _propertyStatus;
   Map<String, dynamic>? _masterJson;
+  // The latest full property row (realtime or poll), for the guest-name field.
+  Map<String, dynamic>? _row;
   StreamSubscription<List<Map<String, dynamic>>>? _propertySub;
   // Polling backstop alongside _propertySub — see _subscribeToProperty.
   Timer? _pollTimer;
@@ -185,6 +188,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     final stillLive = liveStatuses.contains(status);
     final stalled = stillLive && _heartbeatStale(heartbeat);
     setState(() {
+      _row = row;
       _propertyStatus = status;
       _existingFiles = raw.map((k, v) => MapEntry(k, v.toString()));
       _masterJson = row['master_json'] as Map<String, dynamic>?;
@@ -773,14 +777,16 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
                   );
                 }),
 
-                // Property name (editable)
+                // The host's own name for it (editable)
                 TextField(
                   controller: _nicknameController,
                   decoration: const InputDecoration(
-                    labelText: 'Property Name',
+                    labelText: 'Your name for it',
                     border: OutlineInputBorder(),
                   ),
                 ),
+                const SizedBox(height: 20),
+                _GuestNameField(propertyId: _propertyId, row: _row),
                 const SizedBox(height: 8),
                 // Airbnb URL (clickable)
                 if ((widget.property['airbnb_url'] as String?)?.isNotEmpty ?? false)
@@ -1149,6 +1155,130 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Name guests see" with its own Save: it writes the column directly, not
+/// with Train Now. [row] is the latest property row, null until it arrives.
+class _GuestNameField extends StatefulWidget {
+  const _GuestNameField({required this.propertyId, required this.row});
+  final String propertyId;
+  final Map<String, dynamic>? row;
+
+  @override
+  State<_GuestNameField> createState() => _GuestNameFieldState();
+}
+
+class _GuestNameFieldState extends State<_GuestNameField> {
+  final _controller = TextEditingController();
+  String _saved = ''; // the column as last seen; never set reads as ''
+  bool _saving = false;
+  bool? _ok; // the last Save's result; null = nothing to report
+
+  @override
+  void initState() {
+    super.initState();
+    _take(widget.row);
+  }
+
+  @override
+  void didUpdateWidget(_GuestNameField old) {
+    super.didUpdateWidget(old);
+    if (!identical(widget.row, old.row)) _take(widget.row);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  // A newer row (a retrain, the Trained popup) updates the box, but never
+  // over something the host is in the middle of typing.
+  void _take(Map<String, dynamic>? row) {
+    if (row == null) return;
+    final saved = row['guest_facing_name'] as String? ?? '';
+    final untouched = cleanGuestName(_controller.text) == _saved;
+    _saved = saved;
+    if (untouched && _controller.text != saved) _controller.text = saved;
+  }
+
+  bool get _changed =>
+      widget.row != null && cleanGuestName(_controller.text) != _saved;
+
+  Future<void> _save() async {
+    if (!_changed || _saving) return;
+    final name = cleanGuestName(_controller.text);
+    setState(() {
+      _saving = true;
+      _ok = null;
+    });
+    final ok = await saveGuestName(widget.propertyId, name);
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _ok = ok;
+      if (ok) {
+        _saved = name;
+        _controller.text = name;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final row = widget.row;
+    final fallback = row == null ? '' : guestNameFallback(row);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _controller,
+                enabled: row != null && !_saving,
+                maxLength: kGuestNameMaxLength,
+                decoration: const InputDecoration(
+                  labelText: 'Name guests see',
+                  counterText: '',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (_) => setState(() => _ok = null),
+                onSubmitted: (_) => _save(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: _changed && !_saving ? _save : null,
+              child: Text(_saving ? 'Saving…' : 'Save'),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 5, 12, 0),
+          child: Text(
+            switch (_ok) {
+              true => 'Saved. Guests see this name from now on.',
+              false => kGuestNameSaveError,
+              null => fallback.isEmpty
+                  ? 'Alfred uses this name with your guests.'
+                  : 'Alfred uses this name with your guests. '
+                      'Leave it empty to use “$fallback”.',
+            },
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.45,
+              color: switch (_ok) {
+                true => context.palette.success,
+                false => context.palette.danger,
+                null => context.palette.textSecondary,
+              },
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

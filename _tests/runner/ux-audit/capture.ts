@@ -196,7 +196,7 @@ const attachNotes = async (page: Page) => {
   await page.waitForTimeout(2_000);
 };
 const fillProperty = async (page: Page) => {
-  await type(page, /Nickname/, NICKNAME);
+  await type(page, /Your name for it/, NICKNAME);
   await type(page, /Airbnb URL/, LISTING);
 };
 const toTrain = async (page: Page) => {

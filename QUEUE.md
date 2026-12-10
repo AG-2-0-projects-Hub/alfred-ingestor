@@ -14,19 +14,28 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
-- [ ] 🟠 **Scraper photo check has no time limit** (found 2026-12-09, merge-prep B1 run): the phase-1 photo
-      Gemini call took 174 s once (normally ~15 s); the backend gives up on /scrape after 120 s, so Train Now
-      ended Ingest_Error. Approved plan: wait_for cap ~45 s on phase 1 and ~30 s on phase 2, on timeout continue
-      without curated photos (existing non-fatal path); verify with an offline stuck-call test + B1 on staging.
-      Do with FIX_VERIFY after the 2026-12-09 merge.
-      touches: `scraper/main.py`
-- [ ] 🟠 **"Name guests see" field** (founder idea 2026-12-09): guests see the Airbnb title ("Private Pool I AC…")
-      while the host knows the property by their own label. Do NOT just prefer `properties.name`: all 12 prod
-      properties hold internal labels ("loft3", "Dpto 1 taxco") and the same typed name merges a new Train Now into
-      the existing property (`ingest.py:84-90`). Plan: new optional column + field on Add/Edit Property; welcome,
-      guest header and Alfred use it when set, else the Airbnb title. Plan Mode (new column).
-      touches: `backend/routers/guest_auth.py`, `frontend/lib/screens/add_property_screen.dart`, `backend/services/welcome.py`, `migrations/`
+- [ ] 🟡 **Phone chat view shrinks to a sliver while replying** (founder, 2026-12-10, post-merge): not urgent;
+      for the pre-launch UI overhaul.
+      touches: `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/widgets/chat_live_dialog.dart`
+- [ ] 🟡 **Edit Property can't save text fields on their own** (found 2026-12-10, guest-name work): "Property
+      Name" only goes out with Train Now; the new guest-facing name saves with its own direct update.
+      Also: the long Airbnb URL runs off the screen there (old).
+      touches: `frontend/lib/screens/edit_property_screen.dart`
+- [ ] 🟡 **Merge step never gets the nickname** (found 2026-12-10): `get_property_for_merge` doesn't select
+      `name`, so the ingest worker's merge runs without it (grounding/nickname guards get "").
+      touches: `backend/services/supabase_client.py`, `backend/routers/ingest_worker.py`
+- [ ] 🟡 **C15 test regex too wide** (2026-12-10): a reply "You can also contact the guardhouse at …" counted
+      as a claim; flaked once, passed on rerun.
+      touches: `_tests/runner/scenarios/c15.ts`
+- [ ] 🟡 **Emptied guest-facing name: "Saved. Guests see this name from now on." under an empty box**
+      (approved copy; could say guests now see the Airbnb title). Plus the help guide still shows the old
+      "Nickname" label (`frontend/web/guide.html:519` + screenshot): fold into the help-guide item below.
+      touches: `frontend/lib/screens/edit_property_screen.dart`, `frontend/lib/widgets/training_result_dialogs.dart`, `frontend/web/guide.html`
 
+- [x] ~~🟠 **Scraper photo check has no time limit**~~ — DONE 2026-12-10 (`2a544e1`): 45 s caps per photo phase
+      in a thread + SDK request timeout; B1 PASS on staging scraper rev 00014.
+- [x] ~~🟠 **"Name guests see" field**~~ — DONE 2026-12-10 on staging (`properties.guest_facing_name`, G10); prod
+      migration before the next merge.
 - [x] ~~🔴 **Alfred claimed it alerted "emergency contacts"; silent on danger while with the host**~~ — DONE
       2026-12-08 on staging (bbd8fdf, backend rev 00062): fixed 911 line + local numbers from the home's data,
       only the host claimed, host phone hidden from the model. Open: founder's real-phone Telegram/WhatsApp

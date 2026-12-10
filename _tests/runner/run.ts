@@ -13,6 +13,7 @@ import { runG5 } from './scenarios/g5.ts';
 import { runG7 } from './scenarios/g7.ts';
 import { runG8 } from './scenarios/g8.ts';
 import { runG9 } from './scenarios/g9.ts';
+import { runG10 } from './scenarios/g10.ts';
 // Layer 2
 import { runA2 } from './scenarios/a2.ts';
 import { runA3 } from './scenarios/a3.ts';
@@ -136,6 +137,8 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     // Layer 2 — Alfred answers check-in/out from the guest's own booking (backend API + Gemini, deployed staging)
     runG9,
     // Layer 3 — core Train Now end-to-end (backend, real deployed staging)
+    // Layer 2 — the name guests see: Trained popup, link code, welcome, web chat, Alfred, Edit Property
+    runG10,
     runB1,
     // Layer 2 — ingest error paths
     runB6,

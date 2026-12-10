@@ -952,6 +952,17 @@ unautomated ones manually before a `staging → main` merge.
 - **last_tested:** 2026-12-03, rev `alfred-backend-staging-00057-gwq`, 2 of 2 runs PASS (EN "by 10:30 AM on Tuesday, December 8", after the edit "by 1:00 PM", ES "martes 8 de diciembre … 10:30 AM", dateless guest "Check-out time is at 11:00 AM" and never given a date, early check-in -> `host_approval_required_early_checkin`). G7 + G8 replayed PASS on the same rev.
 - **status:** passing
 
+### G10. The name guests see: Trained popup, guest link, welcome, web chat, Alfred, Edit Property
+- **id:** guest-facing-name-01
+- **touches:** `backend/routers/guest_auth.py` (`_resolve_identity`), `backend/routers/messages.py` (`_slugify`, `create_guest`, `home_name` to both passes), `backend/services/gemini_messenger.py` (`_home_name_section`), `backend/services/gemini_merge_resolve.py` + `backend/routers/merge_resolve.py` (the suggestion), `frontend/lib/widgets/training_result_dialogs.dart`, `frontend/lib/screens/edit_property_screen.dart`, `frontend/lib/utils/guest_name.dart`
+- **layer:** 2 (UI + backend API + real Gemini, deployed staging backend — `_tests/runner/scenarios/g10.ts`; offline part `_tests/guest_facing_name.py`)
+- **setup:** migration `2026-12-10_property_guest_facing_name.sql` applied. Uses the QA property, restores its status and name.
+- **action:** seed a suggested name, move the property Merging → Trained; in the popup press Change and save an accented name; make a guest link; open the web chat and ask what the home is called; empty the field in Edit Property
+- **expected:** (1) popup says "Guests will see your home as: <name>"; "Create guest link" is disabled while editing. (2) the code is the name without accents. (3) welcome, chat header and Alfred's reply use the name. (4) emptied → stored as '', guests get the listing title again.
+- **why:** guests saw the long Airbnb title, and the guest link code carried the host's own nickname (accented ones broke the WhatsApp match).
+- **last_tested:** 2026-12-10, local release build against deployed staging backend `alfred-backend-staging-00066-bfd`: PASS dark and light (popup, link code `casa-cabana-qa`, welcome, header, Alfred "This home is named Casa Cabaña QA", Edit Property, emptied name). Re-run on the deployed staging frontend after the commit.
+- **status:** passing
+
 ---
 
 ## H. Push notifications (web only)

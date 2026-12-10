@@ -8,6 +8,7 @@ import re
 import secrets
 import string
 import time
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
@@ -791,6 +792,8 @@ async def _guest_turn(
         log.warning("stay block failed for booking=%s: %s", booking_id, exc)
         stay_desc, guest_stay = {}, ""
 
+    # Only a saved name: blank leaves both prompts exactly as they were.
+    home_name = property_data.get("guest_facing_name") or ""
     phase = "first_pass"
     limit = DANGER_TIMEOUT_S if danger else GEMINI_TIMEOUT_S
     started = time.monotonic()
@@ -804,6 +807,7 @@ async def _guest_turn(
                 learned_knowledge=property_data.get("learned_knowledge") or [],
                 media=media_parts or None,
                 guest_stay=guest_stay,
+                home_name=home_name,
             ),
             timeout=limit,
         )
@@ -818,6 +822,7 @@ async def _guest_turn(
                     guest_message=message,
                     search_query=first_result["search_query"],
                     guest_stay=guest_stay,
+                    home_name=home_name,
                 ),
                 # For a danger the 20 s cover both passes together.
                 timeout=limit - (time.monotonic() - started) if danger else limit,
@@ -1680,10 +1685,12 @@ def _parse_stay(
 
 
 def _slugify(text: str) -> str:
-    text = text.lower().strip()
-    text = re.sub(r"[^\w\s-]", "", text)
-    text = re.sub(r"[\s_]+", "-", text)
-    return re.sub(r"-+", "-", text)
+    """ASCII only: routers/whatsapp._BOOKING_RE has to find the whole code in the
+    guest's message, so 'Cabaña del Río' becomes 'cabana-del-rio'. Letters with
+    no ASCII form are dropped."""
+    text = unicodedata.normalize("NFKD", text.casefold()).encode("ascii", "ignore").decode()
+    text = re.sub(r"[^a-z0-9\s_-]", "", text)
+    return re.sub(r"[\s_-]+", "-", text).strip("-")
 
 
 # 10 random chars (~52 bits) for new links; links made before 2026-11-09 have 6
@@ -1759,7 +1766,6 @@ async def create_guest(req: CreateGuestRequest, authorization: str | None = Head
     ):
         raise HTTPException(status_code=403, detail="Not your property")
     check_in, check_out, stay_tz = _parse_stay(req)
-    # Fetch property name for the slug
     prop = await asyncio.to_thread(supabase_client.get_property_for_chat, req.property_id)
     if not prop:
         raise HTTPException(status_code=404, detail="Property not found")
@@ -1770,7 +1776,9 @@ async def create_guest(req: CreateGuestRequest, authorization: str | None = Head
                    "before creating a guest link.",
         )
 
-    slug = _slugify(prop.get("name") or "property")[:30].strip("-") or "property"
+    # The code is visible to the guest, so it uses the name guests see, never
+    # the host's nickname (unless that is all there is). New links only.
+    slug = _slugify(_resolve_identity(prop)[0] or "")[:30].strip("-") or "property"
     frontend_url = os.environ.get("FRONTEND_URL", "").split(",")[0].strip().rstrip("/")
     bot_username = os.environ.get("TELEGRAM_BOT_USERNAME", "").lstrip("@").strip()
     # t.me and telegram.me are interchangeable official front-ends for the same
