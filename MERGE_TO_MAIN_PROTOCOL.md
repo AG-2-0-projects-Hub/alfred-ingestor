@@ -27,9 +27,14 @@ or other docs.
 
 ## Merging
 
-Open a PR from `staging`→`main` (GitHub UI or `gh pr create`) — a plain push to `main` is rejected
-by branch protection. **The founder merges these PRs manually on purpose, as their own final QA
-gate — never script or bypass this step.** Verify remote SHA matches local after merging.
+Open a PR from `staging`→`main` with `gh pr create` (WSL `~/.local/bin/gh`, logged in as the founder's
+GitHub account since 2026-12-10) — a plain push to `main` is rejected by the `main` ruleset (PR required,
+0 approvals). **Claude may merge the PR itself, but only after the founder's explicit "merge" for that
+specific PR** (changed by the founder 2026-12-10; before that the founder always merged by hand). Show the
+PR link and a short summary first; a general "go ahead" earlier in the session is not a merge approval.
+Merge with `gh pr merge <n> --merge` (a merge commit, as before; never squash or rebase, so `staging`
+and `main` keep the same history). Prod migrations still need their own "go" before the merge. Verify
+the remote `main` SHA after merging, then do the post-merge checks below.
 
 ## Before merging — things a git merge does NOT carry (do these first)
 

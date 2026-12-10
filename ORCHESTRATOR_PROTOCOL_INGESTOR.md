@@ -36,6 +36,8 @@ checks this.
 - **Running chosen scenarios:** `run.ts` has no single-scenario mode. Use a temporary runner that imports the
   scenario's `runX`, and delete it afterwards.
 - **After passing on deployed staging:** set the `scenarios.md` rows to `passing` with the commit and revision.
+- **Merging to main (overrides the base protocol's "founder merges", 2026-12-10):** the main session opens the
+  PR and merges it with `gh`, only after the founder's explicit "merge" for that PR (`MERGE_TO_MAIN_PROTOCOL.md`).
 - **PROD:** never inside the loop. Prod migrations, keys and deploys happen only on the founder's explicit "go" at
   the staging → main merge (`MERGE_TO_MAIN_PROTOCOL.md`).
 
