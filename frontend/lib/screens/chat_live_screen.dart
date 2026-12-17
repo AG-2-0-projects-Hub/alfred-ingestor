@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:audioplayers/audioplayers.dart';
+import '../l10n/app_localizations.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../utils/relative_time.dart';
@@ -947,7 +948,9 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
               ],
               const SizedBox(height: 4),
               Text(
-                isSending ? 'Sending…' : (ts != null ? relativeTime(ts) : ''),
+                isSending ? 'Sending…' : (ts != null
+                    ? relativeTime(ts, AppLocalizations.of(context))
+                    : ''),
                 style: GoogleFonts.manrope(
                   fontSize: 10,
                   color: quiet ?? context.palette.textMuted,

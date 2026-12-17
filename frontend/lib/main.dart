@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'l10n/app_localizations.dart';
 import 'screens/auth_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/add_property_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/chat_live_screen.dart';
 import 'screens/reset_password_screen.dart';
+import 'services/locale_controller.dart';
 import 'services/push_notification_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/reduced_motion.dart';
@@ -127,6 +129,7 @@ Future<void> main() async {
     );
 
     await themeController.load();
+    await localeController.load(guest: launchUri.path == '/chat');
   } catch (e, st) {
     // ignore: avoid_print
     print('Alfred failed to start: $e\n$st');
@@ -246,6 +249,11 @@ class _IngestorAppState extends State<IngestorApp> {
       // never waits on it.
       if (data.session != null) {
         unawaited(PushNotificationService.dropOtherHostsPush());
+        // The host's saved language (guest chat ignores this). Here, not on the
+        // dashboard: the alert link opens a conversation without it.
+        unawaited(localeController.syncHost(data.session!.user.id));
+      } else {
+        localeController.signedOut();
       }
       if (mounted) setState(() {});
     });
@@ -322,11 +330,14 @@ class _IngestorAppState extends State<IngestorApp> {
 
   Widget _app(Widget home, {bool guest = false}) {
     return AnimatedBuilder(
-      animation: themeController,
+      animation: Listenable.merge([themeController, localeController]),
       builder: (context, _) {
         return MaterialApp(
           navigatorKey: _navigatorKey,
           title: 'Alfred',
+          locale: localeController.locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.daylightTheme,
           darkTheme: AppTheme.midnightTheme,
           themeMode: themeController.mode,

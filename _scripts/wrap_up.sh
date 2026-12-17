@@ -114,6 +114,17 @@ else
   check 0 "FIX-VERIFY protocol gate (no commits opted in this session)"
 fi
 
+# Hard-coded UI text guard (added 2026-12-17, B2 i18n): `Text('...')` literals in frontend/lib may
+# only go down. Counted across line breaks (a line-based grep misses `Text(\n  '...'`). New text goes
+# in frontend/lib/l10n/*.arb. Only Text() is seen: labelText/hintText/tooltip literals are not.
+text_count=$(grep -rPzo --include='*.dart' --exclude='app_localizations*.dart' "\bText\(\s*['\"]" frontend/lib 2>/dev/null | tr -cd '\0' | wc -c)
+text_baseline=$(cat _scripts/hardcoded_text_baseline.txt 2>/dev/null || echo 0)
+[ "$text_count" -le "$text_baseline" ]
+check $? "hard-coded Text('...') literals in frontend/lib: $text_count (baseline $text_baseline)"
+if [ "$text_count" -lt "$text_baseline" ]; then
+  echo "NOTE: fewer literals than the baseline -- lower _scripts/hardcoded_text_baseline.txt to $text_count."
+fi
+
 # QUEUE.md staleness nudge (added 2026-09-28, see CLAUDE.md '## Session End / Wrap-up' and
 # lessons.md 2026-09-28 entry): informational only, never fails the script -- unlike the QA gate
 # above, "this session touched a file an Open item also touches" does NOT mean that item is

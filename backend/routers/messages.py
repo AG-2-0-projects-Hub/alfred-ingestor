@@ -15,7 +15,7 @@ from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from services import (
-    burst_buffer, email_client, emergency, guardrails, learning_triage,
+    burst_buffer, email_client, emergency, guardrails, host_texts, learning_triage,
     push_client, stay, supabase_client, gemini_messenger, task_queue,
     telegram_client, welcome, whatsapp_client,
 )
@@ -102,15 +102,39 @@ def _escape_html(text: str) -> str:
     return (text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def _alert_guest(guest: dict | None) -> tuple[str, str]:
+_PROFILE_READ_CAP_S = 5
+
+
+async def _host_profile(host_id: str | None) -> dict:
+    """The host's notification settings and ui_locale; {} if unknown or
+    unreadable. Never raises: a language lookup must not cost an alert or a
+    reply."""
+    if not host_id:
+        return {}
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(
+            supabase_client.get_host_notification_settings, host_id,
+        ), _PROFILE_READ_CAP_S) or {}
+    except Exception as exc:
+        log.warning("host profile unreadable for host=%s: %s",
+                    host_id, type(exc).__name__)
+        return {}
+
+
+async def _host_lang(host_id: str | None) -> str:
+    return host_texts.lang_of((await _host_profile(host_id)).get("ui_locale"))
+
+
+def _alert_guest(guest: dict | None, lang: str | None = None) -> tuple[str, str]:
     """(name, stay dates) so a host can tell one guest's alert from another's.
     Never raises: it runs on the guest's reply path."""
     guest = guest or {}
-    name = " ".join((guest.get("name") or "").split())[:60] or "Guest"
+    name = (" ".join((guest.get("name") or "").split())[:60]
+            or host_texts.t(lang, "guest"))
     try:
         dates = stay.short_range(stay.describe(
             guest.get("check_in"), guest.get("check_out"), guest.get("stay_timezone"),
-        ))
+        ), host_texts.months(lang))
     except Exception as exc:
         log.warning("host alert: unreadable stay for booking=%s: %s",
                     guest.get("booking_id"), exc)
@@ -122,25 +146,25 @@ def _build_host_alert_text(
     guest_name: str, stay_dates: str,
     property_name: str | None, escalation_reason: str | None,
     guest_message: str, draft_reply: str, host_chat_url: str,
-    icon: str = "🔔",
+    icon: str = "🔔", lang: str | None = None,
 ) -> str:
     """Compose the HTML text of a Telegram escalation alert. Guest/AI content is
     freeform and untrusted by Telegram's HTML parser (an unescaped `<`/`>`/`&`
     would 400 the send) — everything interpolated here is escaped.
     The guest's name leads so it shows in a lock-screen preview."""
-    lines = [f"{icon} <b>{_escape_html(guest_name)} · "
-             f"{_escape_html(property_name or 'Your property')}</b>"]
+    title = property_name or host_texts.t(lang, "property_title")
+    lines = [f"{icon} <b>{_escape_html(guest_name)} · {_escape_html(title)}</b>"]
     if stay_dates:
-        lines.append(f"Stay: {stay_dates}")
+        lines.append(host_texts.t(lang, "stay", dates=stay_dates))
     if escalation_reason:
-        lines.append(f"Reason: {_escape_html(escalation_reason.replace('_', ' '))}")
+        lines.append(_escape_html(host_texts.reason_sentence(lang, escalation_reason)))
     lines.append("")
     lines.append(f"“{_escape_html(guest_message)}”")
     if draft_reply:
         lines.append("")
-        lines.append(f"Alfred's draft: “{_escape_html(draft_reply)}”")
+        lines.append(host_texts.t(lang, "draft", draft=_escape_html(draft_reply)))
     lines.append("")
-    lines.append(f"Full conversation: {host_chat_url}")
+    lines.append(host_texts.t(lang, "full_conversation", url=host_chat_url))
     return "\n".join(lines)
 
 
@@ -148,22 +172,24 @@ def _build_host_alert_email_html(
     guest_name: str, stay_dates: str,
     property_name: str | None, escalation_reason: str | None,
     guest_message: str, draft_reply: str, host_chat_url: str, unsub_url: str,
+    lang: str | None = None,
 ) -> str:
     """Compose the HTML body of a host escalation email. Guest/AI content is
     freeform and untrusted — everything interpolated here is escaped."""
-    parts = [f"<p><b>{_escape_html(guest_name)} · "
-             f"{_escape_html(property_name or 'Your property')}</b></p>"]
+    title = property_name or host_texts.t(lang, "property_title")
+    parts = [f"<p><b>{_escape_html(guest_name)} · {_escape_html(title)}</b></p>"]
     if stay_dates:
-        parts.append(f"<p>Stay: {stay_dates}</p>")
+        parts.append(f"<p>{host_texts.t(lang, 'stay', dates=stay_dates)}</p>")
     if escalation_reason:
-        parts.append(f"<p>Reason: {_escape_html(escalation_reason.replace('_', ' '))}</p>")
+        parts.append(f"<p>{_escape_html(host_texts.reason_sentence(lang, escalation_reason))}</p>")
     parts.append(f"<p>“{_escape_html(guest_message)}”</p>")
     if draft_reply:
-        parts.append(f"<p>Alfred's draft: “{_escape_html(draft_reply)}”</p>")
-    parts.append(f'<p><a href="{host_chat_url}">Open full conversation</a></p>')
+        parts.append(f"<p>{host_texts.t(lang, 'draft', draft=_escape_html(draft_reply))}</p>")
+    parts.append(f'<p><a href="{host_chat_url}">'
+                 f'{host_texts.t(lang, "open_conversation")}</a></p>')
     parts.append(
         '<p style="color:#888;font-size:12px;margin-top:24px">'
-        f'<a href="{unsub_url}" style="color:#888">Stop these email alerts</a>'
+        f'<a href="{unsub_url}" style="color:#888">{host_texts.t(lang, "stop_emails")}</a>'
         "</p>"
     )
     return "\n".join(parts)
@@ -172,32 +198,50 @@ def _build_host_alert_email_html(
 def _build_host_push_payload(
     guest_name: str, property_name: str | None, escalation_reason: str | None,
     host_chat_url: str, conversation_id: str, icon: str = "🔔",
+    lang: str | None = None,
 ) -> dict:
     """The phone alert. It shows on a lock screen, so it says who and why only —
     never the guest's message or Alfred's draft (they are not even passed in)."""
-    reason = (escalation_reason or "").replace("_", " ")
+    title = property_name or host_texts.t(lang, "property_title")
+    reason = (host_texts.reason_sentence(lang, escalation_reason)
+              if escalation_reason else "")
     return {
         "kind": "escalation",
-        "title": f"{icon} {guest_name} · {property_name or 'Your property'}"[:120],
-        "body": f"Reason: {reason}"[:120] if reason else "",
+        "title": f"{icon} {guest_name} · {title}"[:120],
+        "body": reason[:120],
         "url": host_chat_url,
         "tag": conversation_id,  # the same guest again replaces, never stacks
     }
 
 
+def _attachment_label(lang: str, media_kind: str | None, image_count: int) -> str:
+    if media_kind == "image":
+        return (host_texts.t(lang, "images", count=image_count)
+                if image_count > 1 else host_texts.t(lang, "image"))
+    return host_texts.t(lang, "voice_message") if media_kind == "audio" else ""
+
+
 async def _notify_host_escalation(
     guest: dict | None,
     conversation_id: str, owner_id: str | None, property_name: str | None,
-    guest_message: str, draft_reply: str, host_chat_url: str,
+    guest_message: str | tuple[str | None, int], draft_reply: str, host_chat_url: str,
     escalation_reason: str | None, icon: str, buttons: list[tuple[str, str]],
 ) -> None:
     """Best-effort host alert across every channel the host has configured.
     Telegram, email and phone push are independent — each fires if set up, and
     one channel's failure never suppresses another or breaks the guest reply
-    (see FIX_VERIFY_PROTOCOL FMEA, host-escalation-email plan)."""
+    (see FIX_VERIFY_PROTOCOL FMEA, host-escalation-email plan).
+
+    Written in the host's language: `buttons` are (host_texts key, callback
+    data), and for an attachment sent without text `guest_message` is
+    (media_kind, image_count), named here once the language is known."""
     if not owner_id:
         return
-    guest_name, stay_dates = _alert_guest(guest)
+    settings = await _host_profile(owner_id)
+    lang = host_texts.lang_of(settings.get("ui_locale"))
+    guest_name, stay_dates = _alert_guest(guest, lang)
+    if isinstance(guest_message, tuple):
+        guest_message = _attachment_label(lang, *guest_message)
 
     try:
         host_chat_id = await asyncio.to_thread(
@@ -206,10 +250,11 @@ async def _notify_host_escalation(
         if host_chat_id:
             alert_text = _build_host_alert_text(
                 guest_name, stay_dates, property_name, escalation_reason,
-                guest_message, draft_reply, host_chat_url, icon=icon,
+                guest_message, draft_reply, host_chat_url, icon=icon, lang=lang,
             )
             sent_message_id = await telegram_client.send_alert(
-                host_chat_id, alert_text, buttons,
+                host_chat_id, alert_text,
+                [(host_texts.t(lang, key), data) for key, data in buttons],
             )
             if sent_message_id:
                 await asyncio.to_thread(
@@ -221,9 +266,6 @@ async def _notify_host_escalation(
                     conversation_id, exc)
 
     try:
-        settings = await asyncio.to_thread(
-            supabase_client.get_host_notification_settings, owner_id
-        )
         email = settings.get("notification_email")
         token = settings.get("escalation_email_unsub_token")
         if email and settings.get("escalation_email_enabled") and token:
@@ -231,11 +273,12 @@ async def _notify_host_escalation(
             unsub_url = f"{backend_url}/api/host/escalation-email/unsubscribe?token={token}"
             html = _build_host_alert_email_html(
                 guest_name, stay_dates, property_name, escalation_reason,
-                guest_message, draft_reply, host_chat_url, unsub_url,
+                guest_message, draft_reply, host_chat_url, unsub_url, lang=lang,
             )
             await email_client.send_email(
                 email,
-                f"{icon} Alfred needs you — {guest_name} · {property_name or 'your property'}",
+                host_texts.t(lang, "subject", icon=icon, guest=guest_name,
+                             property=property_name or host_texts.t(lang, "property_inline")),
                 html,
             )
     except Exception as exc:
@@ -245,7 +288,7 @@ async def _notify_host_escalation(
     try:
         await push_client.send_to_host(owner_id, _build_host_push_payload(
             guest_name, property_name, escalation_reason, host_chat_url,
-            conversation_id, icon=icon,
+            conversation_id, icon=icon, lang=lang,
         ))
     except Exception as exc:
         log.warning("push host alert failed for conversation=%s: %s",
@@ -388,7 +431,7 @@ async def _escalate_emergency(
             property_name or (property_data or {}).get("name"), message, "",
             _host_chat_url(guest["booking_id"], guest["property_id"]),
             "emergency_reported", "🚨",
-            [("✅ Mark Resolved", f"resolved_{guest['booking_id']}")],
+            [("mark_resolved", f"resolved_{guest['booking_id']}")],
         )
     except Exception as exc:
         log.warning("emergency hand-over failed for conv=%s: %s",
@@ -429,19 +472,14 @@ async def _reply_stay_ended(
     )
     await _push_to_other_channels(guest, conversation["id"], notice, channel)
 
-    text = message or (
-        (f"[{image_count} images]" if image_count > 1 else "[image]")
-        if media_kind == "image"
-        else "[voice message]" if media_kind == "audio" else ""
-    )
     property_name, host_name = _resolve_identity(property_data)
     await _notify_host_escalation(
         guest, conversation["id"], (property_data or {}).get("owner_id"),
         property_name or (property_data or {}).get("name"),
-        text, "",
+        message or (media_kind, image_count), "",
         _host_chat_url(booking_id, guest["property_id"]),
         reason, "🚨" if reason.startswith("emergency") else "🔔",
-        [("✅ Mark Resolved", f"resolved_{booking_id}")],
+        [("mark_resolved", f"resolved_{booking_id}")],
     )
     return {
         "reply": notice,
@@ -667,11 +705,6 @@ async def _guest_turn(
         # button, and re-point host_alert_message_id at it so a reply-to
         # always targets the guest's latest message.
         owner_id = (property_data or {}).get("owner_id")
-        followup_text = message or (
-            (f"[{image_count} images]" if image_count > 1 else "[image]")
-            if media_kind == "image"
-            else "[voice message]" if media_kind == "audio" else ""
-        )
         property_name, _ = _resolve_identity(property_data)
         frontend_url = os.environ.get("FRONTEND_URL", "").split(",")[0] \
             .strip().rstrip("/")
@@ -682,8 +715,9 @@ async def _guest_turn(
         await _notify_host_escalation(
             guest, conversation["id"], owner_id,
             property_name or (property_data or {}).get("name"),
-            followup_text, "", host_chat_url, alert_reason, alert_icon,
-            [("✅ Mark Resolved", f"resolved_{booking_id}")],
+            message or (media_kind, image_count), "", host_chat_url,
+            alert_reason, alert_icon,
+            [("mark_resolved", f"resolved_{booking_id}")],
         )
 
         return {
@@ -980,7 +1014,7 @@ async def _guest_turn(
             property_name or (property_data or {}).get("name"),
             message, reply, host_chat_url, escalation_reason,
             "🚨" if (escalation_reason or "").startswith("emergency") else "🔔",
-            [("✅ Mark Resolved", f"resolved_{booking_id}")],
+            [("mark_resolved", f"resolved_{booking_id}")],
         )
 
     return {
@@ -1203,7 +1237,8 @@ async def host_send(req: HostSendRequest, authorization: str | None = Header(def
     # did not) accept the message. The host must be told — silently reporting
     # "sent" for something the guest will never receive is the worst outcome here.
     if delivery:
-        return {"status": "sent", "delivery": delivery}
+        return {"status": "sent",
+                "delivery": _delivery_for_host(delivery, await _host_lang(host_id))}
     return {"status": "sent"}
 
 
@@ -1212,15 +1247,14 @@ async def host_send(req: HostSendRequest, authorization: str | None = Header(def
 # doesn't fail between our check and Meta's.
 _WA_WINDOW = timedelta(hours=23, minutes=55)
 
-_WA_WINDOW_CLOSED = (
-    "WhatsApp's 24-hour reply window has closed, so this message could not be "
-    "delivered. It is saved here, and the guest will see it as soon as they "
-    "message again."
-)
-_WA_UNDELIVERED = (
-    "WhatsApp did not accept this message, so the guest has not received it. "
-    "It is saved here."
-)
+_WA_WINDOW_CLOSED = host_texts.t("en", "wa_window_closed")
+_WA_UNDELIVERED = host_texts.t("en", "wa_undelivered")
+
+
+def _delivery_for_host(delivery: str, lang: str) -> str:
+    """_deliver_host_whatsapp's (English) explanation in the host's language."""
+    key = "wa_window_closed" if delivery == _WA_WINDOW_CLOSED else "wa_undelivered"
+    return host_texts.t(lang, key)
 
 
 async def _deliver_host_whatsapp(

@@ -12,6 +12,7 @@ import 'package:web/web.dart' as web;
 // Guest voice recording uses the browser's native MediaRecorder (see the voice
 // section below), not the `record` package — its web resampler truncated audio.
 import '../services/api_client.dart';
+import '../services/locale_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/aurora_background.dart';
 import '../widgets/chat_text.dart';
@@ -116,6 +117,8 @@ class _ChatScreenState extends State<ChatScreen>
       // The guest's language, so the system markers render in it rather than
       // dropping a line of English into a Spanish conversation.
       final lang = (data['language'] as String?)?.trim();
+      // Material's own texts (copy/paste menu) follow it too.
+      localeController.setGuestLanguage(lang);
       if (mounted &&
           ((pn != null && pn.isNotEmpty) ||
               (hn != null && hn.isNotEmpty) ||

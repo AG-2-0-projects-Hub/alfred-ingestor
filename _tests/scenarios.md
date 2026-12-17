@@ -1759,6 +1759,32 @@ rows, and the guide.html screenshot row (still open as a QUEUE item).
 
 ---
 
+## Language (i18n)
+
+### I1. The app's language follows the browser until the host picks one in Profile
+- **id:** i18n-profile-01
+- **touches:** `frontend/lib/services/locale_controller.dart`, `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/screens/auth_screen.dart`, `frontend/lib/main.dart`, `frontend/lib/l10n/`
+- **layer:** 2 — `_tests/runner/scenarios/i1.ts`
+- **setup:** QA host with `host_profiles.ui_locale` null (the scenario sets and restores it)
+- **action:** Spanish browser: read sign-in, sign-up and reset forms, sign in; switch English/Español in Profile; open the date picker; reload; sign out; sign in from an English browser; open with a French browser
+- **host_expected:** Spanish on an `es-*` browser, English otherwise; Profile switch applies at once (no Save) and Material texts follow; survives reload and sign-out; the saved choice applies on another browser
+- **db_expected:** first sign-in writes the browser language to `ui_locale`; each switch writes it; a new browser does not rewrite it
+- **last_tested:** 2026-12-17 — PASS on a local release build (`/api` proxied to staging)
+- **status:** pending
+
+### I2. A language picked on the sign-in screen carries over after login
+- **id:** i18n-signin-01
+- **touches:** `frontend/lib/screens/auth_screen.dart`, `frontend/lib/services/locale_controller.dart`
+- **layer:** 2 — `_tests/runner/scenarios/i2.ts`
+- **setup:** QA host with `ui_locale` null (restored after)
+- **action:** open the language button's menu, pick Español, reload, sign in; on another browser pick English by keyboard (Tab, Enter, arrows) and sign in
+- **host_expected:** the menu lists each language by its own name and marks the current one; the screen switches at once, survives reload, and the app stays in that language after login
+- **db_expected:** nothing written before login; after login `ui_locale` = the pick, also when a different choice was saved
+- **last_tested:** 2026-12-17 — PASS on a local release build (`/api` proxied to staging)
+- **status:** pending
+
+---
+
 ## Index summary
 
 | Area | Scenarios | Layer 1 | Layer 2 | Layer 4 |
@@ -1847,6 +1873,7 @@ sections above, then delete the row.
 
 | Date | Commit(s) | Flow | What to assert | Group with |
 |---|---|---|---|---|
+| 2026-12-17 | B2 i18n (backend rev `00067-q5q`) | Host alerts + Telegram bot replies follow `host_profiles.ui_locale` | Host set to es: escalation gives Telegram text + "✅ Marcar como resuelto" button, e-mail subject/body and push in Spanish, reason as one plain sentence (no raw code); tap answers "Resuelto ✓"; Telegram reply → "✓ Enviado a …"; `ui_locale` null/unknown → English; guest reply unchanged. Offline: `_tests/host_texts.py` 56/56. touches: `backend/services/host_texts.py`, `backend/routers/messages.py`, `backend/routers/telegram.py`, `backend/routers/push.py` | P16, P14/P15, I1 |
 
 > **PROMOTED 2026-12-10 — the queue was cleared before the `staging → main` merge of 2026-12-10.** 1 row: scraper photo-check 45 s time limit (`2a544e1`) → **B0** (new resilience bullet; B1's staging run of 82 s on scraper rev 00014 is recorded there).
 

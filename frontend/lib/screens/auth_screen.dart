@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/app_localizations.dart';
+import '../services/locale_controller.dart';
 import '../theme/app_theme.dart';
 import 'dashboard_screen.dart';
 
@@ -39,7 +41,8 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isLogin = true;
   bool _isLoading = false;
   bool _showPassword = false;
-  String? _fieldError;
+  // A key into the texts, not a String, so a visible error follows a language switch.
+  String Function(AppLocalizations)? _fieldError;
 
   /// Set once a sign-up succeeds but returns no session, i.e. the account needs
   /// email confirmation. The form is replaced by a "check your inbox" panel.
@@ -80,22 +83,20 @@ class _AuthScreenState extends State<AuthScreen> {
 
   /// Sign-up only. Returns (error message, the field to send them back to), or
   /// (null, null) when the input is good.
-  (String?, FocusNode?) _validateSignUp(String password, String confirm) {
+  (String Function(AppLocalizations)?, FocusNode?) _validateSignUp(
+      String password, String confirm) {
     if (password.length < _minPasswordLength) {
-      return ('Use at least $_minPasswordLength characters.', _passwordFocus);
+      return ((l) => l.authPasswordTooShort(_minPasswordLength), _passwordFocus);
     }
     // A host's account holds their guests' conversations, so make the password
     // do some work: an 8-char all-lowercase password is barely a password.
     if (!RegExp(r'[a-z]').hasMatch(password) ||
         !RegExp(r'[A-Z]').hasMatch(password) ||
         !RegExp(r'\d').hasMatch(password)) {
-      return (
-        'Use upper- and lower-case letters and at least one number.',
-        _passwordFocus,
-      );
+      return ((l) => l.authPasswordTooSimple, _passwordFocus);
     }
     if (password != confirm) {
-      return ("Passwords don't match.", _confirmFocus);
+      return ((l) => l.authPasswordMismatch, _confirmFocus);
     }
     return (null, null);
   }
@@ -106,7 +107,7 @@ class _AuthScreenState extends State<AuthScreen> {
     if (email.isEmpty || password.isEmpty) {
       // Was a silent no-op — tapping Sign In/Sign Up with a blank field did
       // nothing visible, reading as a broken button.
-      setState(() => _fieldError = 'Enter your email and password.');
+      setState(() => _fieldError = (l) => l.authMissingCredentials);
       return;
     }
 
@@ -176,14 +177,14 @@ class _AuthScreenState extends State<AuthScreen> {
     } on AuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message, style: context.onFillStyle), backgroundColor: context.palette.danger),
+          SnackBar(content: Text(_serverMessage(context, e), style: context.onFillStyle), backgroundColor: context.palette.danger),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Something went wrong. Please try again.', style: context.onFillStyle),
+              content: Text(AppLocalizations.of(context).authGenericError, style: context.onFillStyle),
               backgroundColor: context.palette.danger),
         );
       }
@@ -206,14 +207,14 @@ class _AuthScreenState extends State<AuthScreen> {
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Confirmation email resent.')),
+          SnackBar(content: Text(AppLocalizations.of(context).authConfirmationResent)),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Could not resend. Please try again.', style: context.onFillStyle),
+              content: Text(AppLocalizations.of(context).authResendFailed, style: context.onFillStyle),
               backgroundColor: context.palette.danger),
         );
       }
@@ -232,7 +233,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _sendPasswordReset() async {
     final email = _emailController.text.trim();
     if (email.isEmpty) {
-      setState(() => _fieldError = 'Enter your email address.');
+      setState(() => _fieldError = (l) => l.authMissingEmail);
       return;
     }
     setState(() {
@@ -249,14 +250,14 @@ class _AuthScreenState extends State<AuthScreen> {
     } on AuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message, style: context.onFillStyle), backgroundColor: context.palette.danger),
+          SnackBar(content: Text(_serverMessage(context, e), style: context.onFillStyle), backgroundColor: context.palette.danger),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Something went wrong. Please try again.', style: context.onFillStyle),
+              content: Text(AppLocalizations.of(context).authGenericError, style: context.onFillStyle),
               backgroundColor: context.palette.danger),
         );
       }
@@ -269,11 +270,19 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.palette.background,
-      body: LayoutBuilder(builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 900;
-        if (isWide) return _buildWideLayout();
-        return _buildNarrowLayout();
-      }),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: LayoutBuilder(builder: (context, constraints) {
+              final isWide = constraints.maxWidth >= 900;
+              if (isWide) return _buildWideLayout();
+              return _buildNarrowLayout();
+            }),
+          ),
+          const Positioned(
+              top: 12, right: 12, child: SafeArea(child: _LanguageMenu())),
+        ],
+      ),
     );
   }
 
@@ -326,6 +335,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   // ── Brand panel (left side on desktop) ───────────────────────────────────
   Widget _buildBrandPanel() {
+    final l10n = AppLocalizations.of(context);
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -350,7 +360,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 _buildLogo(large: true, light: true),
                 const Spacer(),
                 Text(
-                  'Give yourself\nthe gift of time.',
+                  l10n.authHeroTitle,
                   style: GoogleFonts.marcellus(
                     fontSize: AppTheme.responsiveFontSize(context, 42),
                     color: Colors.white,
@@ -359,8 +369,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
                 const SizedBox(height: 20),
                 Text(
-                  'Alfred answers every guest message,\n'
-                  '24/7 — while you live your life.',
+                  l10n.authHeroBody,
                   style: GoogleFonts.manrope(
                     fontSize: 17,
                     color: Colors.white.withValues(alpha: 0.82),
@@ -369,14 +378,14 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
                 const SizedBox(height: 40),
                 _buildFeaturePill(
-                    Icons.smart_toy_outlined, 'AI that knows your property'),
+                    Icons.smart_toy_outlined, l10n.authPillKnows),
                 const SizedBox(height: 14),
                 _buildFeaturePill(
-                    Icons.schedule_outlined, 'Replies at 3am so you don\'t'),
+                    Icons.schedule_outlined, l10n.authPillNight),
                 const SizedBox(height: 14),
                 _buildFeaturePill(
                     Icons.sentiment_satisfied_alt_outlined,
-                    'Guests love it, hosts love it more'),
+                    l10n.authPillLoved),
                 const Spacer(),
               ],
             ),
@@ -399,12 +408,14 @@ class _AuthScreenState extends State<AuthScreen> {
           child: Icon(icon, color: Colors.white, size: 18),
         ),
         const SizedBox(width: 12),
-        Text(
-          label,
-          style: GoogleFonts.manrope(
-            fontSize: 14,
-            color: Colors.white.withValues(alpha: 0.9),
-            fontWeight: FontWeight.w500,
+        Flexible(
+          child: Text(
+            label,
+            style: GoogleFonts.manrope(
+              fontSize: 14,
+              color: Colors.white.withValues(alpha: 0.9),
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ],
@@ -446,6 +457,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   // ── "Confirm your email" step (sign-up returned no session) ───────────────
   Widget _buildAwaitingConfirmation() {
+    final l10n = AppLocalizations.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -454,7 +466,7 @@ class _AuthScreenState extends State<AuthScreen> {
             size: 44, color: context.palette.primary),
         const SizedBox(height: 20),
         Text(
-          'Confirm your email',
+          l10n.authConfirmEmailTitle,
           style: GoogleFonts.marcellus(
             fontSize: 26,
             fontWeight: FontWeight.w400,
@@ -463,8 +475,7 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
         const SizedBox(height: 10),
         Text(
-          'We sent a confirmation link to $_awaitingConfirmationFor.\n'
-          'Open it to activate your account, then sign in.',
+          l10n.authConfirmationSent(_awaitingConfirmationFor!),
           style: GoogleFonts.manrope(
             fontSize: 14,
             height: 1.5,
@@ -482,7 +493,7 @@ class _AuthScreenState extends State<AuthScreen> {
               _confirmController.clear();
             }),
             child: Text(
-              'Back to sign in',
+              l10n.authBackToSignIn,
               style: GoogleFonts.manrope(
                   fontSize: 15, fontWeight: FontWeight.w500),
             ),
@@ -493,7 +504,9 @@ class _AuthScreenState extends State<AuthScreen> {
           child: TextButton(
             onPressed: _isResendingConfirmation ? null : _resendConfirmation,
             child: Text(
-              _isResendingConfirmation ? 'Resending…' : 'Resend email',
+              _isResendingConfirmation
+                  ? l10n.authResending
+                  : l10n.authResendEmail,
               style: GoogleFonts.manrope(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -508,6 +521,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   // ── Notice shown when sign-up hit an already-registered email ────────────
   Widget _buildAlreadyRegistered() {
+    final l10n = AppLocalizations.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -515,7 +529,7 @@ class _AuthScreenState extends State<AuthScreen> {
         Icon(Icons.info_outline, size: 44, color: context.palette.primary),
         const SizedBox(height: 20),
         Text(
-          'Email already registered',
+          l10n.authAlreadyRegisteredTitle,
           style: GoogleFonts.marcellus(
             fontSize: 26,
             fontWeight: FontWeight.w400,
@@ -524,8 +538,7 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
         const SizedBox(height: 10),
         Text(
-          'Your email is already registered. If you forgot your password, '
-          'you can reset it below.',
+          l10n.authAlreadyRegisteredBody,
           style: GoogleFonts.manrope(
             fontSize: 14,
             height: 1.5,
@@ -541,7 +554,7 @@ class _AuthScreenState extends State<AuthScreen> {
               _showForgotPassword = true;
             }),
             child: Text(
-              'Reset password',
+              l10n.authResetPassword,
               style: GoogleFonts.manrope(
                   fontSize: 15, fontWeight: FontWeight.w500),
             ),
@@ -557,7 +570,7 @@ class _AuthScreenState extends State<AuthScreen> {
               _confirmController.clear();
             }),
             child: Text(
-              'Back to sign in',
+              l10n.authBackToSignIn,
               style: GoogleFonts.manrope(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -572,6 +585,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   // ── "Check your inbox" step after a password-reset email is sent ─────────
   Widget _buildResetSent() {
+    final l10n = AppLocalizations.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -580,7 +594,7 @@ class _AuthScreenState extends State<AuthScreen> {
             size: 44, color: context.palette.primary),
         const SizedBox(height: 20),
         Text(
-          'Check your email',
+          l10n.authCheckEmailTitle,
           style: GoogleFonts.marcellus(
             fontSize: 26,
             fontWeight: FontWeight.w400,
@@ -589,8 +603,7 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
         const SizedBox(height: 10),
         Text(
-          'We sent a password reset link to $_resetSentTo.\n'
-          'Open it to choose a new password.',
+          l10n.authResetSent(_resetSentTo!),
           style: GoogleFonts.manrope(
             fontSize: 14,
             height: 1.5,
@@ -606,7 +619,7 @@ class _AuthScreenState extends State<AuthScreen> {
               _showForgotPassword = false;
             }),
             child: Text(
-              'Back to sign in',
+              l10n.authBackToSignIn,
               style: GoogleFonts.manrope(
                   fontSize: 15, fontWeight: FontWeight.w500),
             ),
@@ -617,7 +630,7 @@ class _AuthScreenState extends State<AuthScreen> {
           child: TextButton(
             onPressed: _isSendingReset ? null : _sendPasswordReset,
             child: Text(
-              _isSendingReset ? 'Resending…' : 'Resend email',
+              _isSendingReset ? l10n.authResending : l10n.authResendEmail,
               style: GoogleFonts.manrope(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -632,12 +645,13 @@ class _AuthScreenState extends State<AuthScreen> {
 
   // ── "Forgot password" mini-form ───────────────────────────────────────────
   Widget _buildForgotPasswordForm() {
+    final l10n = AppLocalizations.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Reset your password',
+          l10n.authResetTitle,
           style: GoogleFonts.marcellus(
             fontSize: 26,
             fontWeight: FontWeight.w400,
@@ -646,7 +660,7 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          "Enter your email and we'll send you a reset link",
+          l10n.authResetSubtitle,
           style: GoogleFonts.manrope(
             fontSize: 14,
             color: context.palette.textSecondary,
@@ -655,9 +669,9 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(height: 32),
         TextField(
           controller: _emailController,
-          decoration: const InputDecoration(
-            labelText: 'Email address',
-            prefixIcon: Icon(Icons.email_outlined),
+          decoration: InputDecoration(
+            labelText: l10n.authEmailLabel,
+            prefixIcon: const Icon(Icons.email_outlined),
           ),
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.done,
@@ -667,7 +681,7 @@ class _AuthScreenState extends State<AuthScreen> {
         if (_fieldError != null) ...[
           const SizedBox(height: 12),
           Text(
-            _fieldError!,
+            _fieldError!(l10n),
             style: GoogleFonts.manrope(
                 fontSize: 13, color: context.palette.danger),
           ),
@@ -687,7 +701,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                   )
                 : Text(
-                    'Send reset link',
+                    l10n.authSendResetLink,
                     style: GoogleFonts.manrope(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
@@ -710,7 +724,7 @@ class _AuthScreenState extends State<AuthScreen> {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             child: Text(
-              'Back to sign in',
+              l10n.authBackToSignIn,
               style: GoogleFonts.manrope(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -729,6 +743,8 @@ class _AuthScreenState extends State<AuthScreen> {
     if (_alreadyRegisteredEmail != null) return _buildAlreadyRegistered();
     if (_resetSentTo != null) return _buildResetSent();
     if (_showForgotPassword) return _buildForgotPasswordForm();
+
+    final l10n = AppLocalizations.of(context);
 
     // Marks the fields as a login form for the browser's password manager
     // (Flutter web draws its own fields, so without this none is offered).
@@ -753,7 +769,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Sign in to open this conversation.',
+                    l10n.authSignInToOpenConversation,
                     style: GoogleFonts.manrope(
                         fontSize: 13, color: context.palette.textPrimary),
                   ),
@@ -777,7 +793,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Email confirmed. Sign in to continue.',
+                    l10n.authEmailConfirmed,
                     style: GoogleFonts.manrope(
                         fontSize: 13, color: context.palette.textPrimary),
                   ),
@@ -801,7 +817,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'That reset link is invalid or has expired.',
+                    l10n.authResetLinkInvalid,
                     style: GoogleFonts.manrope(
                         fontSize: 13, color: context.palette.textPrimary),
                   ),
@@ -814,7 +830,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   child: Text(
-                    'Send a new one',
+                    l10n.authSendNewOne,
                     style: GoogleFonts.manrope(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -827,7 +843,7 @@ class _AuthScreenState extends State<AuthScreen> {
           const SizedBox(height: 20),
         ],
         Text(
-          _isLogin ? 'Welcome back' : 'Create your account',
+          _isLogin ? l10n.authWelcomeBack : l10n.authCreateAccount,
           style: GoogleFonts.marcellus(
             fontSize: 26,
             fontWeight: FontWeight.w400,
@@ -837,8 +853,8 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(height: 6),
         Text(
           _isLogin
-              ? 'Sign in to manage your properties'
-              : 'Start giving yourself time back',
+              ? l10n.authSignInSubtitle
+              : l10n.authSignUpSubtitle,
           style: GoogleFonts.manrope(
             fontSize: 14,
             color: context.palette.textSecondary,
@@ -848,9 +864,9 @@ class _AuthScreenState extends State<AuthScreen> {
         // Email
         TextField(
           controller: _emailController,
-          decoration: const InputDecoration(
-            labelText: 'Email address',
-            prefixIcon: Icon(Icons.email_outlined),
+          decoration: InputDecoration(
+            labelText: l10n.authEmailLabel,
+            prefixIcon: const Icon(Icons.email_outlined),
           ),
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
@@ -871,10 +887,11 @@ class _AuthScreenState extends State<AuthScreen> {
             if (_fieldError != null) setState(() => _fieldError = null);
           },
           decoration: InputDecoration(
-            labelText: 'Password',
+            labelText: l10n.authPasswordLabel,
             helperText: _isLogin
                 ? null
-                : 'At least 8 characters, with upper- and lower-case and a number',
+                : l10n.authPasswordHelper(_minPasswordLength),
+            helperMaxLines: 2,
             prefixIcon: const Icon(Icons.lock_outline),
             suffixIcon: Padding(
               padding: const EdgeInsets.only(right: 6),
@@ -887,7 +904,9 @@ class _AuthScreenState extends State<AuthScreen> {
                   color: context.palette.textMuted,
                 ),
                 splashRadius: 22,
-                tooltip: _showPassword ? 'Hide password' : 'Show password',
+                tooltip: _showPassword
+                    ? l10n.authHidePassword
+                    : l10n.authShowPassword,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 padding: EdgeInsets.zero,
                 onPressed: () =>
@@ -917,7 +936,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               child: Text(
-                'Forgot password?',
+                l10n.authForgotPassword,
                 style: GoogleFonts.manrope(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -938,9 +957,9 @@ class _AuthScreenState extends State<AuthScreen> {
             onChanged: (_) {
               if (_fieldError != null) setState(() => _fieldError = null);
             },
-            decoration: const InputDecoration(
-              labelText: 'Confirm password',
-              prefixIcon: Icon(Icons.lock_outline),
+            decoration: InputDecoration(
+              labelText: l10n.authConfirmPasswordLabel,
+              prefixIcon: const Icon(Icons.lock_outline),
             ),
             obscureText: !_showPassword,
             textInputAction: TextInputAction.done,
@@ -950,7 +969,7 @@ class _AuthScreenState extends State<AuthScreen> {
         if (_fieldError != null) ...[
           const SizedBox(height: 12),
           Text(
-            _fieldError!,
+            _fieldError!(l10n),
             style: GoogleFonts.manrope(
                 fontSize: 13, color: context.palette.danger),
           ),
@@ -971,7 +990,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                   )
                 : Text(
-                    _isLogin ? 'Sign In' : 'Sign Up',
+                    _isLogin ? l10n.authSignInButton : l10n.authSignUpButton,
                     style: GoogleFonts.manrope(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
@@ -981,13 +1000,12 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
         const SizedBox(height: 20),
         // Toggle login/signup
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              _isLogin
-                  ? "Don't have an account?"
-                  : 'Already have an account?',
+              _isLogin ? l10n.authNoAccount : l10n.authHaveAccount,
               style: GoogleFonts.manrope(
                   fontSize: 13, color: context.palette.textSecondary),
             ),
@@ -1005,7 +1023,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               child: Text(
-                _isLogin ? 'Sign up' : 'Sign in',
+                _isLogin ? l10n.authSignUpLink : l10n.authSignInLink,
                 style: GoogleFonts.manrope(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -1016,6 +1034,102 @@ class _AuthScreenState extends State<AuthScreen> {
           ],
         ),
       ],
+      ),
+    );
+  }
+}
+
+/// Supabase's messages are English; the common ones are translated.
+String _serverMessage(BuildContext context, AuthException e) {
+  final l10n = AppLocalizations.of(context);
+  if (l10n.localeName == 'en') return e.message;
+  return switch (e.code) {
+    'invalid_credentials' => l10n.authErrorInvalidCredentials,
+    'email_not_confirmed' => l10n.authErrorEmailNotConfirmed,
+    'weak_password' => l10n.authErrorWeakPassword,
+    'email_address_invalid' => l10n.authErrorInvalidEmail,
+    'over_email_send_rate_limit' ||
+    'over_request_rate_limit' =>
+      l10n.authErrorTooManyAttempts,
+    _ => e.message,
+  };
+}
+
+/// Globe + the current language's own name; opens a menu of every language.
+class _LanguageMenu extends StatefulWidget {
+  const _LanguageMenu();
+
+  @override
+  State<_LanguageMenu> createState() => _LanguageMenuState();
+}
+
+class _LanguageMenuState extends State<_LanguageMenu> {
+  // MenuAnchor needs the button's node to move focus between it and the menu.
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final style = GoogleFonts.manrope(fontSize: 13, fontWeight: FontWeight.w600);
+    return MenuAnchor(
+      childFocusNode: _focus,
+      // Lines the menu's right edge up with the button's, inside the screen.
+      alignmentOffset: const Offset(-48, 6),
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(p.surface),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: p.border),
+        )),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+      ),
+      menuChildren: [
+        for (final locale in pickerLocales)
+          // Screen readers hear a radio choice, so the current one is marked.
+          MergeSemantics(
+              child: Semantics(
+            inMutuallyExclusiveGroup: true,
+            checked: locale.languageCode == l10n.localeName,
+            child: MenuItemButton(
+              onPressed: () => localeController.choose(locale.languageCode),
+              style: MenuItemButton.styleFrom(
+                minimumSize: const Size(140, 44),
+                foregroundColor: p.textPrimary,
+                textStyle: style,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+              trailingIcon: locale.languageCode == l10n.localeName
+                  ? Icon(Icons.check_rounded, size: 18, color: p.primary)
+                  : const SizedBox(width: 18),
+              child: Text(lookupAppLocalizations(locale).languageName),
+            ),
+          )),
+      ],
+      builder: (context, menu, _) => Tooltip(
+        message: l10n.languageLabel,
+        child: OutlinedButton.icon(
+          focusNode: _focus,
+          onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+          style: OutlinedButton.styleFrom(
+            backgroundColor: p.surface,
+            foregroundColor: p.textPrimary,
+            side: BorderSide(color: p.border),
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            textStyle: style,
+          ),
+          icon: const Icon(Icons.language_rounded, size: 18),
+          label: Text(l10n.languageName),
+        ),
       ),
     );
   }

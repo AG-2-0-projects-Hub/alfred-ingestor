@@ -1,0 +1,291 @@
+{
+  "@@locale": "en",
+  "languageName": "English",
+  "@languageName": {
+    "description": "This language's own name, shown in the language menus"
+  },
+  "languageLabel": "Language",
+  "@languageLabel": {
+    "description": "Sign-in screen: tooltip / screen-reader name of the language button"
+  },
+  "languageSectionTitle": "App language",
+  "@languageSectionTitle": {
+    "description": "Profile dialog: heading of the language section"
+  },
+  "languageAlertsNote": "Alerts use this language too.",
+  "@languageAlertsNote": {
+    "description": "Profile dialog: note under the language choice"
+  },
+  "authHeroTitle": "Give yourself\nthe gift of time.",
+  "@authHeroTitle": {
+    "description": "Sign-in, desktop brand panel: headline"
+  },
+  "authHeroBody": "Alfred answers every guest message,\n24/7 — while you live your life.",
+  "@authHeroBody": {
+    "description": "Sign-in, desktop brand panel: text under the headline"
+  },
+  "authPillKnows": "AI that knows your property",
+  "@authPillKnows": {
+    "description": "Sign-in, brand panel: first feature"
+  },
+  "authPillNight": "Replies at 3am so you don't",
+  "@authPillNight": {
+    "description": "Sign-in, brand panel: second feature"
+  },
+  "authPillLoved": "Guests love it, hosts love it more",
+  "@authPillLoved": {
+    "description": "Sign-in, brand panel: third feature"
+  },
+  "authWelcomeBack": "Welcome back",
+  "@authWelcomeBack": {
+    "description": "Sign-in form title"
+  },
+  "authCreateAccount": "Create your account",
+  "@authCreateAccount": {
+    "description": "Sign-up form title"
+  },
+  "authSignInSubtitle": "Sign in to manage your properties",
+  "@authSignInSubtitle": {
+    "description": "Sign-in form subtitle"
+  },
+  "authSignUpSubtitle": "Start giving yourself time back",
+  "@authSignUpSubtitle": {
+    "description": "Sign-up form subtitle"
+  },
+  "authEmailLabel": "Email address",
+  "@authEmailLabel": {
+    "description": "Email field label"
+  },
+  "authPasswordLabel": "Password",
+  "@authPasswordLabel": {
+    "description": "Password field label"
+  },
+  "authConfirmPasswordLabel": "Confirm password",
+  "@authConfirmPasswordLabel": {
+    "description": "Sign-up: repeat password field"
+  },
+  "authPasswordHelper": "At least {min} characters, with upper- and lower-case and a number",
+  "@authPasswordHelper": {
+    "description": "Sign-up: hint under the password field",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "authShowPassword": "Show password",
+  "@authShowPassword": {
+    "description": "Eye button tooltip"
+  },
+  "authHidePassword": "Hide password",
+  "@authHidePassword": {
+    "description": "Eye button tooltip"
+  },
+  "authForgotPassword": "Forgot password?",
+  "@authForgotPassword": {
+    "description": "Link under the password field"
+  },
+  "authSignInButton": "Sign In",
+  "@authSignInButton": {
+    "description": "Main button, sign-in"
+  },
+  "authSignUpButton": "Sign Up",
+  "@authSignUpButton": {
+    "description": "Main button, sign-up"
+  },
+  "authNoAccount": "Don't have an account?",
+  "@authNoAccount": {
+    "description": "Below the sign-in button"
+  },
+  "authSignUpLink": "Sign up",
+  "@authSignUpLink": {
+    "description": "Link to the sign-up form"
+  },
+  "authHaveAccount": "Already have an account?",
+  "@authHaveAccount": {
+    "description": "Below the sign-up button"
+  },
+  "authSignInLink": "Sign in",
+  "@authSignInLink": {
+    "description": "Link to the sign-in form"
+  },
+  "authSignInToOpenConversation": "Sign in to open this conversation.",
+  "@authSignInToOpenConversation": {
+    "description": "Banner after tapping an alert link while signed out"
+  },
+  "authEmailConfirmed": "Email confirmed. Sign in to continue.",
+  "@authEmailConfirmed": {
+    "description": "Banner after the confirmation link"
+  },
+  "authResetLinkInvalid": "That reset link is invalid or has expired.",
+  "@authResetLinkInvalid": {
+    "description": "Banner for a dead password-reset link"
+  },
+  "authSendNewOne": "Send a new one",
+  "@authSendNewOne": {
+    "description": "Button on that banner"
+  },
+  "authConfirmEmailTitle": "Confirm your email",
+  "@authConfirmEmailTitle": {
+    "description": "After sign-up: title"
+  },
+  "authConfirmationSent": "We sent a confirmation link to {email}.\nOpen it to activate your account, then sign in.",
+  "@authConfirmationSent": {
+    "description": "After sign-up: body",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "authBackToSignIn": "Back to sign in",
+  "@authBackToSignIn": {
+    "description": "Button/link back to the form"
+  },
+  "authResendEmail": "Resend email",
+  "@authResendEmail": {
+    "description": "Resend link"
+  },
+  "authResending": "Resending…",
+  "@authResending": {
+    "description": "Resend link while sending"
+  },
+  "authAlreadyRegisteredTitle": "Email already registered",
+  "@authAlreadyRegisteredTitle": {
+    "description": "Sign-up with a known email: title"
+  },
+  "authAlreadyRegisteredBody": "Your email is already registered. If you forgot your password, you can reset it below.",
+  "@authAlreadyRegisteredBody": {
+    "description": "Sign-up with a known email: body"
+  },
+  "authResetPassword": "Reset password",
+  "@authResetPassword": {
+    "description": "Button on that screen"
+  },
+  "authCheckEmailTitle": "Check your email",
+  "@authCheckEmailTitle": {
+    "description": "After asking for a reset link: title"
+  },
+  "authResetSent": "We sent a password reset link to {email}.\nOpen it to choose a new password.",
+  "@authResetSent": {
+    "description": "After asking for a reset link: body",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "authResetTitle": "Reset your password",
+  "@authResetTitle": {
+    "description": "Forgot-password form title"
+  },
+  "authResetSubtitle": "Enter your email and we'll send you a reset link",
+  "@authResetSubtitle": {
+    "description": "Forgot-password form subtitle"
+  },
+  "authSendResetLink": "Send reset link",
+  "@authSendResetLink": {
+    "description": "Forgot-password button"
+  },
+  "authPasswordTooShort": "Use at least {min} characters.",
+  "@authPasswordTooShort": {
+    "description": "Sign-up error",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "authPasswordTooSimple": "Use upper- and lower-case letters and at least one number.",
+  "@authPasswordTooSimple": {
+    "description": "Sign-up error"
+  },
+  "authPasswordMismatch": "Passwords don't match.",
+  "@authPasswordMismatch": {
+    "description": "Sign-up error"
+  },
+  "authMissingCredentials": "Enter your email and password.",
+  "@authMissingCredentials": {
+    "description": "Sign-in error: empty field"
+  },
+  "authMissingEmail": "Enter your email address.",
+  "@authMissingEmail": {
+    "description": "Forgot-password error: empty field"
+  },
+  "authGenericError": "Something went wrong. Please try again.",
+  "@authGenericError": {
+    "description": "Red message bar"
+  },
+  "authConfirmationResent": "Confirmation email resent.",
+  "@authConfirmationResent": {
+    "description": "Message bar"
+  },
+  "authResendFailed": "Could not resend. Please try again.",
+  "@authResendFailed": {
+    "description": "Red message bar"
+  },
+  "authErrorInvalidCredentials": "Invalid login credentials",
+  "@authErrorInvalidCredentials": {
+    "description": "Server error: wrong email or password"
+  },
+  "authErrorEmailNotConfirmed": "Email not confirmed",
+  "@authErrorEmailNotConfirmed": {
+    "description": "Server error"
+  },
+  "authErrorWeakPassword": "That password is too weak. Use a longer one.",
+  "@authErrorWeakPassword": {
+    "description": "Server error"
+  },
+  "authErrorInvalidEmail": "That email address is not valid.",
+  "@authErrorInvalidEmail": {
+    "description": "Server error"
+  },
+  "authErrorTooManyAttempts": "Too many attempts. Wait a moment and try again.",
+  "@authErrorTooManyAttempts": {
+    "description": "Server error: rate limit"
+  },
+  "timeJustNow": "Just now",
+  "@timeJustNow": {
+    "description": "Under a chat message: under 45 seconds old"
+  },
+  "timeSecondsAgo": "{n}s ago",
+  "@timeSecondsAgo": {
+    "description": "Under a chat message",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeMinutesAgo": "{n}m ago",
+  "@timeMinutesAgo": {
+    "description": "Under a chat message",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeHoursAgo": "{n}h ago",
+  "@timeHoursAgo": {
+    "description": "Under a chat message",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeYesterday": "Yesterday",
+  "@timeYesterday": {
+    "description": "Under a chat message"
+  },
+  "timeDaysAgo": "{n}d ago",
+  "@timeDaysAgo": {
+    "description": "Under a chat message",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
+}

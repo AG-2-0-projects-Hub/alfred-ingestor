@@ -30,8 +30,8 @@ import sentry_sdk
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 
 from services import (
-    burst_buffer, guardrails, supabase_client, task_queue, telegram_client,
-    welcome,
+    burst_buffer, guardrails, host_texts, supabase_client, task_queue,
+    telegram_client, welcome,
 )
 from routers import messages as messages_router
 from routers.messages import process_guest_message, _notify_channel_transition
@@ -64,13 +64,8 @@ _TOO_LONG = "Sorry, that took a little too long. Please send your message again.
 _GENERIC_ERR = "Sorry, something went wrong on my side. Please try again in a moment."
 
 # Host-side (escalation alerts + reply-from-Telegram) — see routers/messages.py's
-# escalation block for where the alert itself is sent.
-_HOST_LINK_EXPIRED = (
-    "This connection link has expired or was already used. Generate a new one "
-    "from your dashboard profile."
-)
-_HOST_LINKED = "✅ Connected! You'll get an alert here whenever a guest needs you."
-_HOST_REPLY_NONE_ACTIVE = "No conversation is currently waiting for a reply."
+# escalation block for where the alert itself is sent. What the host reads is in
+# services/host_texts.py, in their app language.
 _RESOLVED_PREFIX = "resolved_"
 _SELECT_PREFIX = "select_"
 
@@ -459,31 +454,36 @@ async def _handle_host_start(chat_id, code: str) -> None:
     single-use — see supabase_client.create_host_telegram_link_code."""
     host_id = await asyncio.to_thread(supabase_client.resolve_host_telegram_code, code)
     if not host_id:
-        await telegram_client.send_message(chat_id, _HOST_LINK_EXPIRED)
+        # Nobody to look a language up for: every language we have.
+        await telegram_client.send_message(chat_id, "\n\n".join(
+            host_texts.t(lang, "link_expired") for lang in host_texts.TEXTS
+        ))
         return
     await asyncio.to_thread(supabase_client.link_host_telegram, host_id, chat_id)
-    await telegram_client.send_message(chat_id, _HOST_LINKED)
+    lang = await messages_router._host_lang(host_id)
+    await telegram_client.send_message(chat_id, host_texts.t(lang, "linked"))
 
 
-def _conversation_label(conversation: dict) -> str:
-    label = conversation.get("guest_name") or "your guest"
+def _conversation_label(conversation: dict, lang: str) -> str:
+    label = conversation.get("guest_name") or host_texts.t(lang, "your_guest")
     if conversation.get("property_name"):
         label = f"{label} — {conversation['property_name']}"
     return label
 
 
-async def _send_picker(chat_id, active: list[dict], prefix: str = "") -> None:
+async def _send_picker(
+    chat_id, active: list[dict], lang: str, prefix: str = "",
+) -> None:
     """One inline button per active escalation (select_<booking_id>), each its
     own row — the multi-escalation picker. Ported from the legacy Make.com
     blueprint's design (button-per-guest, tap-to-lock), adapted onto this
     project's booking_id/host_profiles.active_conversation_booking_id."""
     count = len(active)
-    text = (
-        f"{prefix}You have {count} active conversation{'s' if count != 1 else ''}. "
-        "Choose one to reply to:"
+    text = prefix + host_texts.t(
+        lang, "picker_one" if count == 1 else "picker_many", count=count,
     )
     buttons = [
-        (_conversation_label(a), f"{_SELECT_PREFIX}{a['booking_id']}")
+        (_conversation_label(a, lang), f"{_SELECT_PREFIX}{a['booking_id']}")
         for a in active
     ]
     await telegram_client.send_alert(chat_id, text, buttons)
@@ -493,18 +493,21 @@ async def _handle_host_switch(chat_id, host_id: str) -> None:
     """`/switch` — reopen the picker on demand, regardless of any current
     lock. Does not itself change or clear the lock; only a picker tap (or a
     reply-to) does that — see _handle_select_callback / _handle_host_reply."""
+    lang = await messages_router._host_lang(host_id)
     try:
         active = await asyncio.to_thread(
             supabase_client.get_active_intervene_conversations, host_id
         )
         if not active:
-            await telegram_client.send_message(chat_id, _HOST_REPLY_NONE_ACTIVE)
+            await telegram_client.send_message(
+                chat_id, host_texts.t(lang, "none_active"))
             return
-        await _send_picker(chat_id, active)
+        await _send_picker(chat_id, active, lang)
     except Exception as exc:
         log.exception("telegram host switch failed for host=%s: %s", host_id, exc)
         sentry_sdk.capture_exception(exc)
-        await telegram_client.send_message(chat_id, _GENERIC_ERR)
+        await telegram_client.send_message(
+            chat_id, host_texts.t(lang, "generic_error"))
 
 
 async def _handle_host_reply(
@@ -529,6 +532,7 @@ async def _handle_host_reply(
     Every successfully routed reply gets a lightweight echo so the host is
     never unsure which guest/property it reached.
     """
+    lang = await messages_router._host_lang(host_id)
     try:
         conversation = None
         note = ""
@@ -567,17 +571,18 @@ async def _handle_host_reply(
                     await asyncio.to_thread(
                         supabase_client.set_host_active_conversation, host_id, None
                     )
-                    note = "That conversation was already resolved. "
+                    note = host_texts.t(lang, "already_resolved") + " "
 
         if not conversation:
             active = await asyncio.to_thread(
                 supabase_client.get_active_intervene_conversations, host_id
             )
             if not active:
-                await telegram_client.send_message(chat_id, note + _HOST_REPLY_NONE_ACTIVE)
+                await telegram_client.send_message(
+                    chat_id, note + host_texts.t(lang, "none_active"))
                 return
             if len(active) > 1:
-                await _send_picker(chat_id, active, prefix=note)
+                await _send_picker(chat_id, active, lang, prefix=note)
                 return
             conversation = active[0]
             await asyncio.to_thread(
@@ -600,15 +605,18 @@ async def _handle_host_reply(
         # message the guest never actually received (found live 2026-09-23
         # auditing for this exact class of gap after two earlier ones).
         delivery = await messages_router._host_send_core(conversation["id"], text)
-        label = _conversation_label(conversation)
+        label = _conversation_label(conversation, lang)
         if delivery:
-            await telegram_client.send_message(chat_id, f"{note}⚠️ {delivery}")
+            why = messages_router._delivery_for_host(delivery, lang)
+            await telegram_client.send_message(chat_id, f"{note}⚠️ {why}")
         else:
-            await telegram_client.send_italic(chat_id, f"{note}✓ Sent to {label}")
+            await telegram_client.send_italic(
+                chat_id, note + host_texts.t(lang, "sent_to", label=label))
     except Exception as exc:
         log.exception("telegram host reply failed for host=%s: %s", host_id, exc)
         sentry_sdk.capture_exception(exc)
-        await telegram_client.send_message(chat_id, _GENERIC_ERR)
+        await telegram_client.send_message(
+            chat_id, host_texts.t(lang, "generic_error"))
 
 
 async def _handle_select_callback(
@@ -616,10 +624,12 @@ async def _handle_select_callback(
 ) -> None:
     """Picker button tap (callback_data 'select_<booking_id>') — lock the host
     onto this conversation, same effect as replying-to its alert directly."""
+    lang = "en"
     try:
         host_id = await asyncio.to_thread(
             supabase_client.get_host_by_telegram_chat_id, chat_id
         )
+        lang = await messages_router._host_lang(host_id)
         target = host_id and await asyncio.to_thread(
             supabase_client.get_conversation_for_host_lock, host_id, booking_id
         )
@@ -631,11 +641,11 @@ async def _handle_select_callback(
             # which case it was.
             if callback_id:
                 await telegram_client.answer_callback_query(
-                    callback_id, "That conversation is no longer active"
+                    callback_id, host_texts.t(lang, "not_active")
                 )
             if message_id is not None:
                 await telegram_client.edit_message(
-                    chat_id, message_id, "That conversation is no longer active."
+                    chat_id, message_id, host_texts.t(lang, "not_active") + "."
                 )
             return
 
@@ -643,17 +653,34 @@ async def _handle_select_callback(
             supabase_client.set_host_active_conversation, host_id, booking_id
         )
         if callback_id:
-            await telegram_client.answer_callback_query(callback_id, "Connected")
+            await telegram_client.answer_callback_query(
+                callback_id, host_texts.t(lang, "connected"))
         if message_id is not None:
             await telegram_client.edit_message(
                 chat_id, message_id,
-                f"🔗 Connected to {_conversation_label(target)}. Type your reply here.",
+                host_texts.t(lang, "connected_to",
+                             label=_conversation_label(target, lang)),
             )
     except Exception as exc:
         log.exception("telegram select callback failed for booking=%s: %s", booking_id, exc)
         sentry_sdk.capture_exception(exc)
         if callback_id:
-            await telegram_client.answer_callback_query(callback_id, "Something went wrong")
+            await telegram_client.answer_callback_query(
+                callback_id, host_texts.t(lang, "something_wrong"))
+
+
+async def _chat_lang(chat_id) -> str:
+    """The language of the host linked to this chat, for the one reply that has
+    no other reason to look the host up. Never raises."""
+    host_id = None
+    if chat_id is not None:
+        try:
+            host_id = await asyncio.to_thread(
+                supabase_client.get_host_by_telegram_chat_id, chat_id
+            )
+        except Exception as exc:
+            log.warning("telegram: host lookup failed: %s", type(exc).__name__)
+    return await messages_router._host_lang(host_id)
 
 
 async def _handle_callback(callback: dict) -> None:
@@ -676,14 +703,17 @@ async def _handle_callback(callback: dict) -> None:
 
     if not data.startswith(_RESOLVED_PREFIX) or chat_id is None:
         if callback_id:
-            await telegram_client.answer_callback_query(callback_id, "Unsupported action")
+            await telegram_client.answer_callback_query(
+                callback_id, host_texts.t(await _chat_lang(chat_id), "unsupported"))
         return
 
     booking_id = data[len(_RESOLVED_PREFIX):]
+    lang = "en"
     try:
         host_id = await asyncio.to_thread(
             supabase_client.get_host_by_telegram_chat_id, chat_id
         )
+        lang = await messages_router._host_lang(host_id)
         owns = host_id and await asyncio.to_thread(
             supabase_client.host_owns_booking, host_id, booking_id
         )
@@ -692,7 +722,8 @@ async def _handle_callback(callback: dict) -> None:
             # the booking exists, so this can't be used to probe other hosts'
             # data.
             if callback_id:
-                await telegram_client.answer_callback_query(callback_id, "Not your conversation")
+                await telegram_client.answer_callback_query(
+                    callback_id, host_texts.t(lang, "not_yours"))
             return
 
         await messages_router._resolve_conversation_core(booking_id)
@@ -701,14 +732,16 @@ async def _handle_callback(callback: dict) -> None:
         sentry_sdk.capture_exception(exc)
         if callback_id:
             await telegram_client.answer_callback_query(
-                callback_id, "Something went wrong — try the dashboard"
+                callback_id, host_texts.t(lang, "try_dashboard")
             )
         return
 
     if callback_id:
-        await telegram_client.answer_callback_query(callback_id, "Resolved ✓")
+        await telegram_client.answer_callback_query(
+            callback_id, host_texts.t(lang, "resolved_toast"))
     if message_id is not None:
-        await telegram_client.edit_message(chat_id, message_id, "✅ Resolved")
+        await telegram_client.edit_message(
+            chat_id, message_id, host_texts.t(lang, "resolved_message"))
 
 
 async def _handle_guest_message(

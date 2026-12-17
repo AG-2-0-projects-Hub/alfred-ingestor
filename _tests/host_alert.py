@@ -131,7 +131,8 @@ check("follow-up while the host has taken over names the guest",
       handle(guest(), "intervene").startswith("💬 <b>Juanito pestanas · Bungalow</b>"))
 check("message after the stay ended names the guest",
       handle(guest(dates=("2026-01-10", "2026-01-12")), "autopilot")
-      .startswith("🔔 <b>Juanito pestanas · Bungalow</b>\nStay: 10–12 Jan\nReason: stay ended"))
+      .startswith("🔔 <b>Juanito pestanas · Bungalow</b>\nStay: 10–12 Jan\n"
+                  "Your guest wrote after the stay ended."))
 
 print(f"\n{len(failures)} failure(s)")
 sys.exit(1 if failures else 0)

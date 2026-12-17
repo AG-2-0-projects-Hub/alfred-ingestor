@@ -1,42 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../l10n/app_localizations.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
+import '../utils/relative_time.dart';
 import 'guest_stay_fields.dart';
 
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-/// '2026-11-12' -> '12 Nov' ('Thu 12 Nov' with [weekday]; the year is added
-/// when it isn't the current one).
-String _day(String iso, {bool weekday = false}) {
+/// '2026-11-12' -> '12 Nov' ('Thu 12 Nov' with [weekday]).
+String _day(String iso, String locale, {bool weekday = false}) {
   final d = DateTime.tryParse(iso);
-  if (d == null) return iso;
-  final y = d.year == DateTime.now().year ? '' : ' ${d.year}';
-  final w = weekday ? '${_weekdays[d.weekday - 1]} ' : '';
-  return '$w${d.day} ${_months[d.month - 1]}$y';
+  return d == null ? iso : dayLabel(d, locale, weekday: weekday);
 }
 
-String _dayTime(String date, String? time, {bool weekday = false}) {
-  final d = _day(date, weekday: weekday);
+String _dayTime(String date, String? time, String locale,
+    {bool weekday = false}) {
+  final d = _day(date, locale, weekday: weekday);
   return time == null ? d : '$d $time';
 }
 
-/// '2026-12-10','2026-12-12' -> '10–12 Dec'; across months '30 Nov–2 Dec'; the
-/// year is added when it isn't the current one.
-String _range(String a, String b) {
+String _range(String a, String b, String locale) {
   final x = DateTime.tryParse(a), y = DateTime.tryParse(b);
-  if (x == null || y == null) return '$a–$b';
-  final now = DateTime.now().year;
-  final yr = (x.year == now && y.year == now) ? '' : ' ${y.year}';
-  if (x.month == y.month && x.year == y.year) {
-    return '${x.day}–${y.day} ${_months[y.month - 1]}$yr';
-  }
-  return '${x.day} ${_months[x.month - 1]}–${y.day} ${_months[y.month - 1]}$yr';
+  return x == null || y == null ? '$a–$b' : dayRange(x, y, locale);
 }
 
 /// The guest's stay as a few quiet words after the property name in the
@@ -135,18 +120,19 @@ class _GuestStayPanelState extends State<GuestStayPanel> {
     final provisional = s['provisional'] == true;
     final ended = s['ended'] == true;
     final verb = ended ? 'closed' : 'closes';
+    final locale = AppLocalizations.of(context).localeName;
 
     String closes;
     if (provisional) {
       final at = DateTime.tryParse((s['closes_at'] as String?) ?? '')?.toLocal();
       closes = at == null
           ? ''
-          : 'Chat $verb ${_day(GuestStayController.formatDate(at))}';
+          : 'Chat $verb ${_day(GuestStayController.formatDate(at), locale)}';
     } else if (s['closes_time'] != null) {
       closes =
-          'Chat $verb ${_dayTime(s['closes_date'] as String, s['closes_time'] as String?, weekday: true)}';
+          'Chat $verb ${_dayTime(s['closes_date'] as String, s['closes_time'] as String?, locale, weekday: true)}';
     } else {
-      closes = 'Chat $verb end of ${_day(s['closes_date'] as String)}';
+      closes = 'Chat $verb end of ${_day(s['closes_date'] as String, locale)}';
     }
 
     // Quiet words; colour only for the two states that need the host's eye.
@@ -157,7 +143,8 @@ class _GuestStayPanelState extends State<GuestStayPanel> {
         ? 'Dates not set'
         : ended
             ? 'Stay ended'
-            : _range(s['check_in_date'] as String, s['check_out_date'] as String);
+            : _range(s['check_in_date'] as String,
+                s['check_out_date'] as String, locale);
 
     final tip = ended
         ? "$closes. Alfred has stopped answering; you'll get an alert if the guest writes."

@@ -49,6 +49,8 @@ import { runT4 } from './scenarios/t4.ts';
 import { runT5 } from './scenarios/t5.ts';
 import { runT6 } from './scenarios/t6.ts';
 import { runA10 } from './scenarios/a10.ts';
+import { runI1 } from './scenarios/i1.ts';
+import { runI2 } from './scenarios/i2.ts';
 
 export type ScenarioResult = {
   id: string;
@@ -130,6 +132,9 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runA4,
     // Layer 2 — sign-in/sign-up fields visible to password managers (autofill inputs in a form)
     runA10,
+    // Layer 2 — app language: browser default, Profile switch, sign-in menu (changes the QA host's ui_locale, leaves it null)
+    runI1,
+    runI2,
     // Layer 2 — 12 h inactivity sign-out; /host-panel removed
     runA9,
     // Layer 2 — host endpoints require host auth + ownership (backend API, deployed staging)

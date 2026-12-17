@@ -783,13 +783,15 @@ def get_host_by_telegram_chat_id(chat_id) -> str | None:
 
 
 def get_host_notification_settings(host_id: str) -> dict:
-    """A host's email-escalation settings, or all-empty defaults if the row
-    doesn't exist yet. Never raises — callers treat a missing row the same as
-    "not configured"."""
+    """A host's email-escalation settings and app language, or all-empty defaults
+    if the row doesn't exist yet. Callers treat a missing row the same as
+    "not configured".
+
+    Selects * on purpose: naming ui_locale would fail the whole read (and with it
+    the email alert) on a database that doesn't have the column yet."""
     result = (
         get_client().table("host_profiles")
-        .select("notification_email, escalation_email_enabled, escalation_email_unsub_token, "
-                "escalation_email_confirm_expires_at")
+        .select("*")
         .eq("id", host_id)
         .maybe_single()
         .execute()
@@ -800,6 +802,7 @@ def get_host_notification_settings(host_id: str) -> dict:
         "escalation_email_enabled": bool(data.get("escalation_email_enabled")),
         "escalation_email_unsub_token": data.get("escalation_email_unsub_token"),
         "escalation_email_confirm_expires_at": data.get("escalation_email_confirm_expires_at"),
+        "ui_locale": data.get("ui_locale"),
     }
 
 

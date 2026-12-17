@@ -7,6 +7,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/app_localizations.dart';
+import '../services/locale_controller.dart';
 import '../screens/auth_screen.dart';
 import '../services/api_client.dart';
 import '../services/push_notification_service.dart';
@@ -726,6 +728,33 @@ class _ProfileDialogState extends State<ProfileDialog> {
   }
 
   /// The switch, then one line saying where this device stands.
+  /// Saved as soon as it is tapped (not by Save), like the alert switches.
+  // ponytail: segments fit three languages; use the sign-in menu at four.
+  Widget _buildLanguageSection(AppPalette palette) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          segments: [
+            for (final locale in pickerLocales)
+              ButtonSegment(
+                value: locale.languageCode,
+                label: Text(lookupAppLocalizations(locale).languageName),
+              ),
+          ],
+          selected: {l10n.localeName},
+          onSelectionChanged: (picked) =>
+              localeController.choose(picked.first),
+        ),
+        const SizedBox(height: 6),
+        Text(l10n.languageAlertsNote,
+            style: TextStyle(fontSize: 11, color: palette.textMuted)),
+      ],
+    );
+  }
+
   Widget _buildPushSection(AppPalette palette) {
     final state = _push;
     final on = state == _PushState.on;
@@ -1185,6 +1214,10 @@ class _ProfileDialogState extends State<ProfileDialog> {
                       key: _emailSectionKey,
                       child: _buildEmailSection(palette),
                     ),
+                    const SizedBox(height: 20),
+                    _label(AppLocalizations.of(context).languageSectionTitle,
+                        palette),
+                    _buildLanguageSection(palette),
                     const SizedBox(height: 8),
                     const Divider(),
                     const SizedBox(height: 12),
