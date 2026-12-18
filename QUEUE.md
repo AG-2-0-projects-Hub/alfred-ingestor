@@ -152,7 +152,11 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       (4) "Chrome is asking for permission" and the help lines say "Chrome" — make them "your browser".
       New strings go in the ARB files. Verify: new Playwright scenario that stubs `navigator.brave` +
       a rejecting `pushManager.subscribe` and expects the Brave note; rerun p15 for the normal path.
-      touches: `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/services/push_notification_service.dart`, `_tests/runner/scenarios/p15.ts`
+      **BRAVE PART + LABEL RENAME DONE 2026-12-18 (step F1, uncommitted, not yet on staging):** `_subscribeAndSave` throws
+      `PushSubscribeBlocked(isBrave)` only when `pushManager.subscribe` rejects; new states `braveBlocked` (3 steps + Copy
+      address) and `browserBlocked` ("try Chrome or Edge"); the whole device-alerts section is now "Alerts on this device"
+      in en + es (ARB keys `push*`). Verified by new P17 + P15 on a local build. Still to hand-test: real Brave on a PC.
+      touches: `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/services/push_notification_service.dart`, `_tests/runner/scenarios/p15.ts`, `_tests/runner/scenarios/p17.ts`
 - [ ] 🟡 **Rotate the Vercel staging bypass token** (2026-12-04): it was printed once, unmasked, in a
       Claude tool output during P14 development (not in chat or any file). Rotate in Vercel, then update
       the runner's env. **Exposed again 2026-12-09** (Knowledge tab session): a failed `page.goto` error

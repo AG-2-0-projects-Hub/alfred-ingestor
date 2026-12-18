@@ -287,5 +287,113 @@
         "type": "int"
       }
     }
+  },
+  "pushSectionTitle": "Alerts on this device",
+  "@pushSectionTitle": {
+    "description": "Profile: heading of the device-alerts section"
+  },
+  "pushHowToUse": "How to use",
+  "@pushHowToUse": {
+    "description": "Profile: button opening the device-alerts help panel"
+  },
+  "pushHelpTitle": "How alerts on this device work",
+  "@pushHelpTitle": {
+    "description": "Profile: title of the device-alerts help panel"
+  },
+  "pushHelp1a": "Turn it on, then tap ",
+  "@pushHelp1a": {
+    "description": "Help line 1, plain part before the bold word"
+  },
+  "pushHelp1b": "Allow",
+  "@pushHelp1b": {
+    "description": "Help line 1, bold word (the browser's Allow button)"
+  },
+  "pushHelp1c": " when your browser asks. A test alert arrives right away.",
+  "@pushHelp1c": {
+    "description": "Help line 1, plain part after the bold word"
+  },
+  "pushHelp2": "Do this once on each device you want alerts on.",
+  "@pushHelp2": {
+    "description": "Help line 2"
+  },
+  "pushHelp3": "Alerts arrive even when the app is closed. On a computer, keep your browser running. They show the guest, the property and the reason, never the guest's message.",
+  "@pushHelp3": {
+    "description": "Help line 3"
+  },
+  "pushHelp4": "Tap an alert to open that guest's chat.",
+  "@pushHelp4": {
+    "description": "Help line 4"
+  },
+  "pushSwitchLabel": "Get guest alerts on this device",
+  "@pushSwitchLabel": {
+    "description": "Profile: label of the device-alerts switch"
+  },
+  "pushOffHint": "Arrives even when the app is closed. On a computer, keep your browser running.",
+  "@pushOffHint": {
+    "description": "Under the switch while it is off"
+  },
+  "pushOn": "On for this device.",
+  "@pushOn": {
+    "description": "Note: device alerts are on"
+  },
+  "pushOnTestSent": "On for this device. A test alert was just sent.",
+  "@pushOnTestSent": {
+    "description": "Note: on, test alert sent"
+  },
+  "pushOnTestFailed": "On for this device. Couldn't send the test alert. Check your connection and try again.",
+  "@pushOnTestFailed": {
+    "description": "Note: on, test alert not sent"
+  },
+  "pushAsking": "Your browser is asking for permission. Tap Allow.",
+  "@pushAsking": {
+    "description": "Note while the browser permission prompt is open"
+  },
+  "pushBlocked": "Notifications are blocked for this site. In your browser, open the site settings (icon left of the address), then Notifications, Allow. Then try again.",
+  "@pushBlocked": {
+    "description": "Note: notification permission denied"
+  },
+  "pushUnsupported": "This browser can't show alerts with the app closed. On iPhone: open the app in Safari, tap Share, then Add to Home Screen, and turn this on from there.",
+  "@pushUnsupported": {
+    "description": "Note: browser without web push"
+  },
+  "pushFailed": "Couldn't turn on alerts on this device. Check your connection and try again.",
+  "@pushFailed": {
+    "description": "Note: network, server or test-alert failure"
+  },
+  "pushBrowserBlocked": "This browser couldn't turn on alerts. Try again, or use another browser, such as Chrome or Edge.",
+  "@pushBrowserBlocked": {
+    "description": "Note: the browser rejected the push sign-up (not Brave)"
+  },
+  "pushBraveTitle": "Brave is blocking alerts on this device. To fix it:",
+  "@pushBraveTitle": {
+    "description": "Brave note: heading"
+  },
+  "pushBraveStep1": "Open brave://settings/privacy",
+  "@pushBraveStep1": {
+    "description": "Brave note step 1 (keep the address as is)"
+  },
+  "pushBraveStep2": "Turn on \"Use Google services for push messaging\"",
+  "@pushBraveStep2": {
+    "description": "Brave note step 2 (the quoted text is Brave's own setting label)"
+  },
+  "pushBraveStep3": "Fully close and reopen Brave, then try again.",
+  "@pushBraveStep3": {
+    "description": "Brave note step 3"
+  },
+  "pushCopyAddress": "Copy address",
+  "@pushCopyAddress": {
+    "description": "Brave note: button copying brave://settings/privacy"
+  },
+  "pushCopied": "Copied",
+  "@pushCopied": {
+    "description": "Brave note: the copy button after it was tapped"
+  },
+  "pushTestButton": "Send a test alert",
+  "@pushTestButton": {
+    "description": "Button sending a test alert to this device"
+  },
+  "pushTestSending": "Sending…",
+  "@pushTestSending": {
+    "description": "Test button while the alert is being sent"
   }
 }

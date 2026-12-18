@@ -173,7 +173,7 @@ export async function runP15(): Promise<ScenarioResult> {
     const hasSub = () => page!.evaluate(() => localStorage.getItem('qa_p15_sub') !== null);
 
     // ── Off → On (rows 1, 7) ──
-    need('starts off', (await checked()) === 'false' && (await sees(page, 'Arrives even when the app and Chrome are closed.')));
+    need('starts off', (await checked()) === 'false' && (await sees(page, 'Arrives even when the app is closed. On a computer, keep your browser running.')));
     await shot(page, 'off');
     await flip();
     need('turning on calls subscribe', await waitCalls('subscribe', 1));
@@ -207,7 +207,7 @@ export async function runP15(): Promise<ScenarioResult> {
     need('answer is 200 with test_sent false', refused.status === 200 && refused.answer?.test_sent === false, `${refused.status} ${JSON.stringify(refused.answer)}`);
     need('not confirmed: unsubscribed on the server', (await waitCalls('unsubscribe', 2)) && mine('unsubscribe')[1].body?.endpoint === endpoint);
     need('not confirmed: switch off, subscription dropped, "Couldn\'t turn on"',
-      (await checked()) === 'false' && !(await hasSub()) && (await sees(page, "Couldn't turn on phone alerts. Check your connection and try again.")));
+      (await checked()) === 'false' && !(await hasSub()) && (await sees(page, "Couldn't turn on alerts on this device. Check your connection and try again.")));
     await shot(page, 'not-confirmed');
     testSent = true;
     await flip();

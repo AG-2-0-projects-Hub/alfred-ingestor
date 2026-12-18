@@ -7,6 +7,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:web/web.dart' as web;
 import 'api_client.dart';
 
+/// The browser itself rejected `pushManager.subscribe` (nothing reached our
+/// server). [isBrave]: the browser is Brave, whose fix is a setting.
+class PushSubscribeBlocked implements Exception {
+  final bool isBrave;
+  const PushSubscribeBlocked({required this.isBrave});
+}
+
 /// Browser notifications, two kinds:
 ///  * the in-tab alert (dashboard open): click focuses the tab and runs the
 ///    caller's callback (typically opens ChatLiveDialog);
@@ -114,12 +121,21 @@ class PushNotificationService {
     for (var i = 0; i < 50 && reg.active == null; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
-    final sub = await reg.pushManager
-        .subscribe(web.PushSubscriptionOptionsInit(
-          userVisibleOnly: true,
-          applicationServerKey: base64Url.decode(base64Url.normalize(key)).toJS,
-        ))
-        .toDart;
+    // Decoded before the try below: a bad key from our server is a plain
+    // failure, not the browser refusing.
+    final options = web.PushSubscriptionOptionsInit(
+      userVisibleOnly: true,
+      applicationServerKey: base64Url.decode(base64Url.normalize(key)).toJS,
+    );
+    final web.PushSubscription sub;
+    try {
+      sub = await reg.pushManager.subscribe(options).toDart;
+    } catch (_) {
+      // The browser's own push sign-up refused (Brave does while "Use Google
+      // services for push messaging" is off). Brave's user agent looks like
+      // Chrome's, so ask for navigator.brave.
+      throw PushSubscribeBlocked(isBrave: web.window.navigator.has('brave'));
+    }
     try {
       if (!await _save(sub)) throw StateError('The test alert was not sent.');
       if (owner != null) web.window.localStorage.setItem(_ownerKey, owner);

@@ -1561,7 +1561,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **layer:** 2 (Playwright — `_tests/runner/scenarios/p15.ts`; only `pushManager.subscribe`/`getSubscription` are stubbed, headless Chromium has no push service; pushes reach the real worker over CDP)
 - **setup:** QA host signed in, notifications granted
 - **action:** switch on → "Send a test alert" → off → on with the real backend answering `test_sent: false` → retry → deliver pushes (normal, same guest again, broken payload) and tap one → an escalation arrives on the open dashboard with phone alerts off, then on → blocked tab → unsupported tab → app start by the same host, then with another host's subscription on this browser → turn on again → Logout → sign in over another host's subscription
-- **host_expected:** ON only on `test_sent: true`, and subscribe carries endpoint + both keys + token; OFF unsubscribes this device only; `test_sent: false` → "Couldn't turn on phone alerts", unsubscribed on both sides; one notification per guest, replaced on repeat; a broken payload still shows "A guest needs you"; tapping opens that guest's chat; no in-tab alert while phone alerts are on; blocked/unsupported are greyed with the reason; a subscription left by another host is dropped on app start and on sign-in (switch reads Off), the same host's stays on; Logout unsubscribes
+- **host_expected:** ON only on `test_sent: true`, and subscribe carries endpoint + both keys + token; OFF unsubscribes this device only; `test_sent: false` → "Couldn't turn on alerts on this device", unsubscribed on both sides; one notification per guest, replaced on repeat; a broken payload still shows "A guest needs you"; tapping opens that guest's chat; no in-tab alert while phone alerts are on; blocked/unsupported are greyed with the reason; a subscription left by another host is dropped on app start and on sign-in (switch reads Off), the same host's stays on; Logout unsubscribes
 - **not covered:** a real push through FCM to a real phone with Chrome closed (hand test); the 1-hour inactivity sign-out keeps alerts ON by founder decision (2026-12-07) and is not automated
 - **last_tested:** 2026-12-07 — PASS, no stub: local release build (`lib/local-serve.ts`) against the deployed staging backend rev `00060-xd7` (real public-key, subscribe with test_sent=false, unsubscribe). Real phone delivery = founder's Android hand test.
 - **status:** passing
@@ -1573,6 +1573,17 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **action:** trigger an escalation from each trigger type; a refused email send
 - **host_expected:** Telegram, email body and subject start with guest name · property; stay dates only when set; "Guest" when unnamed; a refused send is logged and never breaks the guest reply
 - **status:** passing — offline 16/16; P9 + P11 PASS on staging; founder received the real staging alert (2026-12-07). Email now needs `BREVO_API_KEY` on prod.
+
+### P17. Device alerts when the browser refuses push: Brave steps + Copy, other browser, retry, Spanish
+- **id:** web-push-02
+- **touches:** `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/l10n/app_en.arb`, `frontend/lib/l10n/app_es.arb`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/p17.ts`; `pushManager.subscribe` rejects, `navigator.brave` stubbed only in the Brave cases, `/api/push/**` answered in the browser; headless Chromium has no push service)
+- **setup:** QA host signed in once, session reused; its `ui_locale` set per case and left null
+- **action:** (Brave, en, desktop dark) switch on → note → Copy address → fix the "setting" (subscribe accepts) → switch on again; (no `navigator.brave`) switch on; (both, phone width light) switch on; (Brave, es-MX) switch on → Copiar dirección
+- **host_expected:** Brave: "Brave is blocking alerts on this device. To fix it:" + 3 steps (open brave://settings/privacy, turn on "Use Google services for push messaging", fully close and reopen Brave), never "Check your connection"; switch off but usable; the server gets no `/subscribe`; Copy puts `brave://settings/privacy` on the clipboard and reads "Copied"; after the setting is fixed the same switch turns it on. Other browser: "This browser couldn't turn on alerts. Try again, or use another browser, such as Chrome or Edge." (no Brave text, no connection blame). Spanish: same note with "notificaciones", Brave's own label "Utiliza los servicios de Google para la mensajería push", "Copiar dirección" → "Copiado". Section reads "Alerts on this device" / "Notificaciones en este dispositivo", never "Phone alerts"
+- **not covered:** a real Brave (hand test: Brave on a PC with its setting off, then on); real push delivery (P15/H2)
+- **last_tested:** 2026-12-18 — PASS (108 s) on a LOCAL release build (`lib/local-serve.ts`) before any push.
+- **status:** pending (not yet run on deployed staging)
 
 ---
 
@@ -1873,6 +1884,7 @@ sections above, then delete the row.
 
 | Date | Commit(s) | Flow | What to assert | Group with |
 |---|---|---|---|---|
+| 2026-12-18 | F1 Brave push (uncommitted) | Device alerts: browser refuses `pushManager.subscribe` | Brave -> 3-step note + Copy, never "Check your connection"; other browser -> "try Chrome or Edge"; switch stays usable; retry works; whole section in en + es, no "Phone alerts". Local build: P17 PASS, P15/P1/P8/P9 PASS. touches: `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/l10n/app_en.arb`, `frontend/lib/l10n/app_es.arb` | P15, P17 |
 | 2026-12-17 | B2 i18n (backend rev `00067-q5q`) | Host alerts + Telegram bot replies follow `host_profiles.ui_locale` | Host set to es: escalation gives Telegram text + "✅ Marcar como resuelto" button, e-mail subject/body and push in Spanish, reason as one plain sentence (no raw code); tap answers "Resuelto ✓"; Telegram reply → "✓ Enviado a …"; `ui_locale` null/unknown → English; guest reply unchanged. Offline: `_tests/host_texts.py` 56/56. touches: `backend/services/host_texts.py`, `backend/routers/messages.py`, `backend/routers/telegram.py`, `backend/routers/push.py` | P16, P14/P15, I1 |
 
 > **PROMOTED 2026-12-10 — the queue was cleared before the `staging → main` merge of 2026-12-10.** 1 row: scraper photo-check 45 s time limit (`2a544e1`) → **B0** (new resilience bullet; B1's staging run of 82 s on scraper rev 00014 is recorded there).

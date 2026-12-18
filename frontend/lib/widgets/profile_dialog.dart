@@ -14,8 +14,22 @@ import '../services/api_client.dart';
 import '../services/push_notification_service.dart';
 import '../theme/app_theme.dart';
 
-/// "Phone alerts" switch states. Unlike Telegram/email it is about THIS device.
-enum _PushState { off, asking, on, blocked, unsupported, failed }
+/// Device-alerts switch states. Unlike Telegram/email it is about THIS device.
+/// braveBlocked / browserBlocked: the browser refused its push sign-up (the
+/// switch stays usable to retry).
+enum _PushState {
+  off,
+  asking,
+  on,
+  blocked,
+  unsupported,
+  failed,
+  braveBlocked,
+  browserBlocked,
+}
+
+/// Where the Brave note sends the host (a web page can't open brave:// links).
+const _braveSettingsAddress = 'brave://settings/privacy';
 
 /// Host profile menu. Shows and edits the host's display name, nickname, short
 /// bio, and avatar (uploaded to the public `host_avatars` bucket). Contact email
@@ -520,6 +534,10 @@ class _ProfileDialogState extends State<ProfileDialog> {
           // ON only once the server stored it and sent the test alert.
           await PushNotificationService.enablePush();
           _testSent = true;
+        } on PushSubscribeBlocked catch (e) {
+          state = e.isBrave
+              ? _PushState.braveBlocked
+              : _PushState.browserBlocked;
         } catch (_) {
           state = _PushState.failed;
         }
@@ -553,14 +571,24 @@ class _ProfileDialogState extends State<ProfileDialog> {
     }
   }
 
-  static const List<List<String>> _pushHelpLines = [
-    ['Turn it on, then tap ', 'Allow', ' when Chrome asks. A test alert '
-        'arrives right away.'],
-    ['Do this once on each phone or computer you want alerts on.'],
-    ['Alerts arrive even with Chrome closed. They show the guest, the '
-        'property and the reason, never the guest\'s message.'],
-    ['Tap an alert to open that guest\'s chat.'],
-  ];
+  List<List<String>> _pushHelpLines(AppLocalizations l10n) => [
+        [l10n.pushHelp1a, l10n.pushHelp1b, l10n.pushHelp1c],
+        [l10n.pushHelp2],
+        [l10n.pushHelp3],
+        [l10n.pushHelp4],
+      ];
+
+  // The Brave note's Copy button reads "Copied" for a moment after a tap.
+  bool _braveCopied = false;
+
+  Future<void> _copyBraveAddress() async {
+    await Clipboard.setData(const ClipboardData(text: _braveSettingsAddress));
+    if (!mounted) return;
+    setState(() => _braveCopied = true);
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _braveCopied = false);
+    });
+  }
 
   static const List<List<String>> _telegramHelpLines = [
     ['When a guest needs you, you\'ll get an alert here with their message, '
@@ -757,9 +785,14 @@ class _ProfileDialogState extends State<ProfileDialog> {
 
   Widget _buildPushSection(AppPalette palette) {
     final state = _push;
+    final l10n = AppLocalizations.of(context);
     final on = state == _PushState.on;
     final canToggle = !_pushBusy &&
-        (on || state == _PushState.off || state == _PushState.failed);
+        (on ||
+            state == _PushState.off ||
+            state == _PushState.failed ||
+            state == _PushState.braveBlocked ||
+            state == _PushState.browserBlocked);
 
     // The theme's outline colour is so pale that an OFF switch read as greyed
     // out (and a greyed one as live): solid muted when tappable, faded when not.
@@ -793,7 +826,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
             children: [
               Expanded(
                 child: Text(
-                  'Get guest alerts on this device',
+                  l10n.pushSwitchLabel,
                   style: GoogleFonts.manrope(
                       fontSize: 13, color: palette.textPrimary),
                 ),
@@ -813,10 +846,9 @@ class _ProfileDialogState extends State<ProfileDialog> {
           _PushState.on => note(
               icon(Icons.check_circle_rounded, palette.success),
               switch (_testSent) {
-                true => 'On for this device. A test alert was just sent.',
-                false => "On for this device. Couldn't send the test alert. "
-                    'Check your connection and try again.',
-                null => 'On for this device.',
+                true => l10n.pushOnTestSent,
+                false => l10n.pushOnTestFailed,
+                null => l10n.pushOn,
               },
             ),
           _PushState.asking => note(
@@ -825,27 +857,27 @@ class _ProfileDialogState extends State<ProfileDialog> {
                 height: 16,
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
-              'Chrome is asking for permission. Tap Allow.',
+              l10n.pushAsking,
             ),
           _PushState.blocked => note(
               icon(Icons.warning_amber_rounded, palette.warning),
-              'Notifications are blocked for this site. In Chrome, tap the '
-              'icon left of the address, then Permissions, Notifications, '
-              'Allow. Then try again.',
+              l10n.pushBlocked,
             ),
           _PushState.unsupported => note(
               icon(Icons.info_rounded, palette.textMuted),
-              "This browser can't show alerts with the app closed. On iPhone: "
-              'open the app in Safari, tap Share, then Add to Home Screen, and '
-              'turn this on from there.',
+              l10n.pushUnsupported,
             ),
           _PushState.failed => note(
               icon(Icons.warning_amber_rounded, palette.warning),
-              "Couldn't turn on phone alerts. Check your connection and try "
-              'again.',
+              l10n.pushFailed,
             ),
+          _PushState.browserBlocked => note(
+              icon(Icons.warning_amber_rounded, palette.warning),
+              l10n.pushBrowserBlocked,
+            ),
+          _PushState.braveBlocked => _buildBraveNote(palette, l10n, icon),
           _PushState.off || null => Text(
-              'Arrives even when the app and Chrome are closed.',
+              l10n.pushOffHint,
               style: TextStyle(fontSize: 11, color: palette.textMuted),
             ),
         },
@@ -859,10 +891,55 @@ class _ProfileDialogState extends State<ProfileDialog> {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               onPressed: (_testingPush || _pushBusy) ? null : _sendTestPush,
-              child: Text(_testingPush ? 'Sending…' : 'Send a test alert',
+              child: Text(
+                  _testingPush ? l10n.pushTestSending : l10n.pushTestButton,
                   style: const TextStyle(fontSize: 12)),
             ),
           ),
+      ],
+    );
+  }
+
+  /// Brave blocks the browser's push sign-up until its "Use Google services for
+  /// push messaging" setting is on. A web page can't open brave:// links, so
+  /// the address is shown as text with a Copy button.
+  Widget _buildBraveNote(AppPalette palette, AppLocalizations l10n,
+      Widget Function(IconData, Color) icon) {
+    final small = GoogleFonts.manrope(fontSize: 12, color: palette.textSecondary);
+    Widget step(int n, String text) {
+      final line = '$n. $text';
+      return Padding(
+        padding: const EdgeInsets.only(left: 24, top: 3),
+        child: Text(line, style: small),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            icon(Icons.warning_amber_rounded, palette.warning),
+            const SizedBox(width: 8),
+            Expanded(child: Text(l10n.pushBraveTitle, style: small)),
+          ],
+        ),
+        step(1, l10n.pushBraveStep1),
+        Padding(
+          padding: const EdgeInsets.only(left: 20),
+          child: TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              minimumSize: const Size(0, 0),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: _copyBraveAddress,
+            child: Text(_braveCopied ? l10n.pushCopied : l10n.pushCopyAddress,
+                style: const TextStyle(fontSize: 12)),
+          ),
+        ),
+        step(2, l10n.pushBraveStep2),
+        step(3, l10n.pushBraveStep3),
       ],
     );
   }
@@ -1149,7 +1226,10 @@ class _ProfileDialogState extends State<ProfileDialog> {
                     const SizedBox(height: 20),
                     Row(
                       children: [
-                        Expanded(child: _label('Phone alerts', palette)),
+                        Expanded(
+                            child: _label(
+                                AppLocalizations.of(context).pushSectionTitle,
+                                palette)),
                         CompositedTransformTarget(
                           link: _pushHelpDockLink,
                           child: TextButton(
@@ -1158,9 +1238,14 @@ class _ProfileDialogState extends State<ProfileDialog> {
                               minimumSize: const Size(0, 0),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            onPressed: () => _toggleHelp('push', _pushHelpDockLink,
-                                'How phone alerts work', _pushHelpLines),
-                            child: const Text('How to use', style: TextStyle(fontSize: 12)),
+                            onPressed: () {
+                              final l10n = AppLocalizations.of(context);
+                              _toggleHelp('push', _pushHelpDockLink,
+                                  l10n.pushHelpTitle, _pushHelpLines(l10n));
+                            },
+                            child: Text(
+                                AppLocalizations.of(context).pushHowToUse,
+                                style: const TextStyle(fontSize: 12)),
                           ),
                         ),
                       ],

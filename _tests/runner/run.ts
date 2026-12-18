@@ -40,6 +40,7 @@ import { runP12 } from './scenarios/p12.ts';
 import { runP13 } from './scenarios/p13.ts';
 import { runP14 } from './scenarios/p14.ts';
 import { runP15 } from './scenarios/p15.ts';
+import { runP17 } from './scenarios/p17.ts';
 import { runQ1 } from './scenarios/q1.ts';
 import { runL1 } from './scenarios/l1.ts';
 import { runT1 } from './scenarios/t1.ts';
@@ -191,6 +192,8 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runP14,
     // Layer 2 — web push "Phone alerts": switch states, push worker, no double alert, sign-out
     runP15,
+    // Layer 2 — device alerts when the browser refuses push: Brave steps + Copy, other browser, retry, Spanish
+    runP17,
     // Layer 2 — brand theme: dark first, gold walkthrough, reduced motion, readable muted text
     runT1,
     // Layer 2 — guest states (colours, Alfred-active, Daylight, chat order) on the dashboard
