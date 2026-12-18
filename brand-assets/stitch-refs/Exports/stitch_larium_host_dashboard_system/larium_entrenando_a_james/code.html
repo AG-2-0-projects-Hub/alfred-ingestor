@@ -1,0 +1,191 @@
+<!DOCTYPE html><html lang="es-MX" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>larium — Entrenando a James</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#160C24',
+        'surface': '#25153C',
+        'ink': '#F4EFF8',
+        'ink-muted': '#BCA9D5',
+        'hand': '#F4B64C',
+        'on-hand': '#160C24',
+        'hand-text': '#F4B64C',
+        'brand': '#AB81F2',
+        'on-brand': '#160C24',
+        'brand-text': '#BA96F6',
+        'status': '#90CEA8',
+        'danger': '#DB6D63',
+        'on-danger': '#160C24',
+        'light-canvas': '#F4ECE0',
+        'light-surface': '#FCF8F1',
+        'light-ink': '#1B102C',
+        'light-ink-muted': '#5E4D75',
+        'light-on-hand': '#1B102C',
+        'light-brand': '#6235AF',
+        'light-on-brand': '#FCF8F1',
+        'light-brand-text': '#6235AF',
+        'light-status': '#2E6A4C',
+        'light-danger': '#A6382E',
+        'light-on-danger': '#FCF8F1',
+      },
+      borderRadius: {
+        'sm': '10px',
+        'md': '12px',
+        'lg': '14px',
+        'xl': '16px',
+        'pill': '999px',
+      },
+      spacing: {
+        'xxs': '4px',
+        'xs': '8px',
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        'xxl': '48px',
+      },
+      fontFamily: {
+        'title': ['"Marcellus"', 'sans-serif'],
+        'stat': ['"Marcellus"', 'sans-serif'],
+        'wordmark': ['"Marcellus"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'caption': ['"Manrope"', 'sans-serif'],
+        'button': ['"Manrope"', 'sans-serif'],
+        'eyebrow': ['"Manrope"', 'sans-serif'],
+      },
+      fontSize: {
+        'page-title': ['28px', { lineHeight: '1.15', letterSpacing: '0', fontWeight: '400' }],
+        'window-title': ['19px', { lineHeight: '1.25', letterSpacing: '0', fontWeight: '400' }],
+        'stat-number': ['32px', { lineHeight: '1.0', letterSpacing: '0', fontWeight: '400' }],
+        'wordmark': ['24px', { lineHeight: '1.0', letterSpacing: '0.01em', fontWeight: '400' }],
+        'card-title': ['17px', { lineHeight: '1.3', letterSpacing: '0', fontWeight: '600' }],
+        'body': ['15px', { lineHeight: '1.55', letterSpacing: '0', fontWeight: '500' }],
+        'body-sm': ['14px', { lineHeight: '1.5', letterSpacing: '0', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '1.4', letterSpacing: '0.02em', fontWeight: '600' }],
+        'button': ['14px', { lineHeight: '1.2', letterSpacing: '0', fontWeight: '700' }],
+        'eyebrow': ['12px', { lineHeight: '1.3', letterSpacing: '0.08em', fontWeight: '600' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    .larium-ambient {
+      background-color: #160C24;
+      background-image:
+        radial-gradient(65% 42% at 12% 8%, rgba(171, 129, 242, 0.24) 0%, rgba(171, 129, 242, 0) 70%),
+        radial-gradient(55% 38% at 88% 84%, rgba(244, 182, 76, 0.12) 0%, rgba(244, 182, 76, 0) 70%),
+        radial-gradient(60% 45% at 50% 96%, rgba(98, 53, 175, 0.20) 0%, rgba(98, 53, 175, 0) 75%);
+    }
+
+    .plum-glass {
+      background: linear-gradient(155deg, rgba(244, 239, 248, 0.07) 0%, rgba(37, 21, 60, 0.72) 45%, rgba(244, 239, 248, 0.03) 100%);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: inset 0 1px 0 0 rgba(244, 239, 248, 0.14), inset 0 -1px 0 0 rgba(244, 239, 248, 0.05);
+    }
+
+    .glow-james {
+      box-shadow:
+        0 0 24px rgba(171, 129, 242, 0.18),
+        inset 0 1px 0 0 rgba(171, 129, 242, 0.30);
+    }
+  </style>
+</head>
+<body class="bg-canvas text-ink font-body antialiased selection:bg-brand/30 selection:text-ink">
+  <div class="larium-ambient min-h-[884px] w-full" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="max-w-md mx-auto min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+      <!-- Top navigation: Back arrow left, small "Ir al inicio" link right -->
+      <header class="sticky top-0 z-30 bg-canvas/85 backdrop-blur-md border-b border-ink/10 px-md py-sm flex items-center justify-between">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Volver" class="inline-flex items-center justify-center w-[44px] h-[44px] rounded-pill text-ink-muted hover:text-ink transition-transform duration-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">arrow_back</span>
+        </button>
+
+        <a href="#inicio" class="inline-flex items-center justify-center min-h-[44px] px-xs font-button text-button text-brand-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-sm">
+          <span data-design-text-token="button">Ir al inicio</span>
+        </a>
+      </header>
+
+      <!-- Main calm progress content -->
+      <main class="flex-1 px-md py-xl flex flex-col justify-between gap-xl">
+        <div class="flex flex-col gap-lg">
+          <div class="flex flex-col gap-xs">
+            <h1 class="font-title text-page-title text-ink text-balance" data-design-text-token="page-title">James está conociendo tu casa</h1>
+            <p class="font-body text-body-sm text-ink-muted tabular-nums" data-design-text-token="body-sm">
+              Casita Costa · toma unos 2 minutos
+            </p>
+          </div>
+
+          <!-- Calm progress steps (not a spinner) -->
+          <div class="plum-glass glow-james rounded-lg border border-brand/40 p-md">
+            <ol class="divide-y divide-ink/10">
+              <li class="pb-md flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-sm">
+                  <span class="material-symbols-outlined text-[20px] text-status shrink-0" aria-hidden="true">check_circle</span>
+                  <span class="font-body text-body text-ink" data-design-text-token="body">Leyendo tu anuncio</span>
+                </div>
+                <span class="font-caption text-caption text-status" data-design-text-token="caption">Listo</span>
+              </li>
+
+              <li class="py-md flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-sm">
+                  <span class="w-3 h-3 rounded-pill bg-brand shrink-0 mx-xxs" aria-hidden="true"></span>
+                  <span class="font-body text-body text-brand-text tabular-nums" data-design-text-token="body">Leyendo tus notas (2 de 3)…</span>
+                </div>
+              </li>
+
+              <li class="py-md flex items-center gap-sm">
+                <span class="material-symbols-outlined text-[20px] text-ink-muted shrink-0" aria-hidden="true">radio_button_unchecked</span>
+                <span class="font-body text-body text-ink-muted" data-design-text-token="body">Revisando que todo coincida</span>
+              </li>
+
+              <li class="pt-md flex items-center gap-sm">
+                <span class="material-symbols-outlined text-[20px] text-ink-muted shrink-0" aria-hidden="true">radio_button_unchecked</span>
+                <span class="font-body text-body text-ink-muted" data-design-text-token="body">Listo</span>
+              </li>
+            </ol>
+          </div>
+
+          <p class="font-body text-body-sm text-ink-muted text-center text-pretty" data-design-text-token="body-sm">
+            Puedes salir; te avisamos cuando termine.
+          </p>
+        </div>
+
+        <!-- Secondary action at the bottom -->
+        <div class="pb-[max(16px,env(safe-area-inset-bottom))]">
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center min-h-[44px] px-md py-sm rounded-sm bg-surface/60 border border-brand-text/40 text-brand-text font-button text-button transition-transform duration-100 active:scale-[0.98] hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+            <span data-design-text-token="button">Seguir en segundo plano</span>
+          </button>
+        </div>
+      </main>
+
+    </div>
+  </div>
+
+
+</body></html>

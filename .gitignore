@@ -94,3 +94,9 @@ _tests/runner/.playwright/
 
 # Graphify knowledge-graph output — regenerated locally, not committed
 graphify-out/
+
+# Stitch export: keep the big zip and image copies out of git (2026-12-17)
+brand-assets/stitch-refs/Exports/*.zip
+brand-assets/stitch-refs/Exports/*.zip:Zone.Identifier
+brand-assets/stitch-refs/Exports/**/images/
+*:Zone.Identifier

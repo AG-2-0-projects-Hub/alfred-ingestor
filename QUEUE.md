@@ -14,6 +14,18 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
+- [ ] 🟢 **Guest chat: quick-question buttons** (founder, 2026-12-18, from the Stitch guest chat): three tappable
+      chips under James's welcome ("¿Cuál es el WiFi?", "¿A qué hora es la salida?", "¿Dónde estaciono?") that send
+      the question. Kept out of the restyle on purpose; add after it ships. Ideally only for topics this home has.
+      touches: `frontend/lib/screens/chat_screen.dart`
+- [ ] 🟡 **Escalation alert shows empty quotes for a caption-less photo burst** (found reading code during B2,
+      2026-12-17, not reproduced): `messages.py` ~L981 passes the empty guest text to `_notify_host_escalation`, so
+      Telegram/email/push show “” as the guest's message. Fix: show "[N images]" (as the media path ~L433 does).
+      touches: `backend/routers/messages.py`
+- [ ] 🟡 **Pin the Flutter version in the Vercel build** (found during B2, 2026-12-17): `vercel-build.sh` L7 clones
+      whatever `stable` is that day (3.50.3 on 2026-12-17; local 3.41.6), so a Flutter release can break a deploy
+      or change behaviour unseen. Pin to a tested version (`-b <tag>`) and match local.
+      touches: `vercel-build.sh`
 - [ ] 🟡 **Manage files: three fixes before/after a retrain** (founder, 2026-12-10, found during B12 on staging):
       (1) once a new file is added, show the Retrain button at the bottom of the list too, not only at the top;
       (2) hide "Alfred is up to date with your latest files." while an added file is still untrained;
@@ -100,9 +112,8 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       its own advice (founder approved). Revisit with real hosts if the notes themselves are risky.
       touches: backend/services/gemini_messenger.py
 
-- [ ] 🔴 **Email moved to Brevo: staging works, prod still down** (SendGrid's 60-day trial ended; founder
-      received a real Brevo alert on 2026-12-07). Left: (1) set `BREVO_API_KEY` on prod `alfred-backend` BEFORE
-      the staging→main merge, on the founder's go (key file `brevo_key.txt` on their Desktop; delete after);
+- [ ] 🟡 **Brevo email leftovers** (prod works: key set at the 2026-12-09 merge, founder alert email PASS
+      2026-12-16; SendGrid's 60-day trial had ended). Left: (1) delete `brevo_key.txt` from the Desktop if still there;
       (2) privacy notice still names SendGrid (`landing/site/aviso-de-privacidad.html` + `NOTICE_VERSION`), fix
       before the landing goes live; (3) a Gmail sender shows as @*.brevosend.com until a domain is authenticated;
       (4) the key expires after 90 days unused (and on its expiry date, if one was set), and Brevo may switch on
@@ -129,6 +140,18 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       `/subscribe`, so the browser-side step fails (service worker register or `pushManager.subscribe`). Unconfirmed
       guesses: the switch reads "off" while a subscription exists, and/or Brave's push setting ("Use Google services
       for push messaging"). Reproduce in Brave first; show a clear browser-specific message if it's the setting.
+      **ROOT CAUSE CONFIRMED 2026-12-18** (founder, staging): Brave blocks `pushManager.subscribe` while its
+      "Use Google services for push messaging" setting is off (Brave's default). Turning it on + restarting
+      Brave fixed it. Staging logs: 8 `GET /public-key`, no `POST /subscribe`. No server change needed.
+      **Fix (for the C1 profile restyle session):** (1) in `_subscribeAndSave`, catch the `subscribe` failure
+      on its own and tell the caller whether `navigator.brave` exists; (2) new `_PushState` (e.g. `braveBlocked`)
+      showing: open `brave://settings/privacy` → turn on "Use Google services for push messaging" → fully close
+      and reopen Brave, then try again (keep the switch usable; a web page can't open `brave://` links,
+      so show the address as text with a Copy button); (3) other browsers failing at that same step:
+      "This browser couldn't turn on alerts — try Chrome or Edge" instead of "check your connection";
+      (4) "Chrome is asking for permission" and the help lines say "Chrome" — make them "your browser".
+      New strings go in the ARB files. Verify: new Playwright scenario that stubs `navigator.brave` +
+      a rejecting `pushManager.subscribe` and expects the Brave note; rerun p15 for the normal path.
       touches: `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/services/push_notification_service.dart`, `_tests/runner/scenarios/p15.ts`
 - [ ] 🟡 **Rotate the Vercel staging bypass token** (2026-12-04): it was printed once, unmasked, in a
       Claude tool output during P14 development (not in chat or any file). Rotate in Vercel, then update

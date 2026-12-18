@@ -1,0 +1,310 @@
+<!DOCTYPE html><html lang="es-MX" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>larium — Chat Desktop (Respondo yo)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#160C24',
+        'surface': '#25153C',
+        'ink': '#F4EFF8',
+        'ink-muted': '#BCA9D5',
+        'hand': '#F4B64C',
+        'on-hand': '#160C24',
+        'hand-text': '#F4B64C',
+        'brand': '#AB81F2',
+        'on-brand': '#160C24',
+        'brand-text': '#BA96F6',
+        'status': '#90CEA8',
+        'danger': '#DB6D63',
+        'on-danger': '#160C24',
+        'light-canvas': '#F4ECE0',
+        'light-surface': '#FCF8F1',
+        'light-ink': '#1B102C',
+        'light-ink-muted': '#5E4D75',
+        'light-on-hand': '#1B102C',
+        'light-brand': '#6235AF',
+        'light-on-brand': '#FCF8F1',
+        'light-brand-text': '#6235AF',
+        'light-status': '#2E6A4C',
+        'light-danger': '#A6382E',
+        'light-on-danger': '#FCF8F1',
+      },
+      borderRadius: {
+        'sm': '10px',
+        'md': '12px',
+        'lg': '14px',
+        'xl': '16px',
+        'pill': '999px',
+      },
+      spacing: {
+        'xxs': '4px',
+        'xs': '8px',
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        'xxl': '48px',
+      },
+      fontFamily: {
+        'title': ['"Marcellus"', 'sans-serif'],
+        'stat': ['"Marcellus"', 'sans-serif'],
+        'wordmark': ['"Marcellus"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'caption': ['"Manrope"', 'sans-serif'],
+        'button': ['"Manrope"', 'sans-serif'],
+        'eyebrow': ['"Manrope"', 'sans-serif'],
+      },
+      fontSize: {
+        'page-title': ['28px', { lineHeight: '1.15', letterSpacing: '0', fontWeight: '400' }],
+        'window-title': ['19px', { lineHeight: '1.25', letterSpacing: '0', fontWeight: '400' }],
+        'stat-number': ['32px', { lineHeight: '1.0', letterSpacing: '0', fontWeight: '400' }],
+        'wordmark': ['24px', { lineHeight: '1.0', letterSpacing: '0.01em', fontWeight: '400' }],
+        'card-title': ['17px', { lineHeight: '1.3', letterSpacing: '0', fontWeight: '600' }],
+        'body': ['15px', { lineHeight: '1.55', letterSpacing: '0', fontWeight: '500' }],
+        'body-sm': ['14px', { lineHeight: '1.5', letterSpacing: '0', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '1.4', letterSpacing: '0.02em', fontWeight: '600' }],
+        'button': ['14px', { lineHeight: '1.2', letterSpacing: '0', fontWeight: '700' }],
+        'eyebrow': ['12px', { lineHeight: '1.3', letterSpacing: '0.08em', fontWeight: '600' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    .larium-ambient {
+      background-color: #160C24;
+      background-image:
+        radial-gradient(50% 45% at 14% 12%, rgba(171, 129, 242, 0.24) 0%, rgba(171, 129, 242, 0) 70%),
+        radial-gradient(45% 40% at 86% 84%, rgba(244, 182, 76, 0.14) 0%, rgba(244, 182, 76, 0) 70%),
+        radial-gradient(55% 45% at 50% 96%, rgba(98, 53, 175, 0.20) 0%, rgba(98, 53, 175, 0) 75%);
+    }
+
+    .plum-glass {
+      background: linear-gradient(155deg, rgba(244, 239, 248, 0.08) 0%, rgba(37, 21, 60, 0.80) 45%, rgba(244, 239, 248, 0.04) 100%);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: inset 0 1px 0 0 rgba(244, 239, 248, 0.14), inset 0 -1px 0 0 rgba(244, 239, 248, 0.05);
+    }
+
+    .glow-needs-you {
+      box-shadow:
+        0 0 24px rgba(244, 182, 76, 0.18),
+        inset 0 1px 0 0 rgba(244, 182, 76, 0.35);
+    }
+  </style>
+</head>
+<body class="bg-canvas text-ink font-body antialiased selection:bg-brand/30 selection:text-ink">
+  <div class="larium-ambient min-h-[1024px] w-full relative flex items-center justify-center p-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Dimmed dashboard backdrop -->
+    <div aria-hidden="true" class="absolute inset-0 flex opacity-35 pointer-events-none overflow-hidden">
+      <aside class="plum-glass border-r border-ink/15 w-[240px] shrink-0 min-h-[1024px] p-md flex flex-col gap-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+        <div class="inline-flex items-center gap-sm min-h-[44px] px-xs">
+          <svg width="24" height="26" viewBox="0 0 28 30" fill="none" xmlns="http://www.w3.org/2000/svg" class="shrink-0">
+            <path d="M5 27V13C5 8.02944 9.02944 4 14 4C18.9706 4 23 8.02944 23 13V27" stroke="#F4EFF8" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M2.5 27H25.5" stroke="#F4EFF8" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M9.5 26V13.5C9.5 11.0147 11.5147 9 14 9C16.4853 9 18.5 11.0147 18.5 13.5V26H9.5Z" fill="#F4B64C"></path>
+          </svg>
+          <span class="font-wordmark text-wordmark text-ink">Larium</span>
+        </div>
+        <div class="flex flex-col gap-xs">
+          <div class="px-sm py-xs rounded-sm bg-brand/20 text-ink font-button text-button">Inicio</div>
+          <div class="px-sm py-xs rounded-sm text-ink-muted font-body text-body-sm">Chats</div>
+          <div class="px-sm py-xs rounded-sm text-ink-muted font-body text-body-sm">Propiedades</div>
+          <div class="px-sm py-xs rounded-sm text-ink-muted font-body text-body-sm">Perfil</div>
+        </div>
+      </aside>
+      <div class="flex-1 p-xl flex flex-col gap-lg">
+        <div class="font-title text-page-title text-ink">Buenas noches, Ilse</div>
+        <div class="grid grid-cols-3 gap-md">
+          <div class="plum-glass rounded-lg h-[220px] border border-ink/10"></div>
+          <div class="plum-glass rounded-lg h-[220px] border border-ink/10"></div>
+          <div class="plum-glass rounded-lg h-[220px] border border-ink/10"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scrim -->
+    <div aria-hidden="true" class="absolute inset-0 bg-canvas/60 backdrop-blur-sm"></div>
+
+    <!-- Centred glass window (max 1200px) -->
+    <section role="dialog" aria-modal="true" aria-labelledby="chat-window-title" class="relative z-10 w-full max-w-[1200px] min-h-[760px] plum-glass rounded-xl border border-ink/15 flex flex-col overflow-hidden">
+      <!-- Window Header (Marcellus 19px title, 12px subtitle, ✕ top right, hairline) -->
+      <header class="border-b border-ink/10 px-lg py-md flex items-center justify-between gap-md">
+        <div class="min-w-0 flex flex-col">
+          <h1 id="chat-window-title" class="font-title text-window-title text-ink" data-design-text-token="window-title">Marina López</h1>
+          <span class="font-caption text-caption text-ink-muted tabular-nums" data-design-text-token="caption">Loft Roma Norte · 12–15 dic</span>
+        </div>
+
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Cerrar ventana" class="inline-flex items-center justify-center w-[44px] h-[44px] shrink-0 rounded-pill text-ink-muted hover:text-ink transition-transform duration-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+      <!-- Two-thirds conversation + one-third right side panel -->
+      <div class="flex-1 grid grid-cols-1 lg:grid-cols-3">
+
+        <!-- Left two thirds: Conversation + Input -->
+        <div class="lg:col-span-2 border-b lg:border-b-0 lg:border-r border-ink/10 flex flex-col justify-between">
+          <main class="flex-1 p-lg flex flex-col gap-md">
+            <!-- Guest bubble -->
+            <div class="flex flex-col items-start gap-xxs max-w-[75%]">
+              <span class="font-caption text-caption text-ink-muted px-xxs" data-design-text-token="caption">Marina</span>
+              <div class="plum-glass rounded-lg border border-ink/10 px-md py-sm text-ink">
+                <p class="font-body text-body-sm text-pretty" data-design-text-token="body-sm">
+                  Hola! Llegamos a CDMX a las 9 am, ¿podemos entrar a las 11?
+                </p>
+              </div>
+              <span class="font-caption text-caption text-ink-muted tabular-nums px-xxs" data-design-text-token="caption">10:40</span>
+            </div>
+
+            <!-- James bubble -->
+            <div class="flex flex-col items-end gap-xxs self-end max-w-[75%]">
+              <span class="font-caption text-caption text-brand-text px-xxs" data-design-text-token="caption">James</span>
+              <div class="rounded-lg bg-brand text-on-brand px-md py-sm">
+                <p class="font-body text-body-sm text-pretty" data-design-text-token="body-sm">
+                  ¡Hola Marina! Le pregunto a Ilse y te aviso en cuanto me responda.
+                </p>
+              </div>
+              <span class="font-caption text-caption text-ink-muted tabular-nums px-xxs" data-design-text-token="caption">10:41</span>
+            </div>
+
+            <!-- System line -->
+            <div class="py-xs text-center">
+              <span class="font-caption text-caption text-ink-muted tabular-nums" data-design-text-token="caption">Ilse tomó el chat · 10:42</span>
+            </div>
+
+            <!-- Host bubble -->
+            <div class="flex flex-col items-end gap-xxs self-end max-w-[75%]">
+              <span class="font-caption text-caption text-ink-muted px-xxs" data-design-text-token="caption">Ilse</span>
+              <div class="rounded-lg bg-ink text-canvas px-md py-sm">
+                <p class="font-body text-body-sm text-pretty" data-design-text-token="body-sm">
+                  Hola Marina, sí, a las 11 está lista. ¡Bienvenidos!
+                </p>
+              </div>
+              <span class="font-caption text-caption text-ink-muted tabular-nums px-xxs" data-design-text-token="caption">10:43</span>
+            </div>
+          </main>
+
+          <!-- Input bar -->
+          <footer class="border-t border-ink/10 px-lg py-md">
+            <form class="flex items-center gap-sm" onsubmit="return false;">
+              <label for="chat-input-desktop" class="sr-only">Escribe a Marina</label>
+              <div class="plum-glass flex-1 min-h-[44px] rounded-pill border border-ink/15 px-md py-xs flex items-center gap-xs">
+                <input id="chat-input-desktop" type="text" placeholder="Escribe a Marina…" class="w-full bg-transparent border-0 p-0 font-body text-body text-ink placeholder:text-ink-muted focus:ring-0 focus:outline-none">
+                <button type="button" aria-label="Nota de voz" class="inline-flex items-center justify-center w-[36px] h-[36px] shrink-0 rounded-pill text-ink-muted hover:text-ink transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">mic</span>
+                </button>
+              </div>
+
+              <!-- Single Lantern Gold button on screen -->
+              <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" aria-label="Enviar mensaje" class="inline-flex items-center justify-center w-[44px] h-[44px] shrink-0 rounded-pill bg-hand text-on-hand transition-transform duration-100 active:scale-[0.98] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">send</span>
+              </button>
+            </form>
+          </footer>
+        </div>
+
+        <!-- Right side panel -->
+        <aside aria-label="Detalles de la conversación" class="lg:col-span-1 p-lg bg-canvas/25 flex flex-col gap-lg">
+
+          <!-- 1. Quién contesta (mode switch) -->
+          <div class="flex flex-col gap-xs">
+            <span class="font-caption text-caption text-ink-muted" data-design-text-token="caption">Quién contesta</span>
+            <div role="tablist" aria-label="Quién contesta" class="plum-glass rounded-md border border-ink/10 p-xxs grid grid-cols-2 gap-xxs">
+              <button type="button" role="tab" aria-selected="false" class="min-h-[40px] px-sm py-xs rounded-sm font-button text-button text-ink-muted hover:text-ink transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                <span data-design-text-token="button">Responde James</span>
+              </button>
+              <button type="button" role="tab" aria-selected="true" class="min-h-[40px] px-sm py-xs rounded-sm bg-surface border border-hand/40 font-button text-button text-hand-text transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                <span data-design-text-token="button">Respondo yo</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. Open issue box -->
+          <div data-component-id="card-action" data-component-type="card" data-component-variant="action" class="plum-glass glow-needs-you rounded-lg border border-hand/60 p-md flex flex-col gap-sm">
+            <div class="flex items-center gap-xs">
+              <span class="material-symbols-outlined text-[20px] text-hand-text shrink-0" aria-hidden="true">notifications_active</span>
+              <p class="font-body text-body-sm text-ink text-pretty" data-design-text-token="body-sm">
+                Te necesita: James no sabía si puede llegar temprano
+              </p>
+            </div>
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center min-h-[40px] px-md py-xs rounded-sm bg-surface/60 border border-brand-text/40 text-brand-text font-button text-button transition-transform duration-100 active:scale-[0.98] hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+              <span data-design-text-token="button">Resolver</span>
+            </button>
+          </div>
+
+          <!-- 3. Links para Marina -->
+          <div class="flex flex-col gap-xs">
+            <span class="font-caption text-caption text-ink-muted" data-design-text-token="caption">Links para Marina</span>
+            <div class="plum-glass rounded-lg border border-ink/10 divide-y divide-ink/10">
+              <div class="px-md py-sm flex items-center justify-between gap-sm">
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">WhatsApp</span>
+                <button type="button" class="inline-flex items-center gap-xxs min-h-[36px] px-sm py-xxs rounded-sm border border-brand-text/40 text-brand-text font-button text-button hover:bg-surface transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">content_copy</span>
+                  <span data-design-text-token="button">Copiar</span>
+                </button>
+              </div>
+              <div class="px-md py-sm flex items-center justify-between gap-sm">
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">Telegram</span>
+                <button type="button" class="inline-flex items-center gap-xxs min-h-[36px] px-sm py-xxs rounded-sm border border-brand-text/40 text-brand-text font-button text-button hover:bg-surface transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">content_copy</span>
+                  <span data-design-text-token="button">Copiar</span>
+                </button>
+              </div>
+              <div class="px-md py-sm flex items-center justify-between gap-sm">
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">Chat web</span>
+                <button type="button" class="inline-flex items-center gap-xxs min-h-[36px] px-sm py-xxs rounded-sm border border-brand-text/40 text-brand-text font-button text-button hover:bg-surface transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">content_copy</span>
+                  <span data-design-text-token="button">Copiar</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Stay dates -->
+          <div class="flex flex-col gap-xs">
+            <span class="font-caption text-caption text-ink-muted" data-design-text-token="caption">Estancia</span>
+            <div class="plum-glass rounded-lg border border-ink/10 p-md flex items-center justify-between gap-sm">
+              <div class="flex flex-col">
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">Loft Roma Norte</span>
+                <span class="font-caption text-caption text-ink-muted tabular-nums" data-design-text-token="caption">12–15 dic · 3 noches</span>
+              </div>
+              <button type="button" aria-label="Editar fechas de estancia" class="inline-flex items-center gap-xxs min-h-[36px] px-sm py-xxs rounded-sm text-brand-text font-button text-button hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit_calendar</span>
+                <span data-design-text-token="button">Editar</span>
+              </button>
+            </div>
+          </div>
+
+        </aside>
+      </div>
+    </section>
+
+  </div>
+
+
+</body></html>
