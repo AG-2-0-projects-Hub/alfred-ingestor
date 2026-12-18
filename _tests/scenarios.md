@@ -1769,8 +1769,8 @@ rows, and the guide.html screenshot row (still open as a QUEUE item).
 - **action:** Spanish browser: read sign-in, sign-up and reset forms, sign in; switch English/Español in Profile; open the date picker; reload; sign out; sign in from an English browser; open with a French browser
 - **host_expected:** Spanish on an `es-*` browser, English otherwise; Profile switch applies at once (no Save) and Material texts follow; survives reload and sign-out; the saved choice applies on another browser
 - **db_expected:** first sign-in writes the browser language to `ui_locale`; each switch writes it; a new browser does not rewrite it
-- **last_tested:** 2026-12-17 — PASS on a local release build (`/api` proxied to staging)
-- **status:** pending
+- **last_tested:** 2026-12-17 — PASS on deployed staging (`ab7cf99`, backend `00067-q5q`)
+- **status:** passing
 
 ### I2. A language picked on the sign-in screen carries over after login
 - **id:** i18n-signin-01
@@ -1780,8 +1780,8 @@ rows, and the guide.html screenshot row (still open as a QUEUE item).
 - **action:** open the language button's menu, pick Español, reload, sign in; on another browser pick English by keyboard (Tab, Enter, arrows) and sign in
 - **host_expected:** the menu lists each language by its own name and marks the current one; the screen switches at once, survives reload, and the app stays in that language after login
 - **db_expected:** nothing written before login; after login `ui_locale` = the pick, also when a different choice was saved
-- **last_tested:** 2026-12-17 — PASS on a local release build (`/api` proxied to staging)
-- **status:** pending
+- **last_tested:** 2026-12-17 — PASS on deployed staging (`ab7cf99`, backend `00067-q5q`)
+- **status:** passing
 
 ---
 
