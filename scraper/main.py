@@ -382,10 +382,71 @@ _MAX_CONCURRENT_DOWNLOADS = 10  # bounded, not unbounded fan-out — avoids look
 # only certain preset widths are pre-generated, arbitrary values aren't. 480 is plenty
 # for Phase 1's coarse room/property classification; Phase 2 stays full resolution.
 _PHASE1_IMG_WIDTH = 480
+_PAGE_IMG_WIDTH = 720  # the width Airbnb's own gallery used in the markdown
 # Wall-clock limits on the photo check; past them /scrape returns without curated photos (the backend gives up at 120 s).
 # ponytail: time queued for a worker thread counts too; give these calls their own executor if many scrapes run at once.
 _PHASE1_CAP_S = 45
 _PHASE2_CAP_S = 45
+
+
+_PAGE_STATE_RE = re.compile(r'<script[^>]*\bid="data-deferred-state-0"[^>]*>(.*?)</script>', re.S)
+_JSON_LD_RE = re.compile(r'<script[^>]*\btype="application/ld\+json"[^>]*>(.*?)</script>', re.S)
+
+
+def _find_key(node, key: str):
+    """Every value stored under `key`, at any depth of parsed JSON."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k == key:
+                yield v
+            yield from _find_key(v, key)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _find_key(v, key)
+
+
+def _page_photos(raw_html: str) -> list[tuple[str, str]]:
+    """The listing's (url, room name) pairs from the page's own data, cover first.
+    Since 2026-12 Airbnb's gallery no longer reaches Firecrawl's markdown. The
+    photo tour has every photo under its room ("Bedroom 1"); the search-engine
+    block (JSON-LD) has the first 8 without names and is the fallback."""
+    rooms: dict[str, str] = {}
+    cover = None
+    for body in _PAGE_STATE_RE.findall(raw_html):
+        state = json.loads(body)
+        for tour in _find_key(state, "mediaTour"):
+            for stop in (tour or {}).get("stops") or []:
+                for url in _find_key(stop.get("items"), "uri"):
+                    rooms.setdefault(url, stop.get("name") or "")
+        for hero in _find_key(state, "heroMedia"):
+            cover = cover or next(_find_key(hero, "uri"), None)
+    if not rooms:
+        for body in _JSON_LD_RE.findall(raw_html):
+            for images in _find_key(json.loads(body), "image"):
+                for url in images if isinstance(images, list) else [images]:
+                    if isinstance(url, str):
+                        rooms.setdefault(url, "")
+    urls = sorted(rooms, key=lambda u: u != cover)  # stable: only the cover moves
+    return [(u, rooms[u]) for u in urls if u.startswith("https://a0.muscache.com/")]
+
+
+def _with_page_photos(markdown: str, raw_html: str) -> str:
+    """The markdown plus the page's photos it lacks, as image lines, so the
+    structuring call and the photo triage read them like any other page photo.
+    Never raises: a listing without photos still trains."""
+    try:
+        missing = [(u, room) for u, room in _page_photos(raw_html) if u.split("?")[0] not in markdown]
+    except Exception as e:
+        print(f"Page photos not read (non-fatal, scrape continues): {e!r}")
+        sentry_sdk.capture_exception(e)
+        return markdown
+    if not missing:
+        return markdown
+    lines = []
+    for url, room in missing:
+        room = re.sub(r"[\[\]\n]", " ", room)  # brackets would end the caption early
+        lines.append(f"![{room}]({_with_preset_width(url, _PAGE_IMG_WIDTH)})")
+    return markdown + "\n\n## Listing photos (the first one is the cover)\n\n" + "\n".join(lines) + "\n"
 
 
 def _extract_candidate_photos(raw_markdown: str) -> list[dict]:
@@ -689,6 +750,9 @@ async def _triage_phase1(client, raw_markdown: str) -> list[dict]:
     try:
         candidates = _extract_candidate_photos(raw_markdown)
         if not candidates:
+            # Went unnoticed in 2026-12; a real listing always has photos.
+            print("No photos found on the listing page")
+            sentry_sdk.capture_message("No photos found on the listing page", level="warning")
             return []
         return await asyncio.wait_for(
             _run_photo_triage_phase1(client, candidates, raw_markdown), _PHASE1_CAP_S
@@ -756,11 +820,12 @@ async def _fetch_and_structure(client, url: str) -> tuple[str, str, list[dict]]:
     not markdown prose — see that schema's comment for why."""
     fc = get_firecrawl_client()
     t0 = time.perf_counter()
-    scrape_result = fc.scrape(url, formats=["markdown"], max_age=0)
+    scrape_result = fc.scrape(url, formats=["markdown", "rawHtml"], max_age=0)
     extracted_markdown = getattr(scrape_result, "markdown", "")
     _log_timing("firecrawl_fetch", t0, md_chars=len(extracted_markdown))
     if not extracted_markdown:
         raise RuntimeError("Firecrawl returned empty markdown content")
+    extracted_markdown = _with_page_photos(extracted_markdown, getattr(scrape_result, "raw_html", None) or "")
 
     # Both Gemini calls are sync, so each runs in its own thread: the event loop
     # stays free and phase 1's time limit can fire.
