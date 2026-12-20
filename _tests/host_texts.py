@@ -82,10 +82,10 @@ check("None / unsupported / empty -> English",
 
 # ── 2. Builders, per language ────────────────────────────────────────────────
 WANT = {
-    "es": ("Tu propiedad", "Tu huésped reporta un incendio.", "Borrador de Alfred: “ok”",
+    "es": ("Tu propiedad", "Tu huésped reporta un incendio.", "Borrador de Sebastián: “ok”",
            "Conversación completa: https://x", "Abrir conversación completa",
            "Dejar de recibir estos correos"),
-    "en": ("Your property", "Your guest reports a fire.", "Alfred's draft: “ok”",
+    "en": ("Your property", "Your guest reports a fire.", "Sebastian's draft: “ok”",
            "Full conversation: https://x", "Open full conversation",
            "Stop these email alerts"),
 }
@@ -225,7 +225,7 @@ alert(db)
 check("es: all three channels in Spanish",
       SENT["telegram"].startswith("🔔 <b>Huésped · Tu propiedad</b>\nEstancia: 10–12 dic\n"
                                   "Tu huésped escribió después de terminar su estancia.")
-      and SENT["subject"] == "🔔 Alfred te necesita — Huésped · tu propiedad"
+      and SENT["subject"] == "🔔 Sebastián te necesita — Huésped · tu propiedad"
       and "Estancia: 10–12 dic" in SENT["html"]
       and SENT["push"]["title"] == "🔔 Huésped · Tu propiedad", SENT)
 check("es: button label translated, callback data unchanged",
@@ -241,7 +241,7 @@ for locale in (None, "fr"):
     alert(FakeDB(locale))
     check(f"ui_locale={locale}: English alert and button",
           SENT["buttons"] == [("✅ Mark Resolved", "resolved_B1")]
-          and SENT["subject"] == "🔔 Alfred needs you — Guest · your property", SENT)
+          and SENT["subject"] == "🔔 Sebastian needs you — Guest · your property", SENT)
 
 alert(FakeDB(get_host_notification_settings=RuntimeError("db down")))
 check("profile read fails: Telegram and push still go, in English; no e-mail",

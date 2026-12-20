@@ -2,6 +2,8 @@
 // tables the dashboard reads (properties, guests, conversations) and the one query behind the
 // "Alfred is active" purple (recent guest/Alfred messages) are answered in the browser; every other
 // request (stats, auth, realtime) goes through untouched. Used by T1-T3 and the B3b screenshots.
+// R1 (Home + bell) adds, each only when the data sets it: the host's name, the month's numbers, each
+// chat's newest guest message, the archived bookings and the archive call.
 import type { BrowserContext, Route } from 'playwright';
 
 export type FakeProp = {
@@ -9,6 +11,7 @@ export type FakeProp = {
   master?: boolean;                 // has a master_json (a trained property)
   heartbeat?: string | null;        // ingest_heartbeat_at
   conflict?: string | null;         // Conflict_status
+  scrape_retry?: { attempts: number; next_retry_at: string | null; retrying?: boolean } | null;
 };
 export type FakeGuest = {
   property_id: string; booking_id: string; name: string;
@@ -18,6 +21,8 @@ export type FakeConv = {
   id: string; property_id: string; booking_id: string;
   mode?: 'autopilot' | 'intervene'; requires_attention?: boolean; escalation_reason?: string | null;
   has_guest_message?: boolean; last_message_at?: string | null;
+  // The guest's newest message, for the "last message" query.
+  last?: { content: string; type?: 'text' | 'image' | 'audio'; minutesAgo: number };
 };
 // Answered once with this instant, then the same row every time (the poll must not extend purple).
 export type FakeMessage = { conversation_id: string; sender_type: 'guest' | 'ai'; secondsAgo: number };
@@ -26,16 +31,58 @@ export type FakeData = {
   properties: FakeProp[]; guests?: FakeGuest[]; conversations?: FakeConv[]; messages?: FakeMessage[];
   // Hand the conversations over in a different order on every request, like the stream and the poll do.
   rotate?: boolean;
+  host?: { nickname: string | null; display_name: string | null };
+  stats?: { alfred_replies: number; hours_saved: number } | 'fail';
+  archived?: { booking_id: string; archived_at: string }[];
+  // POST /api/conversations/archive: calls lands the conversation ids asked for.
+  archive?: { fail?: boolean; delayMs?: number; calls: string[] };
+  // Every "last message" request URL, so a test can replay the app's own query on the real database.
+  lastMessageUrls?: string[];
 };
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
 
+// The eq./in. filters of a PostgREST URL, applied to columns the rows actually have.
+const filtered = (rows: Record<string, unknown>[], url: URL) =>
+  rows.filter((row) => [...url.searchParams].every(([col, v]) => {
+    if (!(col in row)) return true;
+    if (v.startsWith('eq.')) return String(row[col]) === v.slice(3);
+    if (v.startsWith('in.(')) return v.slice(4, -1).split(',').map((x) => x.replace(/"/g, '')).includes(String(row[col]));
+    return true;
+  }));
+
 export async function fakeDashboard(ctx: BrowserContext, data: FakeData) {
   const seeded = new Map<string, string>(); // message -> created_at, fixed at first sight
   let calls = 0;
-  await ctx.route('**/rest/v1/host_profiles**', (r) =>
-    ['GET', 'OPTIONS'].includes(r.request().method()) ? r.fallback() : json(r, [], 201));
+  await ctx.route('**/rest/v1/host_profiles**', async (r) => {
+    const method = r.request().method();
+    if (method === 'OPTIONS') return r.fallback();
+    if (method !== 'GET') return json(r, [], 201);
+    if (!data.host) return r.fallback();
+    // The real row with the name swapped.
+    const real = await r.fetch();
+    const body = await real.json();
+    const named = Array.isArray(body) ? body.map((x) => ({ ...x, ...data.host })) : { ...body, ...data.host };
+    return r.fulfill({ response: real, json: named });
+  });
+  if (data.stats) {
+    await ctx.route('**/rest/v1/rpc/get_host_stats_since', (r) => {
+      if (r.request().method() === 'OPTIONS') return r.fallback();
+      return data.stats === 'fail' ? json(r, { message: 'down' }, 500) : json(r, data.stats);
+    });
+  }
+  if (data.archive) {
+    const archive = data.archive;
+    await ctx.route('**/api/conversations/archive', async (r) => {
+      if (r.request().method() === 'OPTIONS') {
+        return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST' } });
+      }
+      archive.calls.push(r.request().postDataJSON().conversation_id);
+      if (archive.delayMs) await new Promise((done) => setTimeout(done, archive.delayMs));
+      return archive.fail ? json(r, { detail: 'down' }, 500) : json(r, { success: true });
+    });
+  }
   await ctx.route(/\/rest\/v1\/(properties|guests|conversations|messages)\?/, (r) => {
     const req = r.request();
     if (req.method() !== 'GET') return r.fallback();
@@ -46,12 +93,23 @@ export async function fakeDashboard(ctx: BrowserContext, data: FakeData) {
       rows = data.properties.map((p) => ({
         id: p.id, name: p.name, status: p.status, airbnb_url: null, created_at: '2026-01-01T00:00:00Z',
         master_json: p.master ? { property_name: p.name } : null, file_fingerprints: {},
-        Conflict_status: p.conflict ?? null, ingest_heartbeat_at: p.heartbeat ?? null, scrape_retry: null, deleted_at: null,
+        Conflict_status: p.conflict ?? null, ingest_heartbeat_at: p.heartbeat ?? null, scrape_retry: p.scrape_retry ?? null, deleted_at: null,
       }));
     } else if (table === 'guests') {
       rows = (data.guests ?? []).map((g) => ({ check_in: null, check_out: null, stay_timezone: null, ...g }));
+    } else if (table === 'conversations' && url.searchParams.get('select')?.includes('messages(')) {
+      data.lastMessageUrls?.push(req.url());
+      rows = filtered((data.conversations ?? []) as unknown as Record<string, unknown>[], url).map((row) => {
+        const c = row as unknown as FakeConv;
+        return {
+          id: c.id,
+          messages: c.last ? [{ content: c.last.content, message_type: c.last.type ?? 'text', created_at: new Date(Date.now() - c.last.minutesAgo * 60_000).toISOString() }] : [],
+        };
+      });
+    } else if (table === 'conversations' && url.searchParams.get('select')?.replace(/ /g, '') === 'booking_id,archived_at') {
+      rows = filtered(data.archived ?? [], url);
     } else if (table === 'conversations') {
-      const all = (data.conversations ?? []).map((c) => ({
+      const all = (data.conversations ?? []).map(({ last: _, ...c }) => ({
         mode: 'autopilot', requires_attention: false, escalation_reason: null, has_guest_message: false, last_message_at: null, archived_at: null, ...c,
       }));
       const turn = data.rotate && all.length ? calls++ % all.length : 0;
@@ -66,7 +124,9 @@ export async function fakeDashboard(ctx: BrowserContext, data: FakeData) {
         return { conversation_id: m.conversation_id, sender_type: m.sender_type, created_at: seeded.get(key) };
       });
     }
-    return json(r, req.headers()['accept']?.includes('pgrst.object') ? rows[0] ?? null : rows);
+    // A single row asked for (a chat window) gets the one its filters name.
+    if (req.headers()['accept']?.includes('pgrst.object')) return json(r, filtered(rows as Record<string, unknown>[], url)[0] ?? null);
+    return json(r, rows);
   });
 }
 

@@ -1,6 +1,6 @@
 import { chromium, type Browser, type Page } from 'playwright';
 import { env } from '../lib/env.ts';
-import { hydratePage, loginAs, recorder, screenText, sees, semantics, tapFirstCardGuest, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openProfileDialog, openTab, recorder, screenText, sees, semantics, signOut, tapFirstCardGuest, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // I1 — i18n-profile-01
@@ -65,8 +65,9 @@ export async function pickInProfile(page: Page, language: 'Español' | 'English'
 
 export const openProfile = async (page: Page) => {
   await semantics(page);
-  await tap(page, 'Profile');
-  await page.waitForTimeout(1_500);
+  // R0 shell: Profile tab > "Edit profile"; the tab and row are named in the app's language.
+  const es = (await page.getByRole('button', { name: 'Perfil', exact: true }).count()) > 0;
+  await openProfileDialog(page, es ? 'es' : 'en');
   await page.mouse.move(VP.width / 2, VP.height / 2);
   await page.mouse.wheel(0, 5_000);
   await page.waitForTimeout(800);
@@ -116,6 +117,7 @@ export async function runI1(): Promise<ScenarioResult> {
     need('and back to Spanish', (await db.becomes('es')) === 'es' && (await sees(page, 'Idioma de la app')));
     await tap(page, 'Cancel');
     await page.waitForTimeout(1_000);
+    await openTab(page, 'home', 'es');
     await tapFirstCardGuest(page);
     // The date fields are pick-only; a tap on one opens Material's range calendar.
     const checkIn = await page.getByRole('textbox', { name: /^Check-in/ }).first().boundingBox();
@@ -131,7 +133,7 @@ export async function runI1(): Promise<ScenarioResult> {
     need('survives a reload', await sees(page, 'Idioma de la app'));
     await tap(page, 'Cancel');
     await page.waitForTimeout(1_000);
-    await tap(page, 'Logout');
+    await signOut(page, 'es');
     await page.waitForTimeout(2_000);
     need('signed out, the sign-in screen stays Spanish', await sees(page, 'Qué gusto verte'));
     await page.context().close();

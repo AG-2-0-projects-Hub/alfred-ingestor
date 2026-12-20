@@ -592,14 +592,14 @@ class _ProfileDialogState extends State<ProfileDialog> {
 
   static const List<List<String>> _telegramHelpLines = [
     ['When a guest needs you, you\'ll get an alert here with their message, '
-        'Alfred\'s draft, and a ', 'Mark Resolved', ' button.'],
+        'Sebastian\'s draft, and a ', 'Mark Resolved', ' button.'],
     ['Just ', 'type to reply', ' — it goes straight to that guest, no need '
         'to tap anything first.'],
     ['Multiple guests waiting at once? You\'ll see a ', 'list', ' to pick '
         'from. Or you can also ', 'reply directly', ' to a specific guest\'s ',
         'alert message', ' to jump straight to them.'],
     ['Send ', '/switch', ' anytime to bring that list back up.'],
-    ['Tap ', 'Mark Resolved', ' when you\'re done — Alfred takes back over '
+    ['Tap ', 'Mark Resolved', ' when you\'re done — Sebastian takes back over '
         'and the guest is notified.'],
   ];
 

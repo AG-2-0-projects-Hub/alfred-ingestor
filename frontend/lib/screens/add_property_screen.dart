@@ -24,10 +24,10 @@ class AddPropertyScreen extends StatefulWidget {
   final bool showWalkthrough;
   final bool isDev;
   // Fired once, in initState, with the client-generated id this screen will
-  // use for the whole flow -- lets the caller (dashboard_screen.dart) know
+  // use for the whole flow -- lets the caller (dashboard_data.dart) know
   // which property is currently being created here, so its own background
   // "training just finished" watcher can skip it instead of firing its own
-  // competing popup for the same event (see dashboard_screen.dart's
+  // competing popup for the same event (see dashboard_data.dart's
   // _activeAddPropertyId).
   final ValueChanged<String>? onPropertyIdKnown;
   const AddPropertyScreen({
@@ -83,9 +83,9 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
   // popTrainingWaitDialog's route-keyed removal (waits for the real
   // fade-out to finish, and closes exactly this route) instead of a blind
   // Navigator.pop() -- a blind pop closes whatever is CURRENTLY topmost,
-  // which stopped being safe once dashboard_screen.dart can independently
+  // which stopped being safe once dashboard_data.dart can independently
   // push its own result dialog on the same root navigator while this one is
-  // still open (see the matching fix in dashboard_screen.dart). If that
+  // still open (see the matching fix in dashboard_data.dart). If that
   // happens, a blind pop here closes dashboard's dialog instead, leaving
   // this one stuck on screen until the host manually taps "Continue in
   // background" -- confirmed live 2026-09-21.
@@ -503,7 +503,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     } on ApiException catch (e) {
       _showError(e.userMessage, onRetry: e.retry ? _startIngest : null);
     } catch (e) {
-      _showError("Couldn't reach Alfred. Check your connection and try again.",
+      _showError("Couldn't reach Larium. Check your connection and try again.",
           onRetry: _startIngest);
     } finally {
       if (showWaitDialog && mounted && !_waitDialogDismissed) {
@@ -519,7 +519,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
       }
       if (_isStalled && mounted) {
         _showInfo(
-            "This is taking longer than usual. Alfred is still working -- you can resume it from this screen or check back on the dashboard.");
+            "This is taking longer than usual. Sebastian is still working -- you can resume it from this screen or check back on the dashboard.");
       }
       setState(() => _isIngesting = false);
     }
@@ -659,8 +659,8 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     if (_scrapeRetry['attempts'] == null) return null;
     final gaveUp = _scrapeRetry['next_retry_at'] == null;
     return gaveUp
-        ? "Alfred couldn't fully read your Airbnb listing after a couple of tries — the link may be outdated or private. Check it from the property's Overview tab."
-        : "Alfred couldn't fully read your Airbnb listing this time. We'll try again automatically shortly.";
+        ? "Sebastian couldn't fully read your Airbnb listing after a couple of tries — the link may be outdated or private. Check it from the property's Overview tab."
+        : "Sebastian couldn't fully read your Airbnb listing this time. We'll try again automatically shortly.";
   }
 
   // Phase 3 (2026-09-16) — item 2's "request never reaches the backend"
@@ -755,7 +755,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Next, run Merge to build Alfred’s master knowledge base. If conflicts are detected between your listing and uploaded documents, you’ll be asked to resolve them before training.',
+                  'Next, run Merge to build Sebastian’s master knowledge base. If conflicts are detected between your listing and uploaded documents, you’ll be asked to resolve them before training.',
                   style: GoogleFonts.manrope(
                       fontSize: 13,
                       color: context.palette.textSecondary,
@@ -778,7 +778,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
   }
 
   // Body moved to widgets/training_result_dialogs.dart (2026-09-17) so
-  // dashboard_screen.dart can show the same result popup for every flow that
+  // dashboard_data.dart can show the same result popup for every flow that
   // can finish a training/merge cycle, not just this first-time screen. This
   // screen already shows the conflict questionnaire inline once status is
   // Conflict_Pending, so it needs no onResolve callback.
@@ -816,7 +816,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
       children: [
         _buildTipsGroup(
           context,
-          label: 'Gold for Alfred',
+          label: 'Gold for Sebastian',
           icon: Icons.star_rounded,
           color: context.palette.warning,
           containerColor: context.palette.warningContainer,
@@ -901,14 +901,14 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     final String subtext;
     if (_isStalled) {
       headline = 'Taking longer than usual';
-      subtext = "Alfred's still working on this, but it's been quiet longer "
+      subtext = "Sebastian's still working on this, but it's been quiet longer "
           'than expected. You can resume it now instead of waiting.';
     } else {
       final total = _filesToIngest.length;
       headline = failedCount == 1
           ? "1 of $total file couldn't be processed"
           : '$failedCount of $total files couldn\'t be processed';
-      subtext = 'Alfred retried automatically before giving up on these. '
+      subtext = 'Sebastian retried automatically before giving up on these. '
           'You can try again.';
     }
 
@@ -1179,7 +1179,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
                       backgroundColor: context.palette.surface,
                       title: const Text('Leave while training?'),
                       content: const Text(
-                          "Alfred is still learning this property. Leaving now "
+                          "Sebastian is still learning this property. Leaving now "
                           "won't stop it, but you'll need to check back to see "
                           "how it went."),
                       actions: [

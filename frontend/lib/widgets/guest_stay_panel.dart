@@ -147,7 +147,7 @@ class _GuestStayPanelState extends State<GuestStayPanel> {
                 s['check_out_date'] as String, locale);
 
     final tip = ended
-        ? "$closes. Alfred has stopped answering; you'll get an alert if the guest writes."
+        ? "$closes. Sebastian has stopped answering; you'll get an alert if the guest writes."
         : closes;
 
     // container: the dates stay their own button for screen readers even inside

@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP, tapFirstCardBody } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, VP, tapFirstCardBody, openProperties } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // D7 — dashboard-card-ready-01
@@ -32,6 +32,7 @@ export async function runD7(): Promise<ScenarioResult> {
     await hydratePage(page);
     await loginAs(page);
     notes.push('logged in');
+    await openProperties(page); // the full cards (Home has its own since R1)
 
     const cardShot = await page.screenshot({ fullPage: true });
     artifacts.cardScreenshot = cardShot.toString('base64');

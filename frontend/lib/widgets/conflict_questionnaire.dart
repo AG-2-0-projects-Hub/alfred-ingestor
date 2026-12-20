@@ -118,7 +118,7 @@ class _ConflictQuestionnaireWidgetState
       // dedicated retry button, which this SnackBar-only widget doesn't have
       // — the real action is just tapping Submit Resolutions again.
       final msg = e is RequestTimeoutException
-          ? 'Alfred took longer than usual. Tap Submit Resolutions again.'
+          ? 'Sebastian took longer than usual. Tap Submit Resolutions again.'
           : e.userMessage;
       _showError(msg);
     } catch (e) {

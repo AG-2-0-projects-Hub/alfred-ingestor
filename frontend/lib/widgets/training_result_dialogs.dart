@@ -17,7 +17,7 @@ Future<void> showTrainedResultDialog(
   String? caveat,
   // Called after the dialog closes -- add_property_screen.dart uses this to
   // also pop itself back to the dashboard; callers already sitting on the
-  // dashboard (dashboard_screen.dart) can leave this null.
+  // dashboard (dashboard_data.dart) can leave this null.
   VoidCallback? onDismiss,
   // The gold "Create guest link" button: closes this dialog, then runs this.
   // Null hides the button and "Back to Dashboard" stays the gold one.
@@ -78,7 +78,7 @@ Future<void> showTrainedResultDialog(
               ),
               const SizedBox(height: 10),
               Text(
-                'Alfred is now trained and ready to take over conversations.',
+                'Sebastian is now trained and ready to take over conversations.',
                 style: GoogleFonts.manrope(
                     fontSize: 15,
                     height: 1.5,
@@ -314,7 +314,7 @@ Future<void> showConflictResultDialog(
   BuildContext context,
   int conflictCount,
   String propertyName, {
-  // Called after the dialog closes -- dashboard_screen.dart uses this to open
+  // Called after the dialog closes -- dashboard_data.dart uses this to open
   // the property's drawer so the host lands straight on the resolution flow;
   // add_property_screen.dart already renders the questionnaire inline on the
   // same screen, so it leaves this null.
@@ -395,7 +395,7 @@ Future<void> showConflictResultDialog(
               ),
               const SizedBox(height: 10),
               Text(
-                'Alfred learned from your information but found $conflictCount ${conflictCount == 1 ? 'point' : 'points'} where your listing and uploaded documents disagree. Review each one and choose the version Alfred should use.',
+                'Sebastian learned from your information but found $conflictCount ${conflictCount == 1 ? 'point' : 'points'} where your listing and uploaded documents disagree. Review each one and choose the version Sebastian should use.',
                 style: GoogleFonts.manrope(
                     fontSize: 13,
                     color: context.palette.textSecondary,

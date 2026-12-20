@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 64" width="928" height="256">
+  <path d="M16 42V24a16 16 0 0 1 32 0v18" fill="none" stroke="#1B102C" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M24 42V26a8 8 0 0 1 16 0v16z" fill="#F4B64C"/>
+  <path d="M10 42h44" fill="none" stroke="#1B102C" stroke-width="2.8" stroke-linecap="round"/>
+  <text x="68" y="43" font-family="Marcellus, 'Cormorant Garamond', Georgia, serif" font-size="38" font-weight="400" fill="#1B102C">Larium</text>
+</svg>

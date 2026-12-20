@@ -1,6 +1,6 @@
 import { chromium, type Browser, type Page } from 'playwright';
 import { createECDH, randomBytes, randomUUID } from 'node:crypto';
-import { hydratePage, loginAs, recorder, screenText, sees, semantics, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openProfileDialog, recorder, screenText, sees, semantics, VP } from '../lib/playwright-helpers.ts';
 import { qaLocale } from './i1.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -107,14 +107,8 @@ export async function runP17(): Promise<ScenarioResult> {
       page = await ctx.newPage();
       await hydratePage(page);
       await semantics(page);
-      if (c.viewport.width < 600) {
-        // Phone width: the app bar has only an Account menu, Profile is inside it.
-        await tap(page, 'Account');
-        await page.mouse.click(260, 104); // the "Profile" row of that menu at 390x844
-        await page.waitForTimeout(1_200);
-      } else {
-        await tap(page, 'Profile');
-      }
+      // R0 shell: the Profile editor is a row of the Profile tab, at every width.
+      await openProfileDialog(page, c.locale.startsWith('es') ? 'es' : 'en');
       await page.waitForTimeout(1_500);
       return { ctx, p: page, calls };
     };

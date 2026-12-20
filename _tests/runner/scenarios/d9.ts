@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import { env } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, openAddPropertyFromDashboard, semantics, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openAddPropertyFromDashboard, semantics, VP, openProperties } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // D9 — dashboard-delete-processing-01
@@ -120,6 +120,8 @@ export async function runD9(): Promise<ScenarioResult> {
     // hydratePage already uses.
     await page.waitForTimeout(400);
     await hydratePage(page);
+
+    await openProperties(page); // the card with the x (Home has its own since R1)
 
     const dashboardShot = await page.screenshot({ fullPage: true });
     artifacts.dashboardScreenshot = dashboardShot.toString('base64');

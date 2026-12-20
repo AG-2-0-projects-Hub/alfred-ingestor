@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:the_ingestor/utils/escalation_reason.dart';
 
 void main() {
-  const generic = 'Alfred needs you to look at this chat';
+  const generic = 'Sebastian needs you to look at this chat';
 
   test('every code the backend writes has plain words, never the code', () {
     for (final code in [
@@ -28,8 +28,8 @@ void main() {
 
   test("the founder's example", () {
     expect(escalationWords('information_not_in_database'),
-        "Alfred didn't know the answer");
-    expect(escalationWords('unknown_question'), "Alfred didn't know the answer");
+        "Sebastian didn't know the answer");
+    expect(escalationWords('unknown_question'), "Sebastian didn't know the answer");
   });
 
   test('a real sentence is shown as it is', () {

@@ -1,42 +1,93 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
-import '../theme/app_theme.dart';
-import '../theme/theme_controller.dart';
-import '../widgets/aurora_background.dart';
-import '../widgets/property_card.dart';
-import '../widgets/property_detail_drawer.dart';
-import 'edit_property_screen.dart';
-import '../widgets/training_result_dialogs.dart';
-import '../widgets/property_expanded_view.dart';
-import '../widgets/archived_chats_dialog.dart';
-import '../widgets/chat_live_dialog.dart';
-import 'add_property_screen.dart';
-import '../widgets/generate_guest_link_dialog.dart';
-import '../widgets/feedback_dialog.dart';
-import '../widgets/profile_dialog.dart';
-import '../widgets/host_settings_dialog.dart';
-import '../widgets/welcome_walkthrough_dialog.dart';
-import '../services/push_notification_service.dart';
+import '../l10n/app_localizations.dart';
+import '../screens/add_property_screen.dart';
+import '../screens/auth_screen.dart';
+import '../screens/edit_property_screen.dart';
 import '../services/api_client.dart';
+import '../services/push_notification_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/guest_state.dart';
+import '../utils/home_summary.dart';
 import '../utils/property_phase.dart';
 import '../utils/walkthrough_prefs.dart';
 import '../widgets/alfred_writing.dart';
-import 'auth_screen.dart';
+import '../widgets/archived_chats_dialog.dart';
+import '../widgets/chat_live_dialog.dart';
+import '../widgets/generate_guest_link_dialog.dart';
+import '../widgets/profile_dialog.dart';
+import '../widgets/property_detail_drawer.dart';
+import '../widgets/property_expanded_view.dart';
+import '../widgets/training_result_dialogs.dart';
+import '../widgets/welcome_walkthrough_dialog.dart';
 
-class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+/// Everything the host dashboard loads and watches in the background, owned
+/// once by [AppShell] so that no matter which tab is open there is exactly one
+/// set of realtime streams, one 10 s poll, one escalation watcher and one
+/// training-popup queue. Moved line for line out of the old
+/// `_DashboardScreenState` (R0, 2026-12-18); only the State plumbing differs:
+/// [setState] notifies listeners, [mounted] means "not disposed", [context] is
+/// the shell's own context (always mounted while signed in).
+class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
+  DashboardData(this._ctx);
+  final BuildContext Function() _ctx;
+  bool _disposed = false;
+  bool get mounted => !_disposed;
+  BuildContext get context => _ctx();
+  void setState(VoidCallback fn) {
+    fn();
+    if (!_disposed) notifyListeners();
+  }
 
-  @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
-}
+  // Read-only views for the tabs.
+  List<Map<String, dynamic>> get properties => _properties;
+  Map<String, bool> get hasEscalation => _hasEscalation;
+  Map<String, bool> get hasEmergency => _hasEmergency;
+  Map<String, List<Map<String, dynamic>>> get conversationPreviews =>
+      _conversationPreviews;
+  bool get loading => _loading;
+  bool get loadedOnce => _loadedOnce;
+  /// This month's figures for Home's value line; null while loading, after a
+  /// failure, or once the month they were counted for has passed.
+  Map<String, dynamic>? get monthStats =>
+      _statsMonth == _thisMonth() ? _monthStats : null;
+  String? get hostFirstName => _hostFirstName;
+  /// The newest guest message of a chat (content, message_type, created_at),
+  /// for the chats that need the host or whose card line quotes a time.
+  Map<String, dynamic>? lastGuestMessage(String conversationId) =>
+      _lastGuestMessages[conversationId];
+  Iterable<Map<String, dynamic>> get guestRows => _guestsByBooking.values;
+  /// Homes that already have a guest link.
+  Set<String> get homesWithLink => {
+        for (final g in _guestsByBooking.values) '${g['property_id']}',
+      };
+  Set<String> get archivedBookings => _archivedBookings;
+  bool isArchiving(String conversationId) =>
+      _archiving.contains(conversationId);
+  bool archiveFailed(String conversationId) =>
+      _archiveFailed.contains(conversationId);
+  String? get hostAvatarUrl => _hostAvatarUrl;
+  bool get isDev => _isDev;
+  String get notifPermission => _notifPermission;
+  bool get showNotifChip => _showNotifChip;
+  void dismissNotifChip() => setState(() => _showNotifChip = false);
 
-class _DashboardScreenState extends State<DashboardScreen>
-    with WidgetsBindingObserver {
+  /// Active chats of every home that need the host, in the one conversation
+  /// order ([compareConversations]): emergency first. Each row carries
+  /// `property_id` and `guestName` already (see [_processConversations]).
+  List<Map<String, dynamic>> get needsHostChats => chatsOf(needsHostOnly: true);
+
+  /// Every active chat of every home, same order.
+  List<Map<String, dynamic>> get allChats => chatsOf();
+
+  List<Map<String, dynamic>> chatsOf({bool needsHostOnly = false}) =>
+      activeChats(_conversationPreviews.values.expand((l) => l), DateTime.now(),
+          needsHostOnly: needsHostOnly);
+
+  String propertyNameOf(String propertyId) => _resolvePropertyName(propertyId);
+
   List<Map<String, dynamic>> _properties = [];
   Map<String, bool> _hasEscalation = {};
   Map<String, bool> _hasEmergency = {};
@@ -49,14 +100,25 @@ class _DashboardScreenState extends State<DashboardScreen>
   bool _loadedOnce = false;
   static const _loadTimeout = Duration(seconds: 20);
 
-  // Host impact stats (get_host_stats RPC). Null until first load.
-  Map<String, dynamic>? _hostStats;
+  // get_host_stats_since(1st of this month). Null until it loads.
+  Map<String, dynamic>? _monthStats;
+  DateTime? _statsMonth;
+  String? _hostFirstName;
+  Map<String, Map<String, dynamic>> _lastGuestMessages = {};
+  // Bookings whose ended stay is known to have an archived conversation, so
+  // the 10 s poll asks only once.
+  final Set<String> _archivedBookings = {};
+  final Set<String> _archiving = {};
+  final Set<String> _archiveFailed = {};
+  // Archived from the bell: id -> last_message_at, so a poll that was already
+  // in flight cannot bring the row back. A new message shows the chat again.
+  final Map<String, Object?> _justArchived = {};
   String? _hostAvatarUrl;
   bool _isDev = false;
   // First-login "Welcome to Alfred" modal (host_profiles.welcome_modal_seen,
   // not SharedPreferences — see migrations/2026-09-24_welcome_modal_seen.sql
   // for why). _hostProfileLoaded/_welcomeModalDecided guard against a race
-  // between this and _loadProperties (whichever finishes last decides) and
+  // between this and loadProperties (whichever finishes last decides) and
   // against the check re-firing on the 10s silent poll/realtime.
   bool _welcomeModalSeen = false;
   bool _hostProfileLoaded = false;
@@ -66,7 +128,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   // and Settings, so it only actually dismisses once BOTH the account-wide
   // Settings walkthrough (Part B, changed 2026-09-19 — was per-property) and
   // the global Guest Link walkthrough (Part C) have been seen — see
-  // _showStep0Hint below.
+  // showStep0Hint below.
   bool _settingsWalkthroughSeen = false;
   bool _guestLinkWalkthroughSeen = true;
 
@@ -114,28 +176,28 @@ class _DashboardScreenState extends State<DashboardScreen>
   String _notifPermission = 'default';
   bool _showNotifChip = true;
 
-  @override
-  void initState() {
-    super.initState();
+  /// Called once by the shell's initState.
+  void init() {
     WidgetsBinding.instance.addObserver(this);
     _notifPermission = PushNotificationService.permissionState;
-    _loadHostStats();
-    _loadHostAvatar();
-    _loadWalkthroughSeenIds();
-    _loadProperties().then((_) {
+    loadHostStats();
+    loadHostAvatar();
+    loadWalkthroughSeenIds();
+    loadProperties().then((_) {
       if (!mounted) return;
       // Safety net: Supabase free-tier realtime can lag or silently drop
       // updates to low-traffic tables (conversations, properties). A short
       // silent re-fetch closes any gap the streams miss, without the spinner
       // flash the old 30s reload caused. It also retries a failed first load.
       _silentRefreshTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-        if (mounted) _loadProperties(silent: true);
+        if (mounted) loadProperties(silent: true);
       });
     });
   }
 
   @override
   void dispose() {
+    _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _convStreamSub?.cancel();
     _guestStreamSub?.cancel();
@@ -153,13 +215,15 @@ class _DashboardScreenState extends State<DashboardScreen>
       _guestStreamSub?.cancel();
       _propertyStreamSub?.cancel();
       _subscribeRealtime();
+      loadHostStats();
     }
   }
+
 
   // [silent=true] skips toggling _loading so the safety-net timer and the
   // post-resolve optimistic refresh don't blank the UI. Used for background
   // syncs; user-initiated loads pass [silent=false] so the spinner shows.
-  Future<void> _loadProperties({bool silent = false}) async {
+  Future<void> loadProperties({bool silent = false}) async {
     if (!silent) setState(() => _loading = true);
     try {
       final data = await Supabase.instance.client
@@ -197,6 +261,8 @@ class _DashboardScreenState extends State<DashboardScreen>
             .order('created_at', ascending: false)
             .timeout(_loadTimeout);
 
+        _justArchived.removeWhere(
+            (id, _) => !convRows.any((c) => c['id'] == id));
         _processConversations(convRows, guestNames, hasEscalation, hasEmergency, previews);
         await _catchUpActivity(convRows);
       }
@@ -239,7 +305,10 @@ class _DashboardScreenState extends State<DashboardScreen>
         // point — Part C's "seen" flag can flip several dialogs deep (e.g.
         // GenerateGuestLinkDialog → ChatLiveDialog), so catching it here is
         // simpler than chasing every call site.
-        _loadWalkthroughSeenIds();
+        loadWalkthroughSeenIds();
+        _loadLastGuestMessages();
+        _loadArchivedBookings();
+        if (_statsMonth != _thisMonth()) loadHostStats();
       }
     } catch (e) {
       debugPrint('Failed to load properties: $e');
@@ -248,9 +317,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       // the background and the user can't act on them.
       if (mounted && !silent && _loadedOnce) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text(
-                  "We couldn't refresh your properties. Check your connection.")),
+          SnackBar(
+              content: Text(AppLocalizations.of(context).dashRefreshFailed)),
         );
       }
     } finally {
@@ -297,6 +365,11 @@ class _DashboardScreenState extends State<DashboardScreen>
       // path already filters these out in SQL; this also handles the realtime
       // stream path, where a cron/API archive pushes the row with archived_at set.
       if (c['archived_at'] != null) continue;
+      if (_justArchived.containsKey(c['id']) &&
+          DateTime.tryParse('${_justArchived[c['id']]}') ==
+              DateTime.tryParse('${c['last_message_at']}')) {
+        continue;
+      }
       final pid = c['property_id'] as String;
       final bid = c['booking_id'] as String? ?? '';
       if (c['requires_attention'] == true) {
@@ -327,7 +400,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       (x) => x['id'] == propertyId,
       orElse: () => <String, dynamic>{},
     );
-    return p['name'] as String? ?? 'Property';
+    return p['name'] as String? ??
+        AppLocalizations.of(context).dashProperty;
   }
 
   Future<void> _checkForNewEscalations(List<dynamic> rows) async {
@@ -371,7 +445,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             bookingId: bookingId,
             propertyId: propertyId,
             propertyName: propertyName,
-            onResolved: _onChatResolved,
+            onResolved: onChatResolved,
           );
         },
       );
@@ -428,7 +502,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             propertyId: id,
             onDismiss: () => Navigator.of(context, rootNavigator: true)
                 .popUntil((r) => r.isFirst),
-            onCreateGuestLink: () => _createGuestLinkFrom(row),
+            onCreateGuestLink: () => createGuestLinkFrom(row),
           ));
     }
     return announced;
@@ -478,9 +552,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                   builder: (_) => EditPropertyScreen(
                     property: row,
                     isDev: _isDev,
-                    onResolved: () => _loadProperties(silent: true),
+                    onResolved: () => loadProperties(silent: true),
                   ),
-                )).then((_) => _loadProperties());
+                )).then((_) => loadProperties());
               },
             ));
       } else if (_dialogBSuccessStatuses.contains(status) &&
@@ -497,7 +571,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               caveat: _scrapeRetryCaveatFor(row['scrape_retry']),
               onDismiss: () => Navigator.of(context, rootNavigator: true)
                   .popUntil((r) => r.isFirst),
-              onCreateGuestLink: () => _createGuestLinkFrom(row),
+              onCreateGuestLink: () => createGuestLinkFrom(row),
             ));
       }
     }
@@ -515,9 +589,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     final retry = retryField as Map<String, dynamic>?;
     if (retry == null || retry['attempts'] == null) return null;
     final gaveUp = retry['next_retry_at'] == null;
-    return gaveUp
-        ? "Alfred couldn't fully read your Airbnb listing after a couple of tries — the link may be outdated or private. Check it from the property's Overview tab."
-        : "Alfred couldn't fully read your Airbnb listing this time. We'll try again automatically shortly.";
+    final l10n = AppLocalizations.of(context);
+    return gaveUp ? l10n.scrapeCaveatGaveUp : l10n.scrapeCaveatRetry;
   }
 
   void _enqueueResultDialog(Future<void> Function() show) {
@@ -577,6 +650,11 @@ class _DashboardScreenState extends State<DashboardScreen>
             _hasEmergency = emer;
             _conversationPreviews = previews;
           });
+          if (needsHostChats
+              .any((c) => !_lastGuestMessages.containsKey(c['id']))) {
+            _loadLastGuestMessages();
+          }
+          _loadArchivedBookings();
         });
 
     _guestStreamSub = Supabase.instance.client
@@ -596,32 +674,127 @@ class _DashboardScreenState extends State<DashboardScreen>
         });
   }
 
-  // Impact stats for the dashboard strip (single RPC call, scoped to the host
-  // by auth.uid() inside the SECURITY DEFINER function). Best-effort — the
-  // strip simply hides if this fails.
-  Future<void> _loadHostStats() async {
+  static DateTime _thisMonth() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month);
+  }
+
+  // This month's impact, scoped to the host by auth.uid() inside the SECURITY
+  // DEFINER function. Best-effort: Home's value line simply hides if it fails.
+  Future<void> loadHostStats() async {
+    final since = _statsMonth = _thisMonth();
     try {
-      final res = await Supabase.instance.client.rpc('get_host_stats');
+      final res = await Supabase.instance.client.rpc('get_host_stats_since',
+          params: {
+            'p_since': since.toUtc().toIso8601String()
+          }).timeout(_loadTimeout);
       if (mounted && res is Map) {
-        setState(() => _hostStats = Map<String, dynamic>.from(res));
+        setState(() => _monthStats = Map<String, dynamic>.from(res));
       }
     } catch (_) {
-      // Ignore — no stats strip rather than an error.
+      if (mounted) setState(() => _monthStats = null);
     }
   }
 
-  Future<void> _loadHostAvatar() async {
+  // One query for every chat whose newest guest message is shown: the ones
+  // that need the host, and a home card's "wrote 2 h ago". A failure keeps what
+  // was there; the next load tries again.
+  Future<void> _loadLastGuestMessages() async {
+    final now = DateTime.now();
+    final ids = <String>{for (final c in needsHostChats) c['id'] as String};
+    for (final convs in _conversationPreviews.values) {
+      final guest = cardGuest(convs,
+          alfredActive: (id) => AlfredActivity.instance.isActive(id, now),
+          now: now);
+      if (guest.line == CardLine.wrote) ids.add(guest.conv!['id'] as String);
+    }
+    if (ids.isEmpty) return;
+    try {
+      final rows = await Supabase.instance.client
+          .from('conversations')
+          .select('id, messages(content, message_type, created_at)')
+          .inFilter('id', ids.toList())
+          .eq('messages.sender_type', 'guest')
+          .order('created_at', referencedTable: 'messages', ascending: false)
+          .limit(1, referencedTable: 'messages')
+          .timeout(_loadTimeout);
+      if (!mounted) return;
+      setState(() => _lastGuestMessages = {
+            for (final r in rows)
+              if ((r['messages'] as List?)?.isNotEmpty ?? false)
+                r['id'] as String: Map<String, dynamic>.from(
+                    (r['messages'] as List).first as Map),
+          });
+    } catch (_) {}
+  }
+
+  // A stay that ended today with no active chat: was its conversation archived,
+  // or did the guest never have one? Normally nobody, so no query.
+  Future<void> _loadArchivedBookings() async {
+    final ids = [
+      for (final b in endedWithoutChat(
+          _guestsByBooking.values, allChats, DateTime.now()))
+        if (!_archivedBookings.contains(b)) b,
+    ];
+    if (ids.isEmpty) return;
+    try {
+      final rows = await Supabase.instance.client
+          .from('conversations')
+          .select('booking_id, archived_at')
+          .inFilter('booking_id', ids)
+          .timeout(_loadTimeout);
+      final found = [
+        for (final r in rows)
+          if (r['archived_at'] != null) r['booking_id'] as String,
+      ];
+      if (mounted && found.isNotEmpty) {
+        setState(() => _archivedBookings.addAll(found));
+      }
+    } catch (_) {}
+  }
+
+  /// The bell's "Archive" on an ended stay. One request at a time per chat; a
+  /// failure leaves the row with a short error.
+  Future<void> archiveEnded(Map<String, dynamic> conv) async {
+    final id = conv['id'] as String;
+    if (!_archiving.add(id)) return;
+    setState(() => _archiveFailed.remove(id));
+    try {
+      await ApiClient.archiveConversation(id,
+          bearer: Supabase.instance.client.auth.currentSession?.accessToken);
+      if (!mounted) return;
+      _justArchived[id] = conv['last_message_at'];
+      final pid = conv['property_id'] as String;
+      setState(() => _conversationPreviews = {
+            ..._conversationPreviews,
+            pid: [
+              for (final c in _conversationPreviews[pid] ?? const [])
+                if (c['id'] != id) c,
+            ],
+          });
+      loadProperties(silent: true);
+    } catch (_) {
+      if (mounted) setState(() => _archiveFailed.add(id));
+    } finally {
+      if (mounted) setState(() => _archiving.remove(id));
+    }
+  }
+
+  Future<void> loadHostAvatar() async {
     try {
       final uid = Supabase.instance.client.auth.currentUser?.id;
       if (uid == null) return;
       final row = await Supabase.instance.client
           .from('host_profiles')
-          .select('avatar_url, is_dev, welcome_modal_seen')
+          .select(
+              'avatar_url, is_dev, welcome_modal_seen, nickname, display_name')
           .eq('id', uid)
           .maybeSingle();
       if (mounted) {
         setState(() {
           _hostAvatarUrl = row?['avatar_url'] as String?;
+          _hostFirstName = firstName(row?['nickname'] as String?,
+              row?['display_name'] as String?);
           _isDev = row?['is_dev'] as bool? ?? false;
           _welcomeModalSeen = row?['welcome_modal_seen'] as bool? ?? false;
           _hostProfileLoaded = true;
@@ -634,7 +807,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   // Shows the first-login onboarding modal at most once per app load, once
-  // BOTH _loadProperties and _loadHostAvatar have succeeded at least once —
+  // BOTH loadProperties and loadHostAvatar have succeeded at least once —
   // whichever finishes last is the one that actually triggers it, so there's
   // no race between "do we know _properties.isEmpty" and "do we know
   // welcome_modal_seen."
@@ -646,7 +819,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         if (!mounted) return;
         final result = await WelcomeWalkthroughDialog.show(context);
         await _markWelcomeModalSeen();
-        if (result == 'add_property' && mounted) _openAddProperty();
+        if (result == 'add_property' && mounted) openAddProperty();
       });
     }
   }
@@ -663,7 +836,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
-  Future<void> _loadWalkthroughSeenIds() async {
+  Future<void> loadWalkthroughSeenIds() async {
     final settingsSeen = await WalkthroughPrefs.isPostTrainingSeen();
     final guestLinkSeen = await WalkthroughPrefs.isGuestLinkWalkthroughSeen();
     if (mounted) {
@@ -674,7 +847,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
-  bool _showStep0Hint(Map<String, dynamic> property) {
+  bool showStep0Hint(Map<String, dynamic> property) {
     if (_isDev) return false;
     if (!isPropertyReady(property)) return false;
     if (_settingsWalkthroughSeen && _guestLinkWalkthroughSeen) return false;
@@ -688,25 +861,13 @@ class _DashboardScreenState extends State<DashboardScreen>
     return firstReady['id'] == property['id'];
   }
 
-  Widget _profileGlyph(double size, Color color) {
-    final url = _hostAvatarUrl;
-    if (url != null && url.isNotEmpty) {
-      return CircleAvatar(
-        radius: size / 2,
-        backgroundColor: Colors.transparent,
-        backgroundImage: NetworkImage(url),
-      );
-    }
-    return Icon(Icons.person_outline_rounded, size: size, color: color);
-  }
-
-  Future<void> _openProfile() async {
+  Future<void> openProfile() async {
     await ProfileDialog.show(context, propertyCount: _properties.length);
     // The host may have changed their avatar — refresh the app-bar glyph.
-    _loadHostAvatar();
+    loadHostAvatar();
   }
 
-  Future<void> _logout() async {
+  Future<void> logout() async {
     await PushNotificationService.disablePushForSignOut();
     await Supabase.instance.client.auth.signOut();
     if (mounted) {
@@ -717,7 +878,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
-  void _openAddProperty() async {
+  void openAddProperty() async {
     // The Add Property screen pops with the new property's id when the host
     // taps "Create guest link" on its training-finished popup.
     final createLinkFor = await Navigator.of(context).push<String>(
@@ -733,14 +894,14 @@ class _DashboardScreenState extends State<DashboardScreen>
     // this property's first training run start to finish) -- stop skipping
     // it in the background watcher below and pick up its final state here.
     _activeAddPropertyId = null;
-    await _loadProperties();
+    await loadProperties();
     if (createLinkFor != null && mounted) {
       final p = _properties.where((x) => x['id'] == createLinkFor).firstOrNull;
-      if (p != null) _openGuestLink(p);
+      if (p != null) openGuestLink(p);
     }
   }
 
-  void _openDrawer(Map<String, dynamic> property) {
+  void openDrawer(Map<String, dynamic> property) {
     showGeneralDialog(
       context: context,
       // Was dismissible by tapping outside -- the drawer holds editable
@@ -756,7 +917,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         alignment: Alignment.centerRight,
         child: PropertyDetailDrawer(
           property: property,
-          onRefresh: _loadProperties,
+          onRefresh: loadProperties,
           isDev: _isDev,
         ),
       ),
@@ -768,10 +929,10 @@ class _DashboardScreenState extends State<DashboardScreen>
       // The drawer's own Part B walkthrough (User mode) may mark the shared
       // post-training flag seen while open — refresh so Step 0's dashboard
       // hint (Part A) stops showing for this property without a full reload.
-    ).then((_) => _loadWalkthroughSeenIds());
+    ).then((_) => loadWalkthroughSeenIds());
   }
 
-  void _openExpandedView(Map<String, dynamic> property) {
+  void openExpandedView(Map<String, dynamic> property) {
     showGeneralDialog(
       context: context,
       barrierDismissible: true,
@@ -781,7 +942,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       pageBuilder: (_, __, ___) => PropertyExpandedView(
         property: property,
         activeConversations: _conversationPreviews[property['id']] ?? [],
-        onChatResolved: _onChatResolved,
+        onChatResolved: onChatResolved,
         isDev: _isDev,
       ),
       transitionBuilder: (_, anim, __, child) {
@@ -797,38 +958,38 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  void _openChatLive(String bookingId, String propertyId) {
+  void openChatLive(String bookingId, String propertyId) {
     ChatLiveDialog.show(
       context,
       bookingId: bookingId,
       propertyId: propertyId,
       propertyName: _resolvePropertyName(propertyId),
-      onResolved: _onChatResolved,
+      onResolved: onChatResolved,
     );
   }
 
   // Optimistic dashboard refresh after the host resolves an escalation from
   // any chat dialog. Silent — no spinner. Closes the gap between the resolve
   // API returning and Supabase realtime propagating the conversation update.
-  void _onChatResolved() {
+  void onChatResolved() {
     if (mounted) {
-      _loadProperties(silent: true);
-      _loadHostStats();
+      loadProperties(silent: true);
+      loadHostStats();
     }
   }
 
   // "Create guest link" on a training-finished popup: back to the dashboard,
   // then the guest link form for that property.
-  void _createGuestLinkFrom(Map<String, dynamic> property) {
+  void createGuestLinkFrom(Map<String, dynamic> property) {
     Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
-    _openGuestLink(property);
+    openGuestLink(property);
   }
 
-  void _openGuestLink(Map<String, dynamic> property) {
+  void openGuestLink(Map<String, dynamic> property) {
     showDialog(
       context: context,
       builder: (_) => GenerateGuestLinkDialog(property: property, isDev: _isDev),
-    ).then((_) => _loadWalkthroughSeenIds());
+    ).then((_) => loadWalkthroughSeenIds());
   }
 
   // The card's × during Processing (2026-09-19) -- kills the in-flight run
@@ -840,27 +1001,24 @@ class _DashboardScreenState extends State<DashboardScreen>
   // needing an actual Cloud Tasks cancellation call. The card itself drops
   // off this dashboard the same way any other soft-deleted property already
   // does (D5), via the existing realtime stream -- no extra wiring needed.
-  Future<void> _deleteProcessingProperty(Map<String, dynamic> property) async {
-    final name = property['name'] as String? ?? 'this property';
+  Future<void> deleteProcessingProperty(Map<String, dynamic> property) async {
+    final l10n = AppLocalizations.of(context);
+    final name = property['name'] as String? ?? l10n.dashThisProperty;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: context.palette.surface,
-        title: const Text('Stop and delete this property?'),
-        content: Text(
-          'This cancels training on "$name" right now and permanently deletes '
-          "it — including anything already uploaded. You'll need to add it "
-          'again from scratch. This can\'t be undone.',
-        ),
+        title: Text(l10n.dashDeleteTitle),
+        content: Text(l10n.dashDeleteBody(name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l10n.dashCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: FilledButton.styleFrom(backgroundColor: context.palette.danger, foregroundColor: context.palette.onFill),
-            child: const Text('Delete Forever'),
+            child: Text(l10n.dashDeleteForever),
           ),
         ],
       ),
@@ -879,32 +1037,35 @@ class _DashboardScreenState extends State<DashboardScreen>
         final msg = e is ApiException ? e.userMessage : '$e';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Delete failed: $msg', style: context.onFillStyle),
+              content: Text(l10n.dashDeleteFailed(msg),
+                  style: context.onFillStyle),
               backgroundColor: context.palette.danger),
         );
       }
     }
   }
 
-  void _openArchivedChats(Map<String, dynamic> property) {
+  void openArchivedChats(Map<String, dynamic> property) {
     showDialog(
       context: context,
       builder: (_) => ArchivedChatsDialog(
         propertyId: property['id'] as String,
-        propertyName: property['name'] as String? ?? 'Property',
+        propertyName: property['name'] as String? ??
+            AppLocalizations.of(context).dashProperty,
       ),
     );
   }
 
-  void _openCalendar(Map<String, dynamic> property) {
+  void openCalendar(Map<String, dynamic> property) {
     final palette = context.palette;
+    final l10n = AppLocalizations.of(context);
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
         title: Row(children: [
           Icon(Icons.calendar_month_rounded, color: palette.primary),
           const SizedBox(width: 10),
-          const Text('Reservations'),
+          Text(l10n.dashReservations),
         ]),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -921,13 +1082,13 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
             const SizedBox(height: 16),
             Text(
-              property['name'] as String? ?? 'Property',
+              property['name'] as String? ?? l10n.dashProperty,
               style: GoogleFonts.manrope(
                   fontWeight: FontWeight.w500, fontSize: 15),
             ),
             const SizedBox(height: 8),
             Text(
-              'Reservations calendar coming soon.',
+              l10n.dashReservationsSoon,
               style: GoogleFonts.manrope(
                   color: palette.textSecondary, fontSize: 13),
               textAlign: TextAlign.center,
@@ -937,647 +1098,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         actions: [
           TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Close')),
+              child: Text(l10n.dashClose)),
         ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: themeController,
-      builder: (context, _) => _buildScaffold(context),
-    );
-  }
-
-  Widget _buildScaffold(BuildContext context) {
-    final palette = context.palette;
-    final email = Supabase.instance.client.auth.currentUser?.email ?? '';
-    final screenW = MediaQuery.of(context).size.width;
-    final isNarrow = screenW < 480;
-    final isMedium = screenW < 700;
-
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      extendBodyBehindAppBar: true,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(kToolbarHeight),
-        child: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: AppBar(
-              backgroundColor: palette.glassTint,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              title: Row(
-                children: [
-                  Icon(Icons.home_work_outlined,
-                      color: palette.textPrimary, size: 22),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Alfred',
-                    style: GoogleFonts.marcellus(
-                      color: palette.textPrimary,
-                      fontWeight: FontWeight.w400,
-                      fontSize: 22,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                if (_notifPermission == 'denied' && _showNotifChip)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Center(
-                      child: isMedium
-                          ? IconButton(
-                              tooltip: 'Notifications blocked — enable in browser settings',
-                              icon: Icon(
-                                Icons.notifications_off_rounded,
-                                size: 18,
-                                color: palette.warning,
-                              ),
-                              onPressed: () => setState(() => _showNotifChip = false),
-                            )
-                          : Chip(
-                              avatar: Icon(
-                                Icons.notifications_off_rounded,
-                                size: 14,
-                                color: palette.warning,
-                              ),
-                              label: Text(
-                                'Enable notifications in browser settings',
-                                style: GoogleFonts.manrope(
-                                  fontSize: 11,
-                                  color: palette.textPrimary,
-                                ),
-                              ),
-                              backgroundColor: palette.warningContainer,
-                              side: BorderSide(color: palette.warning.withValues(alpha: 0.35)),
-                              onDeleted: () => setState(() => _showNotifChip = false),
-                              deleteIconColor: palette.textSecondary,
-                              visualDensity: VisualDensity.compact,
-                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                    ),
-                  ),
-                if (!isNarrow)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: isMedium ? 140 : 240),
-                        child: Text(
-                          email,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.manrope(
-                              fontSize: 13, color: palette.textSecondary),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (!isNarrow)
-                  IconButton(
-                    tooltip: 'Profile',
-                    icon: _profileGlyph(22, palette.textSecondary),
-                    onPressed: _openProfile,
-                  ),
-                IconButton(
-                  tooltip: 'Settings',
-                  icon: const Icon(Icons.settings_outlined, size: 18),
-                  onPressed: () => HostSettingsDialog.show(context)
-                      .then((_) => _loadWalkthroughSeenIds()),
-                ),
-                IconButton(
-                  tooltip: 'Host setup guide',
-                  icon: const Icon(Icons.help_outline_rounded, size: 18),
-                  onPressed: () => launchUrl(
-                    Uri.base.resolve('guide.html'),
-                    mode: LaunchMode.externalApplication,
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Send feedback',
-                  icon: const Icon(Icons.feedback_outlined, size: 18),
-                  onPressed: () =>
-                      FeedbackDialog.show(context, route: 'dashboard'),
-                ),
-                IconButton(
-                  tooltip: themeController.isDark
-                      ? 'Switch to Daylight'
-                      : 'Switch to Midnight',
-                  icon: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
-                    transitionBuilder: (child, anim) => RotationTransition(
-                      turns: anim,
-                      child: FadeTransition(opacity: anim, child: child),
-                    ),
-                    child: Icon(
-                      themeController.isDark
-                          ? Icons.light_mode_rounded
-                          : Icons.dark_mode_rounded,
-                      key: ValueKey(themeController.isDark),
-                      size: 18,
-                    ),
-                  ),
-                  onPressed: () async {
-                    await themeController.toggle();
-                  },
-                ),
-                if (isNarrow)
-                  // Narrow screens hide the inline email (no room in the bar),
-                  // so surface identity + logout together behind an account menu.
-                  PopupMenuButton<String>(
-                    tooltip: 'Account',
-                    icon: _profileGlyph(24, palette.textSecondary),
-                    color: palette.surface,
-                    onSelected: (v) {
-                      if (v == 'logout') _logout();
-                      if (v == 'profile') _openProfile();
-                    },
-                    itemBuilder: (ctx) => [
-                      PopupMenuItem<String>(
-                        enabled: false,
-                        child: Text(
-                          email.isEmpty ? 'Signed in' : email,
-                          style: GoogleFonts.manrope(
-                              fontSize: 12, color: palette.textSecondary),
-                        ),
-                      ),
-                      const PopupMenuDivider(),
-                      PopupMenuItem<String>(
-                        value: 'profile',
-                        child: Row(
-                          children: [
-                            Icon(Icons.person_outline_rounded,
-                                size: 16, color: palette.textSecondary),
-                            const SizedBox(width: 8),
-                            const Text('Profile'),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem<String>(
-                        value: 'logout',
-                        child: Row(
-                          children: [
-                            Icon(Icons.logout_rounded,
-                                size: 16, color: palette.textSecondary),
-                            const SizedBox(width: 8),
-                            const Text('Logout'),
-                          ],
-                        ),
-                      ),
-                    ],
-                  )
-                else
-                  TextButton.icon(
-                    onPressed: _logout,
-                    icon: const Icon(Icons.logout_rounded, size: 17),
-                    label: const Text('Logout'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: palette.textSecondary,
-                      textStyle: GoogleFonts.manrope(
-                          fontWeight: FontWeight.w500, fontSize: 13),
-                    ),
-                  ),
-                const SizedBox(width: 8),
-              ],
-            ),
-          ),
-        ),
-      ),
-      body: AuroraBackground(
-        intensity: 1.0,
-        child: _loading
-            ? Center(child: CircularProgressIndicator(color: palette.primary))
-            : !_loadedOnce
-                ? _buildLoadError(palette)
-                : RefreshIndicator(
-                    color: palette.primary,
-                    onRefresh: _loadProperties,
-                    child: _buildBody(palette),
-                  ),
-      ),
-    );
-  }
-
-  Widget _buildLoadError(AppPalette palette) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.cloud_off_rounded,
-                size: 48, color: palette.textSecondary),
-            const SizedBox(height: 16),
-            Text(
-              "We couldn't load your properties. Check your connection.",
-              textAlign: TextAlign.center,
-              style: GoogleFonts.manrope(
-                  fontSize: 15, color: palette.textPrimary, height: 1.5),
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _loadProperties,
-              child: const Text('Try again'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBody(AppPalette palette) {
-    if (_properties.isEmpty) {
-      return LayoutBuilder(builder: (ctx, constraints) {
-        return SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(40, kToolbarHeight + 40, 40, 40),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 96,
-                      height: 96,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: palette.brand,
-                      ),
-                      child: Icon(Icons.home_work_rounded,
-                          size: 48, color: palette.onFill),
-                    ),
-                    const SizedBox(height: 24),
-                    Text('Welcome to Alfred',
-                      style: GoogleFonts.marcellus(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w400,
-                          color: palette.textPrimary),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Add your first Airbnb property to get started. Alfred will read your files and become your AI co-host.',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.manrope(
-                          fontSize: 14,
-                          color: palette.textSecondary,
-                          height: 1.5),
-                    ),
-                    const SizedBox(height: 24),
-                    FilledButton.icon(
-                      onPressed: _openAddProperty,
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Add Your First Property'),
-                      style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 24, vertical: 14)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      });
-    }
-    // When the impact-stats strip is shown it sits below the app bar and clears
-    // it, so the grid drops its own big top inset. When stats haven't loaded
-    // (or failed), the grid keeps clearing the app bar itself.
-    final hasButton = _properties.any(isPropertyReady);
-    if (_hostStats == null && !hasButton) return _buildGrid();
-    return Column(
-      children: [
-        if (_hostStats != null) _buildStatsStrip(palette),
-        // Its own row: under the stats strip, or (no stats yet) clearing the
-        // app bar itself.
-        if (hasButton) _buildNewGuestLinkRow(palette),
-        Expanded(
-          child: _buildGrid(topInsetDesktop: 12, topInsetMobile: 12),
-        ),
-      ],
-    );
-  }
-
-  // "New guest link": the one place to start a guest link without picking a
-  // card first. Gold only on a calm dashboard (pickGold). One property: opens
-  // the form directly; several: a menu of the ready ones first, the rest greyed
-  // with the reason.
-  Widget _buildNewGuestLinkRow(AppPalette palette) {
-    final gold =
-        pickGold(_properties, _hasEscalation).kind == GoldKind.newGuestLink;
-    final ready = _properties.where(isPropertyReady).toList();
-    final rest = _properties.where((p) => !isPropertyReady(p)).toList();
-    final single = _properties.length == 1;
-    final top = _hostStats == null ? kToolbarHeight + 12.0 : 8.0;
-
-    Widget button(VoidCallback onPressed, {required bool menu}) {
-      // The arrow says "a menu follows" without being part of the name.
-      final label = menu
-          ? const Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('New guest link'),
-              Icon(Icons.arrow_drop_down_rounded, size: 20),
-            ])
-          : const Text('New guest link');
-      const icon = Icon(Icons.add_link_rounded, size: 18);
-      return gold
-          ? FilledButton.icon(onPressed: onPressed, icon: icon, label: label)
-          : OutlinedButton.icon(onPressed: onPressed, icon: icon, label: label);
-    }
-
-    final Widget control = single
-        ? button(() => _openGuestLink(ready.first), menu: false)
-        : MenuAnchor(
-            style: MenuStyle(
-              backgroundColor: WidgetStatePropertyAll(palette.surface),
-              surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-            ),
-            builder: (context, controller, _) => button(
-              () => controller.isOpen ? controller.close() : controller.open(),
-              menu: true,
-            ),
-            menuChildren: [
-              for (final p in ready)
-                MenuItemButton(
-                  onPressed: () => _openGuestLink(p),
-                  child: Text(p['name'] as String? ?? 'Unnamed'),
-                ),
-              for (final p in rest)
-                MenuItemButton(
-                  // Greyed and disabled: it cannot be picked yet.
-                  onPressed: null,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(p['name'] as String? ?? 'Unnamed'),
-                      Text(
-                        notReadyReason(propertyPhase(p)),
-                        style: GoogleFonts.manrope(fontSize: 11),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          );
-
-    return LayoutBuilder(builder: (context, c) {
-      final phone = c.maxWidth < 500;
-      return Padding(
-        padding: EdgeInsets.fromLTRB(16, top, 16, 0),
-        child: Align(
-          alignment: phone ? Alignment.center : Alignment.centerRight,
-          child: phone
-              ? SizedBox(width: double.infinity, child: control)
-              : control,
-        ),
-      );
-    });
-  }
-
-  Widget _cardFor(Map<String, dynamic> item, GoldPick gold) {
-    if (item.isEmpty) {
-      return PropertyCard.add(
-        onAddProperty: _openAddProperty,
-        gold: gold.kind == GoldKind.addProperty,
-      );
-    }
-    final id = item['id'] as String;
-    return PropertyCard(
-      property: item,
-      activeChatCount: (_conversationPreviews[id] ?? const []).length,
-      hasEscalation: _hasEscalation[id] ?? false,
-      hasEmergency: _hasEmergency[id] ?? false,
-      conversationPreviews: _conversationPreviews[id] ?? [],
-      onOpenChat: (bookingId) => _openChatLive(bookingId, id),
-      onOpenExpanded: () => _openExpandedView(item),
-      onOpenSettings: () => _openDrawer(item),
-      onGuestLink: () => _openGuestLink(item),
-      onAddProperty: _openAddProperty,
-      onArchivedChats: () => _openArchivedChats(item),
-      onCalendar: () => _openCalendar(item),
-      onDeleteProcessing: () => _deleteProcessingProperty(item),
-      showStep0Hint: _showStep0Hint(item),
-      gold: gold.kind == GoldKind.cardAction && gold.propertyId == id,
-    );
-  }
-
-  Widget _buildStatsStrip(AppPalette palette) {
-    final s = _hostStats;
-    if (s == null) return const SizedBox.shrink();
-    final replies = '${s['alfred_replies'] ?? 0}';
-    final hours = _fmtHours(s['hours_saved']);
-    final autop = s['autopilot_rate'] == null
-        ? '—'
-        : '${(s['autopilot_rate'] as num).round()}%';
-    final guests = '${s['guests_helped'] ?? 0}';
-    final tiles = <Widget>[
-      _statTile(palette, Icons.smart_toy_outlined, replies, 'Alfred replies'),
-      _statTile(palette, Icons.schedule_rounded, hours, 'Hours saved (est.)'),
-      _statTile(palette, Icons.auto_mode_rounded, autop, 'Autopilot rate'),
-      _statTile(palette, Icons.groups_outlined, guests, 'Guests helped'),
-    ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 12, 16, 4),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (int i = 0; i < tiles.length; i++) ...[
-              if (i > 0) const SizedBox(width: 10),
-              tiles[i],
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _statTile(
-      AppPalette palette, IconData icon, String value, String label) {
-    return Container(
-      constraints: const BoxConstraints(minWidth: 116),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: palette.glassTint,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: palette.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18, color: palette.primary),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                value,
-                style: GoogleFonts.marcellus(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w400,
-                  color: palette.textPrimary,
-                ),
-              ),
-              Text(
-                label,
-                style: GoogleFonts.manrope(
-                    fontSize: 11, color: palette.textSecondary),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Format hours_saved (a numeric like 1.9 or 2.0) → "1.9h" / "2h".
-  String _fmtHours(dynamic v) {
-    final n = (v is num) ? v : 0;
-    final s = n.toStringAsFixed(1);
-    return '${s.endsWith('.0') ? s.substring(0, s.length - 2) : s}h';
-  }
-
-  Widget _buildGrid({
-    double topInsetDesktop = kToolbarHeight + 28.0,
-    double topInsetMobile = kToolbarHeight + 16.0,
-  }) {
-    final items = [..._properties, <String, dynamic>{}];
-    final n = items.length;
-    final gold = pickGold(_properties, _hasEscalation);
-
-    return LayoutBuilder(builder: (context, constraints) {
-      final viewportW = constraints.maxWidth;
-      final viewportH = constraints.maxHeight;
-
-      // Mobile: single column, banner-style cards, scrollable.
-      // Height must clear the 160px hero + name + optional alert pill + the
-      // action row (+ Guest / Settings / calendar / history), PLUS leave room
-      // for at least one conversation pill and the "+N more active" line above
-      // the actions (340 ≈ 160 hero + ~90 pill area + name/actions). 220 clipped
-      // the actions; 300 left the pill area too short so the count line was cut.
-      // Vertical scroll is expected — don't try to fit everything in viewport.
-      if (viewportW < 500) {
-        const mobilePadH = 16.0;
-        final mobilePadTop = topInsetMobile;
-        const mobilePadBottom = 24.0;
-        const mobileGap = 14.0;
-        final mobileCardW = viewportW - mobilePadH * 2;
-        const mobileCardH = 340.0;
-        return GridView.builder(
-          padding: EdgeInsets.fromLTRB(
-              mobilePadH, mobilePadTop, mobilePadH, mobilePadBottom),
-          physics: const AlwaysScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 1,
-            crossAxisSpacing: mobileGap,
-            mainAxisSpacing: mobileGap,
-            childAspectRatio: mobileCardW / mobileCardH,
-          ),
-          itemCount: items.length,
-          itemBuilder: (context, index) {
-            final item = items[index];
-            return _StaggeredEntry(
-              delayMs: (index * 40).clamp(0, 240),
-              child: _cardFor(item, gold),
-            );
-          },
-        );
-      }
-
-      const minCardW = 240.0;
-      // Room for the hero, name, the "needs you" button and the action row.
-      const minCardH = 320.0;
-      const gap = 18.0;
-      const padH = 28.0;
-      final padTop = topInsetDesktop;
-      const padBottom = 32.0;
-
-      // Pick the largest column count whose card width is >= minCardW.
-      int bestCols = 1;
-      for (int cols = 1; cols <= 6; cols++) {
-        final cardW = (viewportW - padH * 2 - gap * (cols - 1)) / cols;
-        if (cardW >= minCardW) bestCols = cols;
-      }
-
-      final rows = (n / bestCols).ceil();
-      final cardW =
-          (viewportW - padH * 2 - gap * (bestCols - 1)) / bestCols;
-      final availH = viewportH - padTop - padBottom - gap * (rows - 1);
-      final fillH = availH / rows;
-
-      // If all rows fit at minCardH or taller, fill the viewport.
-      // Otherwise, fall back to a scrollable grid with a sensible aspect.
-      final fits = fillH >= minCardH;
-      // Cap the fill height so a lone card on a tall viewport doesn't get
-      // stretched into a ridiculous portrait.
-      final maxCardH = cardW * 1.6;
-      final cardH = fits
-          ? (fillH > maxCardH ? maxCardH : fillH)
-          : (cardW * 340 / 280).clamp(minCardH, double.infinity);
-      final aspect = cardW / cardH;
-
-      return GridView.builder(
-        padding: EdgeInsets.fromLTRB(padH, padTop, padH, padBottom),
-        physics: fits
-            ? const NeverScrollableScrollPhysics()
-            : const AlwaysScrollableScrollPhysics(),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: bestCols,
-          crossAxisSpacing: gap,
-          mainAxisSpacing: gap,
-          childAspectRatio: aspect,
-        ),
-        itemCount: items.length,
-        itemBuilder: (context, index) {
-          final item = items[index];
-          return _StaggeredEntry(
-            delayMs: (index * 50).clamp(0, 400),
-            child: _cardFor(item, gold),
-          );
-        },
-      );
-    });
-  }
-}
-
-/// Subtle fade + 12px upward slide for each grid item, staggered by index.
-class _StaggeredEntry extends StatefulWidget {
-  final Widget child;
-  final int delayMs;
-  const _StaggeredEntry({required this.child, required this.delayMs});
-
-  @override
-  State<_StaggeredEntry> createState() => _StaggeredEntryState();
-}
-
-class _StaggeredEntryState extends State<_StaggeredEntry> {
-  bool _shown = false;
-
-  @override
-  void initState() {
-    super.initState();
-    Future.delayed(Duration(milliseconds: widget.delayMs), () {
-      if (mounted) setState(() => _shown = true);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedSlide(
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
-      offset: _shown ? Offset.zero : const Offset(0, 0.06),
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 280),
-        opacity: _shown ? 1 : 0,
-        child: widget.child,
       ),
     );
   }

@@ -1,6 +1,6 @@
 import { chromium, type Page } from 'playwright';
 import { env, stagingUrlWithBypass } from '../lib/env.ts';
-import { hydratePage, loginAs, qaHost, recorder, sees, semantics, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, qaHost, recorder, sees, semantics, VP, openTab } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // G10 — guest-facing-name-01
@@ -144,10 +144,11 @@ export async function runG10(): Promise<ScenarioResult> {
       await sleep(3_000);
       reply = String((await thread(booking)).slice(before).find((m) => m.sender_type === 'ai')?.content ?? '');
     }
-    need('Alfred calls the home by it', reply.includes(CHANGED), reply.replace(/\s+/g, ' ').slice(0, 160));
+    need('Sebastian calls the home by it', reply.includes(CHANGED), reply.replace(/\s+/g, ' ').slice(0, 160));
 
     // ── Edit Property ──
     await semantics(host);
+    await openTab(host, 'properties');
     await host.getByRole('button', { name: 'Details' }).first().click();
     await host.waitForTimeout(2_000);
     await host.getByRole('button', { name: 'Manage' }).first().click(); // the files card -> Edit Property

@@ -616,7 +616,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
       if (wasStep4) _wtNext();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Issue resolved. Alfred is back on autopilot.', style: context.onFillStyle),
+          content: Text('Issue resolved. Sebastian is back on autopilot.', style: context.onFillStyle),
           backgroundColor: context.palette.success,
         ),
       );
@@ -643,7 +643,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Issue resolved. Alfred is back on autopilot.', style: context.onFillStyle),
+              content: Text('Issue resolved. Sebastian is back on autopilot.', style: context.onFillStyle),
               backgroundColor: context.palette.success,
             ),
           );
@@ -691,9 +691,8 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
     );
     if (confirmed != true || _conversationId == null) return;
     try {
-      await ApiClient.postJson(
-        '/api/conversations/archive',
-        {'conversation_id': _conversationId},
+      await ApiClient.archiveConversation(
+        _conversationId!,
         bearer: Supabase.instance.client.auth.currentSession?.accessToken,
       );
       // Reuse the dashboard's optimistic-refresh callback so the archived
@@ -1111,7 +1110,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                     child: Text(
-                      'Alfred is handling this conversation. Switch to Intervene to reply.',
+                      'Sebastian is handling this conversation. Switch to Intervene to reply.',
                       style: GoogleFonts.manrope(
                         color: context.palette.textSecondary,
                         fontSize: 12,
@@ -1424,12 +1423,12 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
         : isHost
             ? 'You'
             : isResolved
-                ? 'Alfred — resolved'
+                ? 'Sebastian — resolved'
                 : isEscalated && isEmergency
-                    ? 'Alfred — EMERGENCY 🚨'
+                    ? 'Sebastian — EMERGENCY 🚨'
                     : isEscalated
-                        ? 'Alfred — needs attention'
-                        : 'Alfred';
+                        ? 'Sebastian — needs attention'
+                        : 'Sebastian';
 
     final quiet = solid ? textColor.withValues(alpha: 0.8) : null;
     final senderColor = quiet ?? (isGuest

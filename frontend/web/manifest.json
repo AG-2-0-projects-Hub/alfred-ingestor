@@ -1,11 +1,11 @@
 {
-    "name": "Alfred — Ingestor",
-    "short_name": "Alfred",
+    "name": "Larium",
+    "short_name": "Larium",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#160C24",
     "theme_color": "#160C24",
-    "description": "Alfred Ingestor — host dashboard",
+    "description": "Larium: host dashboard",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

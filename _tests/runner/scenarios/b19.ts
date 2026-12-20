@@ -211,7 +211,7 @@ export async function runB19(): Promise<ScenarioResult> {
     // The logo is the way back: it lands on the dashboard.
     await page.getByRole('button', { name: 'Back to dashboard', exact: true }).first().click();
     await page.waitForTimeout(5_000);
-    check('logo: lands on the dashboard (not the chat)', await sees(page, /New guest link|\+ Guest|Add Property/, 15_000), new URL(page.url()).pathname);
+    check('logo: lands on the dashboard (not the chat)', await sees(page, /Your properties|New guest link|\+ Guest|Add Property/, 15_000), new URL(page.url()).pathname);
     check('logo: the dashboard no longer shows the chat header', !(await screenText(page)).includes('Mark as Resolved'));
     await shot(page, 'logo-landed-on-dashboard');
 
@@ -232,7 +232,7 @@ export async function runB19(): Promise<ScenarioResult> {
     // semantics tree, so its box is placed from the first message and the Guest Links panel: the bar sits
     // just above the first message, centred between the window's left edge and that panel).
     const dates = await rectOf(page, [stayText]);
-    const first = await rectOf(page, ['Alfred Bienvenido']);
+    const first = await rectOf(page, ['Sebastian Bienvenido']);
     const panel = await rectOf(page, ['Guest Links', 'Mode']);
     const reads: [string, Box | null][] = [
       ['stay dates', dates && { x: dates.x + 2, y: dates.y + 3, width: dates.w - 4, height: dates.h - 6 }],

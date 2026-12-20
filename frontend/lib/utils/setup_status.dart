@@ -46,7 +46,7 @@ SetupStep? nextStepFor(
   if (isStalled && _liveStatuses.contains(status)) {
     return SetupStep(
       headline: 'Taking longer than usual',
-      subtext: "Alfred's still working on this, but it's running longer "
+      subtext: "Sebastian's still working on this, but it's running longer "
           'than expected. You can resume it now instead of waiting.',
       actionLabel: 'Resume Training',
       icon: Icons.refresh_rounded,
@@ -60,7 +60,7 @@ SetupStep? nextStepFor(
   if (hasQueuedFiles && _trainedStatuses.contains(status)) {
     return SetupStep(
       headline: 'New files added',
-      subtext: "Update Alfred so it learns what you just uploaded.",
+      subtext: "Update Sebastian so it learns what you just uploaded.",
       actionLabel: isDev ? 'Update Training' : 'Retrain',
       icon: Icons.sync_rounded,
       accent: (ctx) => Theme.of(ctx).colorScheme.primary,
@@ -69,8 +69,8 @@ SetupStep? nextStepFor(
   switch (status) {
     case 'Scraped':
       return SetupStep(
-        headline: 'Add property files to train Alfred',
-        subtext: 'Upload PDFs, photos, voice notes — anything Alfred should know.',
+        headline: 'Add property files to train Sebastian',
+        subtext: 'Upload PDFs, photos, voice notes — anything Sebastian should know.',
         actionLabel: isDev ? 'Continue Setup' : 'Train Now',
         icon: Icons.upload_file_rounded,
         accent: (ctx) => Theme.of(ctx).colorScheme.primary,
@@ -79,7 +79,7 @@ SetupStep? nextStepFor(
     case 'Training':
       return SetupStep(
         headline: 'Processing files…',
-        subtext: 'Alfred is reading your files. This usually takes 30–60 seconds.',
+        subtext: 'Sebastian is reading your files. This usually takes 30–60 seconds.',
         actionLabel: '',
         icon: Icons.hourglass_top_rounded,
         accent: (ctx) => Theme.of(ctx).colorScheme.secondary,
@@ -91,7 +91,7 @@ SetupStep? nextStepFor(
       // processing rather than as a separate actionable "Merge Now" step.
       if (!isDev) {
         return SetupStep(
-          headline: 'Training Alfred…',
+          headline: 'Training Sebastian…',
           subtext: 'Building the master profile. This usually takes a moment.',
           actionLabel: '',
           icon: Icons.hourglass_top_rounded,
@@ -101,7 +101,7 @@ SetupStep? nextStepFor(
       }
       return SetupStep(
         headline: 'Build the master profile',
-        subtext: 'Merge the file data into one profile so Alfred can use it.',
+        subtext: 'Merge the file data into one profile so Sebastian can use it.',
         actionLabel: 'Merge Now',
         icon: Icons.merge_rounded,
         accent: (ctx) => Theme.of(ctx).colorScheme.primary,
@@ -123,7 +123,7 @@ SetupStep? nextStepFor(
     case 'Ingest_Error':
       return SetupStep(
         headline: "Some files didn't finish processing",
-        subtext: 'Alfred hit a snag partway through — files that already '
+        subtext: 'Sebastian hit a snag partway through — files that already '
             'succeeded are saved. Retry to pick up the rest.',
         actionLabel: 'Retry',
         icon: Icons.refresh_rounded,
@@ -142,9 +142,9 @@ SetupStep? nextStepFor(
       // Non-dev shouldn't reach this state at all (Ingested auto-chains
       // straight through merge), but keep a safe, on-vocabulary fallback.
       return SetupStep(
-        headline: 'Train Alfred to enable AI replies',
-        subtext: 'Final step — Alfred learns your property and starts answering guests.',
-        actionLabel: isDev ? 'Train Alfred' : 'Train Now',
+        headline: 'Train Sebastian to enable AI replies',
+        subtext: 'Final step — Sebastian learns your property and starts answering guests.',
+        actionLabel: isDev ? 'Train Sebastian' : 'Train Now',
         icon: Icons.auto_awesome_rounded,
         accent: (ctx) => Theme.of(ctx).colorScheme.primary,
       );

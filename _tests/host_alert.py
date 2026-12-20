@@ -86,7 +86,7 @@ check("name and property lead the alert", t[0] == "🔔 <b>Juanito pestanas · B
 check("stay dates, no off-by-one without a check-out time", t[1] == "Stay: 10–12 Dec")
 check("message is quoted, no literal 'Guest:'", "“Help!”" in t and "Guest:" not in SENT["telegram"])
 check("email subject names the guest",
-      SENT["subject"] == "🔔 Alfred needs you — Juanito pestanas · Bungalow")
+      SENT["subject"] == "🔔 Sebastian needs you — Juanito pestanas · Bungalow")
 check("email body names the guest and dates",
       "<b>Juanito pestanas · Bungalow</b>" in SENT["html"] and "Stay: 10–12 Dec" in SENT["html"])
 

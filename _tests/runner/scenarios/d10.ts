@@ -1,5 +1,5 @@
 import { chromium, type Page, type Route } from 'playwright';
-import { hydratePage, loginAs, recorder, screenText, sees, semantics, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, recorder, screenText, sees, semantics, VP, openProperties } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // D10 — dash-needs-you-01
@@ -93,11 +93,13 @@ export async function runD10(): Promise<ScenarioResult> {
     await load();
     need('failed load says so', await sees(page, ERROR));
     const failed = await screenText(page);
-    need('...and never shows the welcome / empty screen', !failed.includes('Welcome to Alfred') && !failed.includes('Maybe later'));
+    need('...and never shows the welcome / empty screen', !failed.includes('Welcome to Larium') && !failed.includes('Maybe later'));
     await shot(page, 'load-error');
     fake.fail = false;
     await button('Try again').click();
     need('"Try again" loads the properties', await sees(page, 'QA D10 Casa'));
+    // The full cards are on the Properties tab (Home has its own since R1).
+    await openProperties(page);
 
     // ── Needs you: desktop and phone ──
     need('desktop: emergency guest is a button', await sees(page, 'Emergency · Ana QA'));
@@ -119,6 +121,7 @@ export async function runD10(): Promise<ScenarioResult> {
     fake.status = 'Merge_Error';
     fake.convs = [ben];
     await load();
+    await openProperties(page);
     need('error property: "Needs you" button still there', await sees(page, 'Needs you · Ben QA'));
     await shot(page, 'needs-you-error-property');
 
@@ -126,6 +129,7 @@ export async function runD10(): Promise<ScenarioResult> {
     fake.status = 'Trained';
     fake.convs = [cam];
     await load();
+    await openProperties(page);
     need('calm: no button', !(await screenText(page)).includes('Needs you ·'));
     fake.convs = [ben, cam];
     need('appears without a reload', await sees(page, 'Needs you · Ben QA', 20_000));
@@ -148,7 +152,7 @@ export async function runD10(): Promise<ScenarioResult> {
     // ── A host with really no properties still gets the welcome ──
     fake.empty = true;
     await load();
-    need('empty account still welcomed', await sees(page, 'Welcome to Alfred'));
+    need('empty account still welcomed', await sees(page, 'Welcome to Larium'));
 
     status = 'pass';
     details = notes.join(' | ');

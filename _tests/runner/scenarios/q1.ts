@@ -89,7 +89,7 @@ async function getWelcomeModalSeen(token: string, userId: string): Promise<boole
 export async function runQ1(): Promise<ScenarioResult> {
   const start = Date.now();
   const id = 'welcome-modal-first-login-01';
-  const name = 'Q1: First-login "Welcome to Alfred" modal shows once, dismisses, persists';
+  const name = 'Q1: First-login "Welcome to Larium" modal shows once, dismisses, persists';
   console.log(`[${id}] starting...`);
 
   const browser = await chromium.launch({ headless: true });
@@ -120,8 +120,8 @@ export async function runQ1(): Promise<ScenarioResult> {
     artifacts.modalScreenshot = modalShot.toString('base64');
     const modalVerdict = await judgeScreenshot(
       modalShot,
-      'A modal titled "Welcome to Alfred" with 5 numbered/iconed steps (Add a property, Upload '
-      + 'what Alfred should know, Train Alfred, Share a guest link, Test it yourself), a full-width '
+      'A modal titled "Welcome to Larium" with 5 numbered/iconed steps (Add a property, Upload '
+      + 'what Sebastian should know, Train Sebastian, Share a guest link, Test it yourself), a full-width '
       + '"ADD YOUR FIRST PROPERTY" button, and a "Maybe later" link below it.',
     );
     notes.push(`modal judge: ${modalVerdict.pass ? 'PASS' : 'FAIL'} — ${modalVerdict.notes}`);
@@ -140,7 +140,7 @@ export async function runQ1(): Promise<ScenarioResult> {
       'The dashboard background is fully visible and NOT dimmed/greyed-out by any overlay. There '
       + 'is NO popup card floating in front of the page, NO numbered list of 5 steps, and NO '
       + 'all-caps "ADD YOUR FIRST PROPERTY" button or "Maybe later" link anywhere. (A plain, '
-      + 'undimmed page that happens to also say "Welcome to Alfred" in its normal background '
+      + 'undimmed page that happens to also say "Welcome to Larium" in its normal background '
       + 'content, with a title-case "Add Your First Property" button, is CORRECT and should PASS '
       + '-- only a popup card in front of a dimmed backdrop counts as the modal still showing.)',
     );
@@ -156,7 +156,7 @@ export async function runQ1(): Promise<ScenarioResult> {
       'The dashboard background is fully visible and NOT dimmed/greyed-out by any overlay. There '
       + 'is NO popup card floating in front of the page, NO numbered list of 5 steps, and NO '
       + 'all-caps "ADD YOUR FIRST PROPERTY" button or "Maybe later" link anywhere. (A plain, '
-      + 'undimmed page that happens to also say "Welcome to Alfred" in its normal background '
+      + 'undimmed page that happens to also say "Welcome to Larium" in its normal background '
       + 'content, with a title-case "Add Your First Property" button, is CORRECT and should PASS '
       + '-- only a popup card in front of a dimmed backdrop counts as the modal reappearing.)',
     );

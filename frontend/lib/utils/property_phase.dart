@@ -1,3 +1,4 @@
+import '../l10n/app_localizations.dart';
 // Which step a property is at, and which one dashboard button is gold
 // (B3b visual plan §2.6, §2.7). One place for the rules so the property card,
 // the "New guest link" menu and the gold picker can never disagree.
@@ -60,6 +61,20 @@ PropertyPhase propertyPhase(Map<String, dynamic> p) {
 bool isPropertyReady(Map<String, dynamic> p) =>
     propertyPhase(p) == PropertyPhase.ready;
 
+/// The automatic retries gave up on reading the Airbnb link.
+bool scrapeLinkGaveUp(Map<String, dynamic> p) {
+  final r = p['scrape_retry'];
+  return r is Map && r['attempts'] != null && r['next_retry_at'] == null;
+}
+
+/// A link the host sent a fix for is being read again right now.
+bool scrapeLinkRetrying(Map<String, dynamic> p) =>
+    (p['scrape_retry'] as Map?)?['retrying'] == true;
+
+/// Gave up and nothing is in flight: the host has to look at it.
+bool scrapeLinkBroken(Map<String, dynamic> p) =>
+    scrapeLinkGaveUp(p) && !scrapeLinkRetrying(p);
+
 /// Phases that have a setup step waiting on the host (the card's action).
 bool hasSetupStep(PropertyPhase ph) =>
     ph == PropertyPhase.stalled ||
@@ -67,53 +82,28 @@ bool hasSetupStep(PropertyPhase ph) =>
     ph == PropertyPhase.error ||
     ph == PropertyPhase.stopped;
 
-/// Why a not-ready property can't be picked in the "New guest link" menu.
-String notReadyReason(PropertyPhase ph) => switch (ph) {
-      PropertyPhase.conflict => 'Resolve conflicts first',
-      PropertyPhase.error => 'Training failed',
-      PropertyPhase.stopped => 'Training stopped',
+/// Why a not-ready property can't be picked in the "New link" menu.
+String notReadyReason(AppLocalizations l10n, PropertyPhase ph) => switch (ph) {
+      PropertyPhase.conflict => l10n.shellReasonConflict,
+      PropertyPhase.error => l10n.shellReasonError,
+      PropertyPhase.stopped => l10n.shellReasonStopped,
       PropertyPhase.ready => '',
-      _ => 'Still training',
+      _ => l10n.shellReasonTraining,
     };
 
-enum GoldKind { none, cardAction, newGuestLink, addProperty }
+/// Which job the shell's one gold button has (R0, 2026-12-18; it used to pick
+/// among the cards' setup actions, the add tile and the old "New guest link"
+/// row, which are all outline now):
+///  * [reply]: at least one guest needs the host (phone only).
+///  * [newLink]: nobody needs the host and a home is ready for a guest link.
+///  * [none]: no homes, or none ready: the button stays visible but disabled
+///    (an outline, never gold) with a one-line reason next to it.
+enum GoldKind { none, reply, newLink }
 
-class GoldPick {
-  final GoldKind kind;
-
-  /// Set for [GoldKind.cardAction]: the property whose card action is gold.
-  final String? propertyId;
-  const GoldPick(this.kind, [this.propertyId]);
-
-  @override
-  bool operator ==(Object other) =>
-      other is GoldPick && other.kind == kind && other.propertyId == propertyId;
-
-  @override
-  int get hashCode => Object.hash(kind, propertyId);
-
-  @override
-  String toString() => 'GoldPick($kind, $propertyId)';
-}
-
-/// The one gold button on the dashboard, in this order:
-///  1. a guest needs the host → none (the guest's own alert is the signal)
-///  2. a card has a setup step waiting → that card's action (first such card)
-///  3. a ready property → "New guest link" on top
-///  4. otherwise (only processing cards) → the Add Property tile
-/// No properties at all: none here; the welcome screen's own button is gold.
-/// [needsYou]: property id → a guest there needs the host.
-GoldPick pickGold(
-    List<Map<String, dynamic>> properties, Map<String, bool> needsYou) {
-  if (properties.isEmpty) return const GoldPick(GoldKind.none);
-  if (properties.any((p) => needsYou[p['id']] == true)) {
-    return const GoldPick(GoldKind.none);
-  }
-  for (final p in properties) {
-    if (hasSetupStep(propertyPhase(p))) {
-      return GoldPick(GoldKind.cardAction, p['id'] as String?);
-    }
-  }
-  if (properties.any(isPropertyReady)) return const GoldPick(GoldKind.newGuestLink);
-  return const GoldPick(GoldKind.addProperty);
+/// [needsHostCount]: active chats with `requires_attention`.
+GoldKind pickGold(List<Map<String, dynamic>> properties, int needsHostCount) {
+  if (properties.isEmpty) return GoldKind.none;
+  if (needsHostCount > 0) return GoldKind.reply;
+  if (properties.any(isPropertyReady)) return GoldKind.newLink;
+  return GoldKind.none;
 }

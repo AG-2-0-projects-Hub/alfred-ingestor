@@ -92,7 +92,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       `supabase_realtime` publication holds only `messages`, so `conversations`/`properties` changes (a chat
       turning red, a new chat) reach the dashboard only on its poll. Decide whether to add the two tables
       (RLS check first; staging then prod at a merge).
-      touches: migrations/, frontend/lib/screens/dashboard_screen.dart
+      touches: migrations/, frontend/lib/state/dashboard_data.dart, frontend/lib/screens/app_shell.dart
 - [x] ~~🔴 **Gas alert is too intense; first step should be "check the stove"**~~ — DONE 2026-12-08 on staging
       (bf37d68, backend rev 00064-mmz), plus fire/trapped/intruder advice after Protección Civil. (founder, 2026-12-08, after
       testing on staging). Most gas smells are a burner left on without a flame, which the guest can fix
@@ -152,11 +152,25 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       (4) "Chrome is asking for permission" and the help lines say "Chrome" — make them "your browser".
       New strings go in the ARB files. Verify: new Playwright scenario that stubs `navigator.brave` +
       a rejecting `pushManager.subscribe` and expects the Brave note; rerun p15 for the normal path.
-      **BRAVE PART + LABEL RENAME DONE 2026-12-18 (step F1, uncommitted, not yet on staging):** `_subscribeAndSave` throws
+      **BRAVE PART + LABEL RENAME DONE 2026-12-18 (step F1, on staging in `83bcc82`):** `_subscribeAndSave` throws
       `PushSubscribeBlocked(isBrave)` only when `pushManager.subscribe` rejects; new states `braveBlocked` (3 steps + Copy
-      address) and `browserBlocked` ("try Chrome or Edge"); the whole device-alerts section is now "Alerts on this device"
-      in en + es (ARB keys `push*`). Verified by new P17 + P15 on a local build. Still to hand-test: real Brave on a PC.
+      address) and `browserBlocked` ("use another browser, such as Chrome or Edge"); the whole device-alerts section is now "Alerts on this device"
+      in en + es (ARB keys `push*`). Verified by new P17 + P15 on deployed staging. Founder check in real Brave on a PC: PASS 2026-12-18.
       touches: `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/services/push_notification_service.dart`, `_tests/runner/scenarios/p15.ts`, `_tests/runner/scenarios/p17.ts`
+- [ ] 🟢 **P14: stale picture-check text** (2026-12-18, R0 review): the shared `header` text fixes the home name and
+      "12-14 Dec", but the screen shows the live stay dates, so the automatic judge can fail a correct screen. Build the
+      text from the DB home name and the dates the test sets, as P11 now does for the name. Test-only, app is fine.
+      touches: `_tests/runner/scenarios/p14.ts`
+- [ ] 🟡 **Dashboard reads at most 1000 guests per host, all homes and all past guests together** (2026-12-19, found by
+      R1; founder: a host with 30 homes would hit it). Supabase's default cap per read, not our choice; the guests stay
+      saved, but names and stay dates of the missing ones would not show. 30 homes at ~4 bookings a month reach it in
+      about 8 months. Fix: read only guests with an active chat or a recent/upcoming stay, not the whole history.
+      touches: `frontend/lib/state/dashboard_data.dart`
+- [ ] 🟢 **A guest can exist without a chat** (2026-12-19, found by R1): `POST /api/guests` creates the guest first and
+      the chat second, so a failure in between leaves a guest with no chat (11 of 749 on staging, 2026-05 to 2026-09).
+      Low priority; the new bell already ignores them. Same cause, found by R7 (2026-12-19): the host sees an error, and
+      trying again makes a SECOND guest. Fix: if the chat step fails, still return the links (the chat is created on first open).
+      touches: `backend/routers/messages.py`
 - [ ] 🟡 **Rotate the Vercel staging bypass token** (2026-12-04): it was printed once, unmasked, in a
       Claude tool output during P14 development (not in chat or any file). Rotate in Vercel, then update
       the runner's env. **Exposed again 2026-12-09** (Knowledge tab session): a failed `page.goto` error
@@ -285,7 +299,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       places (see the walkthrough-bubble item above); (4) restyle screen by screen, each its own small commit
       with before/after screenshots, founder checks on staging; (5) re-audit, then refresh guide.html
       screenshots. Plan Mode + FMEA per slice; known traps: GlassPanel gradient-over-color, the yellow-underline
-      text bug. touches: `frontend/lib/theme/app_theme.dart`, `frontend/lib/widgets/glass_panel.dart`, `frontend/lib/screens/dashboard_screen.dart`, `brand-assets/DESIGN.md`
+      text bug. touches: `frontend/lib/theme/app_theme.dart`, `frontend/lib/widgets/glass_panel.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `brand-assets/DESIGN.md`
       **MERGED INTO THIS PROJECT (founder, 2026-11-11): the former "Part 2 UI batch" — no separate UI fixes before
       the restyle.** Absorbed: the walkthrough tip bubbles see-through item (+ the `GlassPanel` root fix = step 3),
       the guide.html screenshot rework (= step 5), the feedback dialog item, and the `/host-panel?property=`
@@ -502,7 +516,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       dialog/dashboard card during a long-running Train Now (no progress view, no "resume
       watching") — founder wants a full UX/UI audit eventually, not a piecemeal fix. Low priority
       until that audit happens.
-      touches: `frontend/lib/screens/dashboard_screen.dart`, `frontend/lib/widgets/training_wait_dialog.dart`
+      touches: `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/widgets/training_wait_dialog.dart`
       ("Recovery path for a genuinely stuck backend") — not yet implemented, this is the same issue
       surfacing again, not a new one.
 - [ ] Wire prod support into `_tests/health/run_health_check.py` — needs a separate `.env.prod` file for `PROD_BACKEND_URL`/`PROD_SCRAPER_URL` etc. (not just prefixed vars in `.env.test`); the 4 Gemini smoke checks no longer need a separate prod variant — they moved to Vertex/ADC on 2026-09-10 and that transport is already shared by staging + prod

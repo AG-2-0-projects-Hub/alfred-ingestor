@@ -226,8 +226,8 @@ class PushNotificationService {
     if (!isSupported || permissionState != 'granted') return;
 
     final title = isEmergency
-        ? '🚨 Alfred Alert — $propertyName'
-        : 'Alfred Alert — $propertyName';
+        ? '🚨 Larium Alert — $propertyName'
+        : 'Larium Alert — $propertyName';
     final body = isEmergency
         ? 'Emergency: ${reason ?? bookingId}'
         : 'Guest needs attention: ${reason ?? bookingId}';

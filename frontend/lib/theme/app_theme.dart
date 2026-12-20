@@ -616,9 +616,10 @@ final AppPalette _midnightPalette = AppPalette(
   glassTintHeavy: const Color.fromRGBO(114, 108, 122, 0.355),
   glassBorder: const Color.fromRGBO(255, 255, 255, 0.08),
   glassBorderStrong: const Color.fromRGBO(255, 255, 255, 0.20),
-  auroraTeal: _a(_amethyst, 0.28),
+  // Stitch's three dark glows (R0): purple, deep amethyst, gold.
+  auroraTeal: _a(_amethyst, 0.24),
   auroraSky: _a(_amethyst, 0.0),
-  auroraLavender: _a(_deepAmethyst, 0.40),
+  auroraLavender: _a(_deepAmethyst, 0.20),
   auroraPeach: _a(_gold, 0.14),
   // Outer only: a normal shadow floods the inside of see-through glass.
   cardShadow: [

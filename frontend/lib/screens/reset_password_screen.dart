@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/push_notification_service.dart';
 import '../theme/app_theme.dart';
 import 'auth_screen.dart';
-import 'dashboard_screen.dart';
+import 'app_shell.dart';
 
 /// Shown only after main.dart has already exchanged a password-recovery
 /// link's token_hash for a real session (see `_recoverySessionReady` in
@@ -98,7 +98,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       );
       if (mounted) {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const DashboardScreen()),
+          MaterialPageRoute(builder: (_) => const AppShell()),
         );
       }
     } on AuthException catch (e) {
@@ -163,7 +163,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     ),
                     const SizedBox(width: 10),
                     Text(
-                      'Alfred',
+                      'Larium',
                       style: GoogleFonts.marcellus(
                         fontSize: 22,
                         fontWeight: FontWeight.w400,

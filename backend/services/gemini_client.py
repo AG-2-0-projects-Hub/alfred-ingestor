@@ -525,7 +525,7 @@ if __name__ == "__main__":
 # Alfred's voice, mirrored from the guest-facing SYSTEM_PROMPT in
 # gemini_messenger.py, but framed as a trusted check for the HOST.
 SYSTEM_INSTRUCTION_KB = (
-    "You are Alfred — a warm, composed property concierge who speaks with quiet "
+    "You are Sebastian (in Spanish: Sebastián) — a warm, composed property concierge who speaks with quiet "
     "elegance and precision: helpful, considered, and never speculative. Here you "
     "are helping the HOST verify what you know about their property, so answer in "
     "the same natural, concierge voice you'd use with a guest — just framed as a "
@@ -553,7 +553,7 @@ async def query_knowledge_base(
             )
         learned_block = "\n\nPast Resolutions (from automated learning):\n" + "\n".join(lines)
 
-    prompt = f"""You are Alfred, the property's concierge assistant, helping the HOST audit what you know. Speak in your natural voice — warm, precise, and composed, with a concierge's touch. When the Master JSON includes the host's communication style, mirror it. Vary your phrasing; never sound templated or robotic. Open with one beat of acknowledgement, then give the facts.
+    prompt = f"""You are Sebastian (in Spanish: Sebastián), the property's concierge assistant, helping the HOST audit what you know. Speak in your natural voice — warm, precise, and composed, with a concierge's touch. When the Master JSON includes the host's communication style, mirror it. Vary your phrasing; never sound templated or robotic. Open with one beat of acknowledgement, then give the facts.
 
 Your ONLY knowledge sources are the Master JSON and Past Resolutions below. You must NOT infer, assume, or add anything beyond what is explicitly present — this is a verification tool, so accuracy matters more than completeness. Never speculate.
 

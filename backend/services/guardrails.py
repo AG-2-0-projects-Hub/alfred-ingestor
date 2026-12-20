@@ -90,12 +90,12 @@ def transition_notice(
             return f"Avisamos a tu anfitrión{name}. Te responderá aquí."
         if kind == "joined":
             return f"Ahora estás hablando con tu anfitrión{name}."
-        return "Alfred ha retomado la conversación."
+        return "Sebastián ha retomado la conversación."
     if kind == "intervene":
         return f"Your host{name} has been alerted and will reply here."
     if kind == "joined":
         return f"You are now speaking with your host{name}."
-    return "Alfred has resumed the conversation."
+    return "Sebastian has resumed the conversation."
 
 
 def closed_conversation_notice(language: str | None) -> str:

@@ -11,6 +11,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:web/web.dart' as web;
 // Guest voice recording uses the browser's native MediaRecorder (see the voice
 // section below), not the `record` package — its web resampler truncated audio.
+import '../l10n/app_localizations.dart';
 import '../services/api_client.dart';
 import '../services/locale_controller.dart';
 import '../theme/app_theme.dart';
@@ -909,7 +910,7 @@ class _ChatScreenState extends State<ChatScreen>
                                   color: context.palette.textPrimary),
                             ),
                             Text(
-                              'Alfred · Concierge',
+                              '${AppLocalizations.of(context).butlerName} · Concierge',
                               style: GoogleFonts.manrope(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
@@ -917,7 +918,7 @@ class _ChatScreenState extends State<ChatScreen>
                             ),
                           ]
                         : [
-                            Text('Alfred',
+                            Text(AppLocalizations.of(context).butlerName,
                                 style: GoogleFonts.marcellus(
                                     fontWeight: FontWeight.w400,
                                     fontSize: 18,

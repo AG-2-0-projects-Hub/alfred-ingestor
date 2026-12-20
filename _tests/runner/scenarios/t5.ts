@@ -163,11 +163,11 @@ export async function runT5(): Promise<ScenarioResult> {
     // ── The full page, desktop ──
     await setFlags({ mode: 'autopilot', requires_attention: true, escalation_reason: 'unknown_question' });
     await live(VP);
-    await look(page, 'page desktop: issue + Autopilot', { box: true, gold: true, words: "Alfred didn't know the answer", red: false, reply: false, tall: true });
+    await look(page, 'page desktop: issue + Autopilot', { box: true, gold: true, words: "Sebastian didn't know the answer", red: false, reply: false, tall: true });
 
     await setFlags({ mode: 'intervene', requires_attention: true, escalation_reason: 'unknown_question' });
     await live(VP);
-    await look(page, 'page desktop: issue + Intervene', { box: true, gold: false, words: "Alfred didn't know the answer", reply: true });
+    await look(page, 'page desktop: issue + Intervene', { box: true, gold: false, words: "Sebastian didn't know the answer", reply: true });
 
     await setFlags({ mode: 'intervene', requires_attention: false, escalation_reason: null });
     await live(VP);
@@ -179,12 +179,12 @@ export async function runT5(): Promise<ScenarioResult> {
 
     await setFlags({ mode: 'autopilot', requires_attention: true, escalation_reason: 'issue_unknown' });
     await live(VP);
-    await look(page, 'page desktop: unmapped code', { box: true, words: 'Alfred needs you to look at this chat' });
+    await look(page, 'page desktop: unmapped code', { box: true, words: 'Sebastian needs you to look at this chat' });
 
     // ── The full page, phone, short screen: the box is above the thread, the reply box still fits ──
     await setFlags({ mode: 'intervene', requires_attention: true, escalation_reason: 'unknown_question' });
     await live({ width: 400, height: 640 });
-    await look(page, 'page phone: issue + Intervene', { box: true, gold: false, words: "Alfred didn't know the answer", reply: true, phone: true, row: true });
+    await look(page, 'page phone: issue + Intervene', { box: true, gold: false, words: "Sebastian didn't know the answer", reply: true, phone: true, row: true });
     await setFlags({ mode: 'autopilot', requires_attention: true, escalation_reason: 'unknown_question' });
     await live({ width: 400, height: 640 });
     await look(page, 'page phone: issue + Autopilot', { box: true, gold: true, phone: true, row: true });
@@ -211,7 +211,7 @@ export async function runT5(): Promise<ScenarioResult> {
       await page!.waitForTimeout(1_500);
     };
     await popup(VP);
-    await look(page, 'popup desktop: issue + Autopilot', { box: true, gold: true, words: "Alfred didn't know the answer", red: false });
+    await look(page, 'popup desktop: issue + Autopilot', { box: true, gold: true, words: "Sebastian didn't know the answer", red: false });
     await setFlags({ mode: 'intervene', requires_attention: true, escalation_reason: 'unknown_question' });
     await popup(VP);
     await look(page, 'popup desktop: issue + Intervene', { box: true, gold: false, reply: true });

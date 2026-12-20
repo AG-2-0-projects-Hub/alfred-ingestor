@@ -20,7 +20,7 @@ class ConfigurationException extends ApiException {
 
 class RequestTimeoutException extends ApiException {
   const RequestTimeoutException()
-      : super('Alfred took longer than usual to respond. Tap retry.',
+      : super('Larium took longer than usual to respond. Tap retry.',
             retry: true);
 }
 
@@ -35,7 +35,7 @@ class NotFoundException extends ApiException {
 
 class NetworkException extends ApiException {
   const NetworkException()
-      : super("Can't reach Alfred. Check your connection and try again.",
+      : super("Can't reach Larium. Check your connection and try again.",
             retry: true);
 }
 
@@ -102,6 +102,14 @@ class ApiClient {
 
   /// GET [path]. Same contract as [postJson] (parsed JSON on 2xx, an
   /// [ApiException] otherwise; one retry on a transient fetch failure).
+  /// Takes a chat off the active lists. The messages are kept, and the chat
+  /// returns if the guest writes again.
+  static Future<void> archiveConversation(String conversationId,
+          {String? bearer}) =>
+      postJson('/api/conversations/archive',
+          {'conversation_id': conversationId},
+          bearer: bearer);
+
   static Future<Map<String, dynamic>> getJson(
     String path, {
     String? bearer,
@@ -171,7 +179,7 @@ class ApiClient {
       final retry = detail is Map ? detail['retry'] != false : true;
       throw ServerException(
         r.statusCode,
-        'Alfred hit a temporary issue. Tap retry.',
+        'Larium hit a temporary issue. Tap retry.',
         retry: retry,
       );
     }

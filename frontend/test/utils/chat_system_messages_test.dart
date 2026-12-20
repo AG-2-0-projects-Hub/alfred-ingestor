@@ -52,7 +52,7 @@ void main() {
           hostName: 'Maria',
           language: 'es-MX',
         ),
-        equals('Alfred ha retomado la conversación.'),
+        equals('Sebastián ha retomado la conversación.'),
       );
     });
 
@@ -73,7 +73,7 @@ void main() {
           ChatSystemMessages.resume,
           hostName: 'Maria',
         ),
-        equals('Alfred has resumed the conversation.'),
+        equals('Sebastian has resumed the conversation.'),
       );
     });
 
@@ -83,7 +83,7 @@ void main() {
           ChatSystemMessages.resumeAfterResolve,
           hostName: 'Maria',
         ),
-        equals('Alfred has resumed the conversation.'),
+        equals('Sebastian has resumed the conversation.'),
       );
     });
 
@@ -101,7 +101,7 @@ void main() {
           'Issue resolved — Alfred has resumed the conversation.',
           hostName: 'Maria',
         ),
-        equals('Alfred has resumed the conversation.'),
+        equals('Sebastian has resumed the conversation.'),
       );
     });
   });
@@ -121,7 +121,7 @@ void main() {
           ChatSystemMessages.resume,
           guestName: 'Alex',
         ),
-        equals('Alfred has resumed the conversation.'),
+        equals('Sebastian has resumed the conversation.'),
       );
     });
 
@@ -131,7 +131,7 @@ void main() {
           ChatSystemMessages.resumeAfterResolve,
           guestName: 'Alex',
         ),
-        equals('Issue resolved — Alfred has resumed the conversation.'),
+        equals('Issue resolved — Sebastian has resumed the conversation.'),
       );
     });
 

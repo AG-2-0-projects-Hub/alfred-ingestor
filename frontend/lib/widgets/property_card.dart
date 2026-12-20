@@ -29,10 +29,6 @@ class PropertyCard extends StatelessWidget {
   // Part A of the User-mode post-training walkthrough — Step 0's nudge on
   // the +Guest/Settings buttons. Always false for Dev accounts.
   final bool showStep0Hint;
-  // The dashboard picked this card (or, on the Add tile, the tile) for the one
-  // gold button: its setup action is drawn gold. See pickGold().
-  final bool gold;
-
   const PropertyCard({
     super.key,
     required this.property,
@@ -49,13 +45,11 @@ class PropertyCard extends StatelessWidget {
     this.hasEmergency = false,
     this.conversationPreviews = const [],
     this.showStep0Hint = false,
-    this.gold = false,
   });
 
   const PropertyCard.add({
     super.key,
     required this.onAddProperty,
-    this.gold = false,
   })  : property = const {},
         onOpenChat = _noopChat,
         onOpenExpanded = _noop,
@@ -77,7 +71,7 @@ class PropertyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (_isAddCard) return _AddPropertyCard(onTap: onAddProperty, gold: gold);
+    if (_isAddCard) return _AddPropertyCard(onTap: onAddProperty);
     return _PropertyCard(
       property: property,
       activeChatCount: activeChatCount,
@@ -92,7 +86,6 @@ class PropertyCard extends StatelessWidget {
       onCalendar: onCalendar,
       onDeleteProcessing: onDeleteProcessing,
       showStep0Hint: showStep0Hint,
-      gold: gold,
     );
   }
 }
@@ -100,9 +93,7 @@ class PropertyCard extends StatelessWidget {
 // ── Add Property Card ─────────────────────────────────────────────────────
 class _AddPropertyCard extends StatelessWidget {
   final VoidCallback onTap;
-  // Only processing properties exist, so this is the one next step: gold.
-  final bool gold;
-  const _AddPropertyCard({required this.onTap, this.gold = false});
+  const _AddPropertyCard({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -132,17 +123,14 @@ class _AddPropertyCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            if (gold)
-              FilledButton(onPressed: onTap, child: const Text('Add Property'))
-            else
-              Text(
-                'Add Property',
-                style: GoogleFonts.manrope(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w400,
-                  color: palette.primary,
-                ),
+            Text(
+              'Add Property',
+              style: GoogleFonts.manrope(
+                fontSize: 15,
+                fontWeight: FontWeight.w400,
+                color: palette.primary,
               ),
+            ),
             const SizedBox(height: 6),
             Text(
               'Connect your Airbnb listing',
@@ -156,6 +144,47 @@ class _AddPropertyCard extends StatelessWidget {
       ),
     );
   }
+}
+
+// Only a card with someone waiting glows (amber/red skins carry the glow).
+StateSkin cardSkin(StateSkins k, CardState s) => switch (s) {
+      CardState.neutral => k.cardNeutral,
+      CardState.messaged => k.cardMessaged,
+      CardState.green => k.cardGreen,
+      CardState.amber => k.cardAmber,
+      CardState.red => k.cardRed,
+    };
+
+/// One fill colour per state, partly see-through, with a soft white sheen
+/// top-left → bottom-right, the state's edge and its glow. No per-card blur:
+/// the background behind is already smooth. Shared by this card, Home's card
+/// and the attention rows.
+BoxDecoration cardWash(AppPalette palette, CardState state,
+    {bool hovered = false}) {
+  final skins = palette.skins;
+  final skin = cardSkin(skins, state);
+  final loud = state == CardState.amber || state == CardState.red;
+  final base = skin.fill.withValues(alpha: skins.cardFillAlpha);
+  final sheenBump = hovered ? 0.05 : 0.0;
+  return BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Color.alphaBlend(
+            Colors.white.withValues(alpha: skins.sheenStart + sheenBump), base),
+        Color.alphaBlend(
+            Colors.white.withValues(alpha: skins.sheenEnd + sheenBump), base),
+      ],
+    ),
+    borderRadius: BorderRadius.circular(14),
+    border: Border.all(color: skin.line, width: loud ? 1.5 : 1),
+    // Outer shadows only, so nothing floods the glass.
+    boxShadow: [
+      ...skin.glow,
+      ...(hovered ? palette.cardShadowHover : palette.cardShadow),
+    ],
+  );
 }
 
 // ── Property Card ─────────────────────────────────────────────────────────
@@ -173,7 +202,6 @@ class _PropertyCard extends StatefulWidget {
   final VoidCallback onCalendar;
   final VoidCallback onDeleteProcessing;
   final bool showStep0Hint;
-  final bool gold;
 
   const _PropertyCard({
     required this.property,
@@ -189,7 +217,6 @@ class _PropertyCard extends StatefulWidget {
     required this.onCalendar,
     required this.onDeleteProcessing,
     this.showStep0Hint = false,
-    this.gold = false,
   });
 
   @override
@@ -230,21 +257,12 @@ class _PropertyCardState extends State<_PropertyCard> {
             opacity: widget.showStep0Hint ? 1 : 0,
             duration: const Duration(milliseconds: 260),
             curve: Curves.easeInOut,
-            child: const _Step0Tip(),
+            child: const Step0Tip(),
           ),
         ),
       ),
     );
   }
-
-  // Only a card with someone waiting glows (amber/red skins carry the glow).
-  StateSkin _skin(StateSkins k, CardState s) => switch (s) {
-        CardState.neutral => k.cardNeutral,
-        CardState.messaged => k.cardMessaged,
-        CardState.green => k.cardGreen,
-        CardState.amber => k.cardAmber,
-        CardState.red => k.cardRed,
-      };
 
   // Rebuilds when Alfred's activity changes, so the card can turn green while
   // Alfred is writing and back when the 30 s are up.
@@ -262,14 +280,12 @@ class _PropertyCardState extends State<_PropertyCard> {
     // Trained/Merged underneath, but a real unresolved issue (an unreadable
     // Airbnb link) exists -- the badge must not read "Ready" while that's
     // true, or the host has no reason to ever open the fix-link dialog.
-    final scrapeRetry = widget.property['scrape_retry'] as Map<String, dynamic>?;
-    final scrapeLinkNeedsAttention =
-        scrapeRetry != null && scrapeRetry['attempts'] != null && scrapeRetry['next_retry_at'] == null;
+    final scrapeLinkNeedsAttention = scrapeLinkGaveUp(widget.property);
     // True for the few seconds/minutes between the host submitting a fix and
     // it resolving -- without this, nothing on the card signals the retry is
     // actually in flight (founder confirmed live: badge stayed "Ready" the
     // whole time with no feedback).
-    final scrapeLinkRetrying = scrapeRetry?['retrying'] == true;
+    final retrying = scrapeLinkRetrying(widget.property);
     final name = widget.property['name'] as String? ?? 'Unnamed';
     final propertyId = widget.property['id'] as String;
     // Airbnb CDN thumbnail from Master JSON — used as a fallback when the
@@ -279,7 +295,7 @@ class _PropertyCardState extends State<_PropertyCard> {
     final media = masterJson?['media'] as Map<String, dynamic>?;
     final thumbnailUrl = media?['thumbnail_url'] as String?;
     // One shared rule (utils/property_phase.dart) so the whole-card tap gate,
-    // the action row, the New guest link menu and the gold picker can never
+    // the action row, the New link menu and the gold picker can never
     // disagree on what counts as Ready.
     final phase = propertyPhase(widget.property);
     final isReady = phase == PropertyPhase.ready;
@@ -287,11 +303,7 @@ class _PropertyCardState extends State<_PropertyCard> {
     final cs = cardState(widget.conversationPreviews,
         alfredActive: (id) => AlfredActivity.instance.isActive(id, now),
         now: now);
-    final skins = palette.skins;
-    final skin = _skin(skins, cs);
-    final loud = cs == CardState.amber || cs == CardState.red;
-    final base = skin.fill.withValues(alpha: skins.cardFillAlpha);
-    final sheenBump = _hovered ? 0.05 : 0.0;
+    final skin = cardSkin(palette.skins, cs);
     // A first-run Stop clears status/ingest_run_id but never soft-deletes the
     // row (2026-09-19) -- the only way a never-trained property ends up with
     // an empty status. Distinct from "processing" (which always has a real
@@ -359,32 +371,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                     // blur: the background behind is already smooth.
                     child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color.alphaBlend(
-                              Colors.white.withValues(
-                                  alpha: skins.sheenStart + sheenBump),
-                              base),
-                          Color.alphaBlend(
-                              Colors.white.withValues(
-                                  alpha: skins.sheenEnd + sheenBump),
-                              base),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                          color: skin.line, width: loud ? 1.5 : 1),
-                      // Outer shadows only, so nothing floods the glass.
-                      boxShadow: [
-                        ...skin.glow,
-                        ...(_hovered
-                            ? palette.cardShadowHover
-                            : palette.cardShadow),
-                      ],
-                    ),
+                    decoration: cardWash(palette, cs, hovered: _hovered),
                     clipBehavior: Clip.antiAlias,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -394,7 +381,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              _HeroImage(
+                              HeroImage(
                                   propertyId: propertyId,
                                   status: status,
                                   fallbackUrl: thumbnailUrl),
@@ -423,7 +410,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                                 child: _StatusBadge(
                                   status: status,
                                   needsAttention: scrapeLinkNeedsAttention,
-                                  retrying: scrapeLinkRetrying,
+                                  retrying: retrying,
                                   isGhost: isGhost,
                                 ),
                               ),
@@ -525,7 +512,6 @@ class _PropertyCardState extends State<_PropertyCard> {
                 label: 'Resume training',
                 icon: Icons.refresh_rounded,
                 ink: inks.warningInk,
-                gold: widget.gold,
                 onTap: widget.onOpenSettings,
               ),
             ),
@@ -560,7 +546,6 @@ class _PropertyCardState extends State<_PropertyCard> {
             label: 'Re-ingest',
             icon: Icons.error_outline_rounded,
             ink: inks.dangerInk,
-            gold: widget.gold,
             onTap: widget.onOpenSettings,
           ),
         ]);
@@ -570,7 +555,6 @@ class _PropertyCardState extends State<_PropertyCard> {
             label: 'Resolve conflicts',
             icon: Icons.warning_amber_rounded,
             ink: inks.warningInk,
-            gold: widget.gold,
             onTap: widget.onOpenSettings,
           ),
         ]);
@@ -596,7 +580,6 @@ class _PropertyCardState extends State<_PropertyCard> {
                 label: 'Resume Training',
                 icon: Icons.pause_circle_outline_rounded,
                 ink: inks.warningInk,
-                gold: widget.gold,
                 onTap: widget.onOpenSettings,
               ),
             ),
@@ -617,26 +600,23 @@ class _PropertyCardState extends State<_PropertyCard> {
 }
 
 /// The card's one setup action (Resume training / Re-ingest / Resolve
-/// conflicts). Gold when the dashboard picked this card for the gold button,
-/// otherwise a text link in the card's warning/danger ink.
+/// conflicts): a text link in the card's warning/danger ink. The one gold
+/// button of the view is the shell's (R0), never a card's.
 class _SetupAction extends StatelessWidget {
   final String label;
   final IconData icon;
   final Color ink;
-  final bool gold;
   final VoidCallback onTap;
   const _SetupAction({
     required this.label,
     required this.icon,
     required this.ink,
-    required this.gold,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    final color = gold ? palette.onHand : ink;
+    final color = ink;
     final content = Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(icon, size: 15, color: color),
       const SizedBox(width: 6),
@@ -647,15 +627,13 @@ class _SetupAction extends StatelessWidget {
       ),
     ]);
     return Material(
-      color: gold ? palette.hand : Colors.transparent,
+      color: Colors.transparent,
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         child: Padding(
-          padding: gold
-              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 7)
-              : const EdgeInsets.symmetric(vertical: 2),
+          padding: const EdgeInsets.symmetric(vertical: 2),
           child: content,
         ),
       ),
@@ -804,8 +782,12 @@ class _CardAction extends StatelessWidget {
 // _PropertyCardState) since GridView cells are fixed-height and can't just
 // grow to fit an inline tip. Points up at the space between the two buttons
 // (docked off just that pair, not the whole action row — see _ReadyActions).
-class _Step0Tip extends StatelessWidget {
-  const _Step0Tip();
+class Step0Tip extends StatelessWidget {
+  /// Home's own title and words; the full card keeps its two-shortcut text.
+  final String? title;
+  final String? body;
+  final double pointerCenter;
+  const Step0Tip({super.key, this.title, this.body, this.pointerCenter = 140});
 
   @override
   Widget build(BuildContext context) {
@@ -817,10 +799,10 @@ class _Step0Tip extends StatelessWidget {
         blurSigma: AppTheme.glassBlurSigmaHeavy,
         tint: palette.glassTintHeavy,
         border: Colors.transparent,
-        clipper: const WalkthroughPointerClipper(
+        clipper: WalkthroughPointerClipper(
           radius: 14,
           side: WalkthroughPointerSide.top,
-          pointerCenter: 140,
+          pointerCenter: pointerCenter,
         ),
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
         child: Column(
@@ -832,7 +814,7 @@ class _Step0Tip extends StatelessWidget {
                 const Text('🤖', style: TextStyle(fontSize: 13)),
                 const SizedBox(width: 5),
                 Text(
-                  'STEP 0',
+                  title ?? 'STEP 0',
                   style: GoogleFonts.manrope(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -843,6 +825,13 @@ class _Step0Tip extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
+            if (body != null)
+              SelectableText(body!,
+                  style: GoogleFonts.manrope(
+                      fontSize: 12.5,
+                      height: 1.5,
+                      color: palette.textSecondary))
+            else
             SelectableText.rich(
               TextSpan(
                 style: GoogleFonts.manrope(
@@ -1074,22 +1063,23 @@ class _ChatBadge extends StatelessWidget {
   }
 }
 
-// ── Hero image with gradient placeholder ──────────────────────────────────
-class _HeroImage extends StatefulWidget {
+// ── Hero image with gradient placeholder (also Home's card) ───────────────
+class HeroImage extends StatefulWidget {
   final String propertyId;
   final String status;
   final String? fallbackUrl;
-  const _HeroImage({
+  const HeroImage({
+    super.key,
     required this.propertyId,
     required this.status,
     this.fallbackUrl,
   });
 
   @override
-  State<_HeroImage> createState() => _HeroImageState();
+  State<HeroImage> createState() => _HeroImageState();
 }
 
-class _HeroImageState extends State<_HeroImage> {
+class _HeroImageState extends State<HeroImage> {
   String? _url;
   bool _loaded = false;
 

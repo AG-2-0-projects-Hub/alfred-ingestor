@@ -738,8 +738,8 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
     // confirm dialog the Vault's own delete already uses, for consistency.
     final confirmed = await _confirmDelete(
       'Discard this suggestion?',
-      "Alfred picked this up from a real guest conversation. Discarding it "
-          "can't be undone — Alfred won't suggest it again.",
+      "Sebastian picked this up from a real guest conversation. Discarding it "
+          "can't be undone — Sebastian won't suggest it again.",
       confirmLabel: 'Discard',
     );
     if (!confirmed) return;
@@ -875,7 +875,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                                             'Delete this entry?',
                                             "This permanently removes it from "
                                                 "this property's learned "
-                                                "knowledge. Alfred will no "
+                                                "knowledge. Sebastian will no "
                                                 "longer use it to answer guests.",
                                           )) {
                                             _beginVaultDelete(key,
@@ -1248,7 +1248,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
           Expanded(
             child: Tooltip(
               message:
-                  'Alfred greets guests in the property\'s local language by '
+                  'Sebastian greets guests in the property\'s local language by '
                   'default. Turn this on to also send the welcome in English.',
               waitDuration: const Duration(milliseconds: 300),
               child: Text(
@@ -1281,7 +1281,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
   // "+ Show walkthrough again" moved to the dashboard's top-right Settings
   // menu (2026-09-19) — it always acted account-wide even when it lived
   // here, so it belongs with the other account-level controls, not inside
-  // one property's drawer. See dashboard_screen.dart.
+  // one property's drawer. See dashboard_data.dart.
 
   // Scrape-quality failsafe (2026-09-17) — true once the background retry has
   // exhausted itself (see migrations/2026-09-17_scrape_retry.sql). Alfred
@@ -1306,12 +1306,12 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
     final reason = retry?['reason'] as String?;
     return reason == 'unreachable'
         ? "The current link doesn't seem to work"
-        : "Alfred couldn't fully read this link";
+        : "Sebastian couldn't fully read this link";
   }
 
   // The specific route the wait dialog below is pushed as -- closed via
   // popTrainingWaitDialog (removeRoute), not a blind Navigator.pop(), since
-  // dashboard_screen.dart can independently push its own result dialog on
+  // dashboard_data.dart can independently push its own result dialog on
   // the same root navigator; a blind pop() here could close that one instead
   // and strand this one on screen.
   Route<void>? _retryWaitDialogRoute;
@@ -1328,7 +1328,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
       _retryWaitDialogRoute = pushTrainingWaitDialog(
         context,
         builder: (_) => const TrainingWaitDialog(
-          headline: 'Alfred is retraining with your new link',
+          headline: 'Sebastian is retraining with your new link',
           subtext: 'This only takes a moment. Check the dashboard for the result.',
         ),
       );
@@ -1351,7 +1351,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
         _retryWaitDialogRoute = null;
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Retrying — Alfred will check the listing again shortly.")),
+          const SnackBar(content: Text("Retrying — Sebastian will check the listing again shortly.")),
         );
         // Founder feedback, 2026-09-17: return straight to the dashboard on
         // a successful dispatch instead of leaving the host sitting on this
@@ -1613,7 +1613,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
           maxLines: 6,
           decoration: const InputDecoration(
             hintText:
-                'Tell Alfred something new, e.g. “Parking is behind the green gate”',
+                'Tell Sebastian something new, e.g. “Parking is behind the green gate”',
             hintMaxLines: 2,
           ),
         ),
@@ -1661,7 +1661,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Added. Alfred will use it from now on.',
+                    'Added. Sebastian will use it from now on.',
                     style: GoogleFonts.manrope(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
@@ -1821,7 +1821,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                     child: Text(
                       _vaultLearned.isEmpty
                           ? 'No automated learning entries yet. Resolve an escalation to generate one.'
-                          : 'All caught up — nothing waiting for review. Open the Vault to see what Alfred has learned.',
+                          : 'All caught up — nothing waiting for review. Open the Vault to see what Sebastian has learned.',
                       style: GoogleFonts.manrope(
                           fontSize: 12.5, color: palette.textMuted),
                     ),
@@ -1995,9 +1995,9 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
           step: 4,
           key: _wtChatKey,
           child: _foldRow(
-            title: 'Ask Alfred a question',
+            title: 'Ask Sebastian a question',
             subtitle:
-                hasKnowledge ? null : "Alfred hasn't learned this place yet.",
+                hasKnowledge ? null : "Sebastian hasn't learned this place yet.",
             open: open,
             onTap: hasKnowledge
                 ? () => setState(() => _askOpen = !_askOpen)
@@ -2107,7 +2107,7 @@ class _PropertyDetailDrawerState extends State<PropertyDetailDrawer>
                     child: CircularProgressIndicator(
                         strokeWidth: 1.5, color: palette.accent)),
                 const SizedBox(width: 6),
-                Text('Alfred is thinking…',
+                Text('Sebastian is thinking…',
                     style: GoogleFonts.manrope(
                         fontSize: 11,
                         color: palette.textMuted,

@@ -2,7 +2,7 @@ import { chromium, type Page } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { env } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, semantics, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, semantics, VP, openTab, openProperties } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P12 — host-auth-frontend-01
@@ -23,7 +23,6 @@ const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f';
 const SHOTS = process.env.P12_SHOTS_DIR; // debug only
 
 // Fractions of the 1440x900 viewport, measured on real screenshots.
-const CARD_BANNER = { x: 0.074, y: 0.609 }; // same as B15
 const DRAWER_ACTION = { x: 0.9514, y: 0.2078 }; // same as B15
 const RADIO_3PM = { x: 0.276, y: 0.61 }; // Edit Property, first option of the first conflict
 const SUBMIT = { x: 0.5, y: 0.748 }; // SUBMIT RESOLUTIONS
@@ -104,7 +103,12 @@ export async function runP12(): Promise<ScenarioResult> {
     });
     await hydratePage(page);
     await loginAs(page);
-    await click(CARD_BANNER.x, CARD_BANNER.y);
+    // By name: the card moved with the R0 frame (sidebar). A mouse click at its box (the semantics node reads "not enabled").
+    await semantics(page);
+    await openProperties(page); // the full card, with this button (Home has its own since R1)
+    const banner = await page.getByRole('button', { name: 'Resolve conflicts', exact: true }).first().boundingBox();
+    if (!banner) throw new Error('no "Resolve conflicts" banner on the dashboard');
+    await page.mouse.click(banner.x + banner.width / 2, banner.y + banner.height / 2);
     await page.waitForTimeout(3000);
     await click(DRAWER_ACTION.x, DRAWER_ACTION.y);
     await page.waitForTimeout(3000);
@@ -149,6 +153,7 @@ export async function runP12(): Promise<ScenarioResult> {
     await snap('dashboard-ingested');
     // By name, not position: B3b's "New guest link" row moved the cards down.
     await semantics(page);
+    await openTab(page, 'properties');
     await page.getByRole('button', { name: 'Details' }).first().click(); // card "Details"
     await page.waitForTimeout(3000);
     await snap('drawer-ingested');

@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { env } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, scrollPastPhoneAlerts, VP, DASHBOARD } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openProfileDialog, scrollPastPhoneAlerts, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P9 — host-esc-email-01
@@ -113,8 +113,7 @@ export async function runP9(): Promise<ScenarioResult> {
 
     await hydratePage(page);
     await loginAs(page);
-    await at([DASHBOARD.settingsIconX - 0.036, DASHBOARD.settingsIconY]); // Profile
-    await page.waitForTimeout(1500);
+    await openProfileDialog(page); // R0 shell: "Edit profile" row of the Profile tab
     await scrollPastPhoneAlerts(page);
 
     await judge(

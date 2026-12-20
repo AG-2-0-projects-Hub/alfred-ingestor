@@ -22,7 +22,7 @@ class EditPropertyScreen extends StatefulWidget {
   final Map<String, dynamic> property;
   final bool isDev;
   // Called right after a conflict resolution succeeds, in addition to the
-  // normal local state update -- lets a caller (dashboard_screen.dart) learn
+  // normal local state update -- lets a caller (dashboard_data.dart) learn
   // about it immediately instead of only finding out once realtime/the poll
   // catches up (which was the source of the "trained" popup's 5-7s lag).
   final VoidCallback? onResolved;
@@ -60,7 +60,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
   bool _waitDialogOpen = false;
   // The specific route this screen's own wait dialog was pushed as — closed
   // via popTrainingWaitDialog (removeRoute), not a blind Navigator.pop(),
-  // since dashboard_screen.dart can now independently push its own result
+  // since dashboard_data.dart can now independently push its own result
   // dialog on the same root navigator while this dialog is still open; a
   // blind pop() here could close that one instead and strand this one.
   Route<void>? _waitDialogRoute;
@@ -283,7 +283,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
       _hideTrainingWaitDialog();
       if (_isStalled && mounted) {
         _showInfo(
-            "This is taking longer than usual. Alfred is still working -- you can resume it below or check back later.");
+            "This is taking longer than usual. Sebastian is still working -- you can resume it below or check back later.");
       }
       if (mounted) setState(() => _resuming = false);
     }
@@ -434,13 +434,13 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     } on ApiException catch (e) {
       _showError(e.userMessage, onRetry: e.retry ? _startIngest : null);
     } catch (e) {
-      _showError("Couldn't reach Alfred. Check your connection and try again.",
+      _showError("Couldn't reach Larium. Check your connection and try again.",
           onRetry: _startIngest);
     } finally {
       _hideTrainingWaitDialog();
       if (_isStalled && mounted) {
         _showInfo(
-            "This is taking longer than usual. Alfred is still working -- you can resume it below or check back later.");
+            "This is taking longer than usual. Sebastian is still working -- you can resume it below or check back later.");
       }
       if (mounted) setState(() => _isIngesting = false);
     }
@@ -593,7 +593,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Alfred retried automatically before giving up on these. You can try again.',
+                    'Sebastian retried automatically before giving up on these. You can try again.',
                     style: GoogleFonts.manrope(
                         fontSize: 12, color: palette.textSecondary),
                   ),
@@ -732,7 +732,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
                               ? 'Processing files…'
                               : 'Building the master profile…',
                           subtext: _isIngesting
-                              ? 'Alfred is reading your files. This usually takes 30–60 seconds.'
+                              ? 'Sebastian is reading your files. This usually takes 30–60 seconds.'
                               : 'Merging your data into one profile. This can take a moment.',
                           actionLabel: '',
                           icon: Icons.hourglass_top_rounded,
@@ -1083,7 +1083,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
                             Icon(Icons.check_circle_rounded, color: context.palette.accent, size: 20),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: Text('Alfred is up to date with your latest files.',
+                              child: Text('Sebastian is up to date with your latest files.',
                                   style: TextStyle(color: context.palette.textPrimary, fontSize: 13)),
                             ),
                           ],
@@ -1263,8 +1263,8 @@ class _GuestNameFieldState extends State<_GuestNameField> {
               true => 'Saved. Guests see this name from now on.',
               false => kGuestNameSaveError,
               null => fallback.isEmpty
-                  ? 'Alfred uses this name with your guests.'
-                  : 'Alfred uses this name with your guests. '
+                  ? 'Sebastian uses this name with your guests.'
+                  : 'Sebastian uses this name with your guests. '
                       'Leave it empty to use “$fallback”.',
             },
             style: TextStyle(

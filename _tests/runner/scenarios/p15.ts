@@ -2,7 +2,7 @@ import { chromium, type BrowserContext, type Page } from 'playwright';
 import { createECDH, randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { env, stagingUrlWithBypass } from '../lib/env.ts';
-import { hydratePage, loginAs, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openProfileDialog, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P15 — web-push-01
@@ -161,11 +161,7 @@ export async function runP15(): Promise<ScenarioResult> {
 
     await hydratePage(page);
     await loginAs(page);
-    const openProfile = async (p: Page) => {
-      await semantics(p);
-      await tap(p, 'Profile');
-      await p.waitForTimeout(1_500);
-    };
+    const openProfile = (p: Page) => openProfileDialog(p); // R0 shell: Profile tab > "Edit profile"
     await openProfile(page);
     const toggle = page.getByRole('switch', { name: SWITCH });
     const checked = () => toggle.getAttribute('aria-checked');

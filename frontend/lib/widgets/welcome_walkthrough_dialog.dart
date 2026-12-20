@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 
 /// First-login onboarding modal — shows once, the first time a host reaches
-/// an empty dashboard (see dashboard_screen.dart's `_maybeShowWelcomeModal`).
+/// an empty dashboard (see dashboard_data.dart's `_maybeShowWelcomeModal`).
 /// Gated server-side by `host_profiles.welcome_modal_seen`, not
 /// SharedPreferences — see migrations/2026-09-24_welcome_modal_seen.sql for
 /// why (must reset correctly on account delete + recreate).
@@ -26,18 +26,18 @@ class WelcomeWalkthroughDialog extends StatelessWidget {
     (
       icon: Icons.home_work_rounded,
       title: 'Add a property',
-      body: 'Paste your Airbnb listing URL — Alfred pulls in the details automatically.',
+      body: 'Paste your Airbnb listing URL — Sebastian pulls in the details automatically.',
     ),
     (
       icon: Icons.upload_file_rounded,
-      title: 'Upload what Alfred should know',
+      title: 'Upload what Sebastian should know',
       body: 'House manual, WiFi photo, appliance guides, house rules — PDFs, photos, '
           'or a voice note all work.',
     ),
     (
       icon: Icons.auto_awesome_rounded,
-      title: 'Train Alfred',
-      body: "Once you've uploaded your files, click Train Alfred to build your "
+      title: 'Train Sebastian',
+      body: "Once you've uploaded your files, click Train Sebastian to build your "
           'knowledge base.',
     ),
     (
@@ -48,7 +48,7 @@ class WelcomeWalkthroughDialog extends StatelessWidget {
     (
       icon: Icons.chat_bubble_outline_rounded,
       title: 'Test it yourself',
-      body: 'Open the guest link and chat with Alfred to see exactly what your '
+      body: 'Open the guest link and chat with Sebastian to see exactly what your '
           'guests will see.',
     ),
   ];
@@ -81,7 +81,7 @@ class WelcomeWalkthroughDialog extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'Welcome to Alfred',
+                'Welcome to Larium',
                 style: GoogleFonts.marcellus(
                   fontSize: 20,
                   fontWeight: FontWeight.w400,

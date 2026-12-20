@@ -97,7 +97,7 @@ export async function runT6(): Promise<ScenarioResult> {
     await p.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
     await p.waitForTimeout(9_000);
     await semantics(p);
-    await button(p, /New guest link/).first().click();
+    await button(p, /\+ New link/).first().click();
     await p.waitForTimeout(1_500);
     // One property opens the form straight away; several open a menu first.
     if (await p.getByText(PROP_NAME, { exact: true }).count() > 1) await p.getByText(PROP_NAME, { exact: true }).last().click();

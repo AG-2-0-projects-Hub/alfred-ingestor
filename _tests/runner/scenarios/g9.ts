@@ -21,7 +21,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function runG9(): Promise<ScenarioResult> {
   const start = Date.now();
   const id = 'guest-stay-brain-01';
-  const name = 'G9: Alfred answers check-in/out from the guest\'s own booking';
+  const name = 'G9: Sebastian answers check-in/out from the guest\'s own booking';
   console.log(`[${id}] starting...`);
 
   const notes: string[] = [];

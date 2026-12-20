@@ -295,7 +295,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Issue resolved. Alfred is back on autopilot.', style: context.onFillStyle),
+              content: Text('Issue resolved. Sebastian is back on autopilot.', style: context.onFillStyle),
               backgroundColor: context.palette.success,
             ),
           );
@@ -519,7 +519,7 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                     child: Text(
-                      'Alfred is handling this conversation. Switch to Intervene to reply.',
+                      'Sebastian is handling this conversation. Switch to Intervene to reply.',
                       style: GoogleFonts.manrope(
                         color: context.palette.textSecondary,
                         fontSize: 12,
@@ -858,12 +858,12 @@ class _ChatLiveScreenState extends State<ChatLiveScreen> {
         : isHost
             ? 'You'
             : isResolved
-                ? 'Alfred — resolved'
+                ? 'Sebastian — resolved'
                 : isEscalated && isEmergency
-                    ? 'Alfred — EMERGENCY 🚨'
+                    ? 'Sebastian — EMERGENCY 🚨'
                     : isEscalated
-                        ? 'Alfred — needs attention'
-                        : 'Alfred';
+                        ? 'Sebastian — needs attention'
+                        : 'Sebastian';
 
     final quiet = solid ? textColor.withValues(alpha: 0.8) : null;
     final senderColor = quiet ?? (isGuest
@@ -1060,7 +1060,7 @@ class _BackToDashboardLogo extends StatelessWidget {
                 Icon(Icons.home_work_outlined, color: p.textPrimary, size: 22),
                 if (withWord) ...[
                   const SizedBox(width: 8),
-                  Text('Alfred',
+                  Text('Larium',
                       style: GoogleFonts.marcellus(
                           color: p.textPrimary,
                           fontWeight: FontWeight.w400,

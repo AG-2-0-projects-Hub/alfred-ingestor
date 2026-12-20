@@ -1,11 +1,10 @@
 import 'dart:math';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 /// Where the spots sit, as fractions of the screen. Each is drawn from its own
 /// zone, once per app launch (top-level finals are lazy), so the page looks a
-/// little different every time you open it but all four screens of one launch
+/// little different every time you open it but all screens of one launch
 /// agree. Light: the three purple spots (sky = top-right-ish, lavender =
 /// bottom-left-ish, peach = bottom-right-ish); the gold one stays top-left.
 /// Worst case over 200 draws keeps muted text at 4.8 : 1 or better.
@@ -19,28 +18,123 @@ final _lightSpots = () {
   );
 }();
 
-/// Dark: the three visible spots (purple top-left, purple bottom-centre, gold
-/// bottom-right) move inside zones around where they sit today, so the night
-/// look the founder likes stays recognisable; size and blur are unchanged. (The
-/// top-right "sky" spot has no colour in dark and stays where it is.)
+/// Dark (R0, 2026-12-18): Stitch's three glows (purple top-left, gold
+/// bottom-right, deep amethyst bottom-centre) roam inside zones around the
+/// anchors Stitch drew them at (14%/12%, 86%/84%, 50%/96%).
 final _darkSpots = () {
   final r = Random();
   double u(double a, double b) => a + r.nextDouble() * (b - a);
   return (
-    teal: Offset(u(0.10, 0.45), u(0.15, 0.55)),
-    lavender: Offset(u(0.25, 0.75), u(0.60, 1.00)),
-    peach: Offset(u(0.60, 0.95), u(0.45, 0.90)),
+    purple: Offset(u(0.05, 0.30), u(0.05, 0.30)),
+    gold: Offset(u(0.70, 0.95), u(0.70, 0.95)),
+    deep: Offset(u(0.30, 0.70), u(0.88, 1.00)),
   );
 }();
 
-/// A soft, bold gradient backdrop made of four blurred colour blobs over a
-/// theme-aware base. Drop this in as the body of any Scaffold (with a transparent
-/// scaffoldBackgroundColor) to get the "aurora" effect that sits behind
-/// glassmorphic surfaces.
+/// One glow: an ellipse sized as a share of the screen (so a wide screen is
+/// not darker than a phone), colour fading to nothing at [stop] of its radius.
+class _Spot {
+  final Color color;
+  final Offset centre;
+  final double rx, ry, stop;
+  const _Spot(this.color, this.centre, this.rx, this.ry, this.stop);
+}
+
+List<_Spot> _spotsFor(AppPalette p, bool light) => light
+    ? [
+        // The gold spot stays top-left; the three purple ones roam.
+        _Spot(p.auroraTeal, const Offset(0.14, 0.12), 0.50, 0.45, 0.70),
+        _Spot(p.auroraSky, _lightSpots.sky, 0.45, 0.40, 0.70),
+        _Spot(p.auroraLavender, _lightSpots.lavender, 0.55, 0.45, 0.75),
+        _Spot(p.auroraPeach, _lightSpots.peach, 0.45, 0.40, 0.70),
+      ]
+    : [
+        _Spot(p.auroraTeal, _darkSpots.purple, 0.50, 0.45, 0.70),
+        _Spot(p.auroraPeach, _darkSpots.gold, 0.45, 0.40, 0.70),
+        _Spot(p.auroraLavender, _darkSpots.deep, 0.55, 0.45, 0.75),
+      ];
+
+/// Paints the base colour and the glows. With [stripOf] set it paints only the
+/// bottom strip of a bigger canvas (same glows, same coordinates) and fades
+/// the strip in from nothing to solid over [solidFrom] px, so it can be laid
+/// over scrolling content to make the page melt into the background.
+class _AmbientPainter extends CustomPainter {
+  final Color base;
+  final List<_Spot> spots;
+  final double intensity;
+  final Size? stripOf;
+  final double solidFrom;
+  const _AmbientPainter(this.base, this.spots, this.intensity,
+      {this.stripOf, this.solidFrom = 0});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final full = stripOf ?? size;
+    final strip = stripOf != null;
+    if (strip) {
+      canvas.saveLayer(Offset.zero & size, Paint());
+      canvas.translate(0, size.height - full.height);
+    }
+    canvas.drawRect(Offset.zero & full, Paint()..color = base);
+    for (final s in spots) {
+      final c = s.color.withValues(alpha: (s.color.a * intensity).clamp(0.0, 1.0));
+      canvas.save();
+      canvas.translate(s.centre.dx * full.width, s.centre.dy * full.height);
+      canvas.scale(s.rx * full.width, s.ry * full.height);
+      const unit = Rect.fromLTRB(-1, -1, 1, 1);
+      canvas.drawRect(
+        unit,
+        Paint()
+          ..shader = RadialGradient(
+            radius: 0.5,
+            colors: [c, c.withValues(alpha: 0)],
+            stops: [0, s.stop],
+          ).createShader(unit),
+      );
+      canvas.restore();
+    }
+    if (strip) {
+      canvas.translate(0, -(size.height - full.height));
+      final t = (solidFrom / size.height).clamp(0.0, 1.0);
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: const [Color(0x00FFFFFF), Color(0xFFFFFFFF)],
+            stops: [0, t],
+          ).createShader(Offset.zero & size),
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_AmbientPainter old) =>
+      old.base != base ||
+      old.intensity != intensity ||
+      old.stripOf != stripOf ||
+      old.solidFrom != solidFrom ||
+      old.spots.length != spots.length ||
+      !_sameSpots(old.spots, spots);
+
+  static bool _sameSpots(List<_Spot> a, List<_Spot> b) {
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].color != b[i].color) return false;
+    }
+    return true;
+  }
+}
+
+/// The ambient backdrop behind every screen: a theme-aware base with soft
+/// glows sized as a share of the screen. Drop this in as the body of any
+/// Scaffold (with a transparent scaffoldBackgroundColor) to get the effect that
+/// sits behind glassmorphic surfaces. [intensity] multiplies the palette's
+/// baked-in glow alpha (1.0 = faithful; below 1.0 dims it on busy screens).
 class AuroraBackground extends StatelessWidget {
   final Widget child;
-  // Multiplier on the palette's baked-in blob alpha. 1.0 renders the palette
-  // colors faithfully; <1.0 dims the aurora globally (useful on busy screens).
   final double intensity;
 
   const AuroraBackground({
@@ -51,95 +145,52 @@ class AuroraBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenW = MediaQuery.of(context).size.width;
-    // Mobile: lighter blur + dimmer aurora so mid-tier devices stay smooth.
-    final isMobile = screenW < 600;
     final p = context.palette;
-    // Light theme (B3b "Lilac dawn", B3c): the gold spot stays top-left; the
-    // three purple ones sit at random places (see [_lightSpots]), 10% smaller
-    // and 10% less blurred. Dark moves its spots too ([_darkSpots]) at today's
-    // size and blur.
     final light = Theme.of(context).brightness == Brightness.light;
-    final blurSigma = (isMobile ? 30.0 : 60.0) * (light ? 0.9 : 1.0);
-    final blobIntensity = intensity * (isMobile ? 0.75 : 1.0);
-    return LayoutBuilder(
-      builder: (context, box) {
-        Widget spot(Color color, double size, {Alignment? at, Offset? centre}) {
-          final blob =
-              _Blob(color: color, size: size, intensity: blobIntensity);
-          if (centre == null) return Align(alignment: at!, child: blob);
-          return Positioned(
-            left: centre.dx * box.maxWidth - size / 2,
-            top: centre.dy * box.maxHeight - size / 2,
-            child: blob,
-          );
-        }
-
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            ColoredBox(color: p.background),
-            // Top-left dominant light. Colours per theme live in the palette.
-            if (light) ...[
-              spot(p.auroraTeal, 720, at: const Alignment(-0.9, -0.95)),
-              spot(p.auroraSky, 820 * 0.9, centre: _lightSpots.sky),
-              spot(p.auroraLavender, 760 * 0.9, centre: _lightSpots.lavender),
-              spot(p.auroraPeach, 720 * 0.9, centre: _lightSpots.peach),
-            ] else ...[
-              spot(p.auroraTeal, 720, centre: _darkSpots.teal),
-              spot(p.auroraSky, 640, at: const Alignment(0.9, -0.85)),
-              spot(p.auroraLavender, 720, centre: _darkSpots.lavender),
-              spot(p.auroraPeach, 600, centre: _darkSpots.peach),
-            ],
-            // Was gated on MediaQuery.disableAnimations (prefers-reduced-motion)
-            // — but blur is a static visual treatment, not motion, and this
-            // widget has no blob animation to actually reduce. That conflated
-            // "less motion" with "less blur", producing an unintended visual
-            // change (hard-edged, unblurred blobs) for anyone who just wants
-            // less motion. Blur now always renders.
-            BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-              child: const SizedBox.expand(),
-            ),
-            child,
-          ],
-        );
-      },
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        RepaintBoundary(
+          child: CustomPaint(
+            size: Size.infinite,
+            painter: _AmbientPainter(p.background, _spotsFor(p, light), intensity),
+          ),
+        ),
+        child,
+      ],
     );
   }
 }
 
-class _Blob extends StatelessWidget {
-  final Color color;
-  final double size;
+/// The same background painted again over the bottom [height] px of a box of
+/// [fullSize] (same glows, same coordinates, so it lines up exactly), solid
+/// from [solidFrom] px down and fading to nothing at the top. Put it between
+/// the scrolling content and the floating bar so the page melts into the
+/// background before the bottom edge. Not a mask over the content: cards keep
+/// their own blur and grain untouched.
+class AuroraFadeStrip extends StatelessWidget {
+  final Size fullSize;
+  final double height;
+  final double solidFrom;
   final double intensity;
-
-  const _Blob({
-    required this.color,
-    required this.size,
-    required this.intensity,
+  const AuroraFadeStrip({
+    super.key,
+    required this.fullSize,
+    required this.height,
+    required this.solidFrom,
+    this.intensity = 1.0,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Respect the baked-in alpha from the palette so each blob renders at
-    // its theme-specified opacity. The intensity multiplier scales them
-    // globally (e.g. to mute the aurora on busy screens).
-    final baseAlpha = color.a;
-    final alpha = (baseAlpha * intensity).clamp(0.0, 1.0);
+    final p = context.palette;
+    final light = Theme.of(context).brightness == Brightness.light;
     return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [
-              color.withValues(alpha: alpha),
-              color.withValues(alpha: 0.0),
-            ],
-            stops: const [0.0, 1.0],
-          ),
+      child: RepaintBoundary(
+        child: CustomPaint(
+          size: Size(fullSize.width, height),
+          painter: _AmbientPainter(p.background, _spotsFor(p, light), intensity,
+              stripOf: fullSize, solidFrom: solidFrom),
         ),
       ),
     );

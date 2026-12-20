@@ -84,7 +84,7 @@ export async function runT4(): Promise<ScenarioResult> {
     const looksRight = async (p: Page, where: string) => {
       await semantics(p);
       const text = await screenText(p);
-      check(`${where}: header and line`, text.includes('Guest Links') && text.includes('Send your guest one of these. Alfred answers on whichever they use.'));
+      check(`${where}: header and line`, text.includes('Guest Links') && text.includes('Send your guest one of these. Sebastian answers on whichever they use.'));
       check(`${where}: web row`, text.includes('Guest chat web link'));
       check(`${where}: WhatsApp row ${hasWhatsapp ? 'shown' : 'hidden'}`, text.includes('WhatsApp') === hasWhatsapp);
       check(`${where}: Telegram row ${hasTelegram ? 'shown' : 'hidden'}`, text.includes('Telegram') === hasTelegram);
@@ -106,16 +106,22 @@ export async function runT4(): Promise<ScenarioResult> {
     const copy = async (title: string) => {
       await semantics(page!);
       await page!.getByRole('button', { name: `Copy ${title}`, exact: true }).last().click();
-      await page!.waitForTimeout(800);
+      // "Copied" stays up for 3 s only: look for it right away, before the clipboard is read.
+      const said = await page!.waitForFunction(
+        (t) => [...document.querySelectorAll('flt-semantics')].some((e) => `${e.getAttribute('aria-label') ?? ''} ${e.textContent ?? ''}`.includes(t)),
+        `Copied ${title}`, { timeout: 3_000, polling: 100 },
+      ).then(() => true, () => false);
+      await page!.waitForTimeout(300);
+      return said;
     };
-    await copy('Guest chat web link');
+    const said = await copy('Guest chat web link');
     const web = await clip(page);
     check('popup: Copy puts the web link on the clipboard', /^https?:\/\//.test(web) && web.includes(booking), web.replace(booking, '<booking>').slice(0, 80));
-    check('popup: the button says Copied', (await screenText(page)).includes('Copied Guest chat web link'));
+    check('popup: the button says Copied', said);
     if (hasWhatsapp) {
       await copy('WhatsApp');
       const wa = await clip(page);
-      check('popup: WhatsApp link is wa.me with the booking in its message', wa.includes('wa.me/') && wa.includes(encodeURIComponent(`Hola Alfred, mi reserva es ${booking}`)), wa.replace(booking, '<booking>').slice(0, 90));
+      check('popup: WhatsApp link is wa.me with the booking in its message', wa.includes('wa.me/') && wa.includes(encodeURIComponent(`Hola Sebastián, mi reserva es ${booking}`)), wa.replace(booking, '<booking>').slice(0, 90));
     }
     if (hasTelegram) {
       await copy('Telegram');
@@ -177,7 +183,7 @@ export async function runT4(): Promise<ScenarioResult> {
     await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
     await page.waitForTimeout(8_000);
     await semantics(page);
-    await page.getByRole('button', { name: /^New guest link/ }).first().click();
+    await page.getByRole('button', { name: /\+ New link/ }).first().click();
     await page.waitForTimeout(1_000);
     // One property opens the form straight away; several open a menu first.
     if (await page.getByText(PROP_NAME, { exact: true }).count() > 1) await page.getByText(PROP_NAME, { exact: true }).last().click();

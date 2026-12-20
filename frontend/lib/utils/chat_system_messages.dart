@@ -57,15 +57,15 @@ class ChatSystemMessages {
       case resume:
       case resumeAfterResolve:
         return spanish
-            ? 'Alfred ha retomado la conversación.'
-            : 'Alfred has resumed the conversation.';
+            ? 'Sebastián ha retomado la conversación.'
+            : 'Sebastian has resumed the conversation.';
     }
     // Legacy: strip the host-only "Issue resolved —" prefix so old messages
     // render the guest-appropriate text without a migration.
     if (content == _legacyResolvedFull) {
       return spanish
-          ? 'Alfred ha retomado la conversación.'
-          : 'Alfred has resumed the conversation.';
+          ? 'Sebastián ha retomado la conversación.'
+          : 'Sebastian has resumed the conversation.';
     }
     return content;
   }
@@ -76,9 +76,9 @@ class ChatSystemMessages {
       case intervene:
         return 'You are now speaking with $guestName.';
       case resume:
-        return 'Alfred has resumed the conversation.';
+        return 'Sebastian has resumed the conversation.';
       case resumeAfterResolve:
-        return 'Issue resolved — Alfred has resumed the conversation.';
+        return 'Issue resolved — Sebastian has resumed the conversation.';
     }
     return content;
   }

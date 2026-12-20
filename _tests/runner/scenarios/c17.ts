@@ -184,7 +184,7 @@ export async function runC17(): Promise<ScenarioResult> {
     need('handed back, still open (DB)', await until(async () =>
       (await rows()).some((m) => m.content === '__SYS_RESUME__') && (await conv()).mode === 'autopilot' && (await conv()).requires_attention));
     await guestSays(SAY.later);
-    need('Alfred answered the ordinary question', await until(async () => {
+    need('Sebastian answered the ordinary question', await until(async () => {
       const all = await rows();
       return all.slice(all.findIndex((m) => m.content === SAY.later) + 1).some((m) => m.sender_type === 'ai');
     }));
@@ -193,7 +193,7 @@ export async function runC17(): Promise<ScenarioResult> {
     need('...without escalating', !normal.is_escalated_interaction);
 
     const first: [string, string][] = [['trigger', HOSTILE], ['escalation', alfred1], ['host', SAY.reply1], ['follow-up', SAY.follow]];
-    const between: [string, string, Look][] = [['later guest', SAY.later, 'plain'], ['later Alfred', normal.content, 'plain']];
+    const between: [string, string, Look][] = [['later guest', SAY.later, 'plain'], ['later Sebastian', normal.content, 'plain']];
     await colours('1-open', [...first.map(([w, t]) => [w, t, 'amber'] as [string, string, Look]), ...between]);
     await tap('Mark as Resolved');
     need('resolve stored (DB)', await until(async () =>

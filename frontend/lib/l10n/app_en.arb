@@ -20,7 +20,11 @@
   "@authHeroTitle": {
     "description": "Sign-in, desktop brand panel: headline"
   },
-  "authHeroBody": "Alfred answers every guest message,\n24/7 — while you live your life.",
+  "butlerName": "Sebastian",
+  "@butlerName": {
+    "description": "The assistant's name, on its own (guest chat header)"
+  },
+  "authHeroBody": "Sebastian answers every guest message,\n24/7 — while you live your life.",
   "@authHeroBody": {
     "description": "Sign-in, desktop brand panel: text under the headline"
   },
@@ -395,5 +399,625 @@
   "pushTestSending": "Sending…",
   "@pushTestSending": {
     "description": "Test button while the alert is being sent"
+  },
+  "shellNavHome": "Home",
+  "@shellNavHome": {
+    "description": "App shell: Home tab label"
+  },
+  "shellNavChats": "Chats",
+  "@shellNavChats": {
+    "description": "App shell: Chats tab label"
+  },
+  "shellNavProperties": "Properties",
+  "@shellNavProperties": {
+    "description": "App shell: Properties tab label"
+  },
+  "shellNavProfile": "Profile",
+  "@shellNavProfile": {
+    "description": "App shell: Profile tab label"
+  },
+  "shellNewLink": "+ New link",
+  "@shellNewLink": {
+    "description": "App shell: gold button that creates a guest link"
+  },
+  "shellReply": "Reply",
+  "@shellReply": {
+    "description": "App shell: gold centre button when a guest needs the host"
+  },
+  "shellNavLabel": "Main navigation",
+  "@shellNavLabel": {
+    "description": "App shell: accessibility label of the tab bar"
+  },
+  "shellChatsBadge": "{count, plural, =1{1 chat needs you} other{{count} chats need you}}",
+  "@shellChatsBadge": {
+    "description": "Accessibility label of the number on the Chats tab",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellNoHome": "Add a home first",
+  "@shellNoHome": {
+    "description": "Reason shown next to the disabled New link button when the host has no homes"
+  },
+  "shellNoReadyHome": "No home is ready yet",
+  "@shellNoReadyHome": {
+    "description": "Reason shown next to the disabled New link button when no home is trained yet"
+  },
+  "shellReasonConflict": "Resolve conflicts first",
+  "@shellReasonConflict": {
+    "description": "Why a home cannot get a guest link yet"
+  },
+  "shellReasonError": "Training failed",
+  "@shellReasonError": {
+    "description": "Why a home cannot get a guest link yet"
+  },
+  "shellReasonStopped": "Training stopped",
+  "@shellReasonStopped": {
+    "description": "Why a home cannot get a guest link yet"
+  },
+  "shellReasonTraining": "Still training",
+  "@shellReasonTraining": {
+    "description": "Why a home cannot get a guest link yet"
+  },
+  "shellReplyTitle": "These chats need you",
+  "@shellReplyTitle": {
+    "description": "Title of the list that opens from the Reply button when several chats need the host"
+  },
+  "shellNewLinkTitle": "New link for…",
+  "@shellNewLinkTitle": {
+    "description": "Title of the list of homes that opens from the New link button on a phone"
+  },
+  "chatsEmpty": "No active chats right now.",
+  "@chatsEmpty": {
+    "description": "Chats tab: empty state"
+  },
+  "profileEmailLabel": "Signed in as",
+  "@profileEmailLabel": {
+    "description": "Profile tab: label above the host email"
+  },
+  "profileRowEdit": "Edit profile",
+  "@profileRowEdit": {
+    "description": "Profile tab: row that opens the profile dialog"
+  },
+  "profileRowSettings": "Settings",
+  "@profileRowSettings": {
+    "description": "Profile tab: row that opens the settings dialog"
+  },
+  "profileRowGuide": "Host setup guide",
+  "@profileRowGuide": {
+    "description": "Profile tab: row that opens the host setup guide"
+  },
+  "profileRowFeedback": "Send feedback",
+  "@profileRowFeedback": {
+    "description": "Profile tab: row that opens the feedback dialog"
+  },
+  "profileRowToDaylight": "Switch to Daylight",
+  "@profileRowToDaylight": {
+    "description": "Profile tab: row that switches to the light theme"
+  },
+  "profileRowToMidnight": "Switch to Midnight",
+  "@profileRowToMidnight": {
+    "description": "Profile tab: row that switches to the dark theme"
+  },
+  "profileRowLogout": "Logout",
+  "@profileRowLogout": {
+    "description": "Profile tab: sign-out row"
+  },
+  "profileNotifBlocked": "Notifications blocked: enable them in your browser settings",
+  "@profileNotifBlocked": {
+    "description": "Profile tab: notice shown when the browser blocks notifications"
+  },
+  "profileNotifDismiss": "Dismiss",
+  "@profileNotifDismiss": {
+    "description": "Profile tab: button hiding the blocked-notifications notice"
+  },
+  "dashStatReplies": "Sebastian replies",
+  "@dashStatReplies": {
+    "description": "Home: stat tile label"
+  },
+  "dashStatHours": "Hours saved (est.)",
+  "@dashStatHours": {
+    "description": "Home: stat tile label"
+  },
+  "dashStatAutopilot": "Autopilot rate",
+  "@dashStatAutopilot": {
+    "description": "Home: stat tile label"
+  },
+  "dashStatGuests": "Guests helped",
+  "@dashStatGuests": {
+    "description": "Home: stat tile label"
+  },
+  "dashLoadError": "We couldn't load your properties. Check your connection.",
+  "@dashLoadError": {
+    "description": "Home: shown when the first load fails"
+  },
+  "dashTryAgain": "Try again",
+  "@dashTryAgain": {
+    "description": "Home: retry button after a failed load"
+  },
+  "dashWelcomeTitle": "Welcome to Larium",
+  "@dashWelcomeTitle": {
+    "description": "Home: empty state title"
+  },
+  "dashWelcomeBody": "Add your first Airbnb property to get started. Sebastian will read your files and become your AI co-host.",
+  "@dashWelcomeBody": {
+    "description": "Home: empty state text"
+  },
+  "dashAddFirst": "Add Your First Property",
+  "@dashAddFirst": {
+    "description": "Home: empty state button"
+  },
+  "dashRefreshFailed": "We couldn't refresh your properties. Check your connection.",
+  "@dashRefreshFailed": {
+    "description": "Snackbar when a background refresh fails"
+  },
+  "scrapeCaveatGaveUp": "Sebastian couldn't fully read your Airbnb listing after a couple of tries — the link may be outdated or private. Check it from the property's Overview tab.",
+  "@scrapeCaveatGaveUp": {
+    "description": "Training-finished popup caveat"
+  },
+  "scrapeCaveatRetry": "Sebastian couldn't fully read your Airbnb listing this time. We'll try again automatically shortly.",
+  "@scrapeCaveatRetry": {
+    "description": "Training-finished popup caveat"
+  },
+  "dashDeleteTitle": "Stop and delete this property?",
+  "@dashDeleteTitle": {
+    "description": "Dialog: cancel training of a processing property"
+  },
+  "dashDeleteBody": "This cancels training on \"{name}\" right now and permanently deletes it — including anything already uploaded. You'll need to add it again from scratch. This can't be undone.",
+  "@dashDeleteBody": {
+    "description": "Dialog body",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dashCancel": "Cancel",
+  "@dashCancel": {
+    "description": "Generic cancel button"
+  },
+  "dashDeleteForever": "Delete Forever",
+  "@dashDeleteForever": {
+    "description": "Dialog confirm button"
+  },
+  "dashDeleteFailed": "Delete failed: {msg}",
+  "@dashDeleteFailed": {
+    "description": "Snackbar after a failed delete",
+    "placeholders": {
+      "msg": {
+        "type": "String"
+      }
+    }
+  },
+  "dashThisProperty": "this property",
+  "@dashThisProperty": {
+    "description": "Fallback name of a property without a name"
+  },
+  "dashProperty": "Property",
+  "@dashProperty": {
+    "description": "Fallback title of a property without a name"
+  },
+  "dashReservations": "Reservations",
+  "@dashReservations": {
+    "description": "Reservations dialog title"
+  },
+  "dashReservationsSoon": "Reservations calendar coming soon.",
+  "@dashReservationsSoon": {
+    "description": "Reservations dialog text"
+  },
+  "dashClose": "Close",
+  "@dashClose": {
+    "description": "Generic close button"
+  },
+  "homeGreetMorning": "Good morning",
+  "@homeGreetMorning": {
+    "description": "Home greeting before noon; the host's first name follows"
+  },
+  "homeGreetAfternoon": "Good afternoon",
+  "@homeGreetAfternoon": {
+    "description": "Home greeting from noon to 7 pm"
+  },
+  "homeGreetNight": "Good evening",
+  "@homeGreetNight": {
+    "description": "Home greeting from 7 pm to 5 am"
+  },
+  "homeSumUrgent": "{count} urgent",
+  "@homeSumUrgent": {
+    "description": "Home summary line: emergencies",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeSumNeeds": "{count, plural, =1{1 needs you} other{{count} need you}}",
+  "@homeSumNeeds": {
+    "description": "Home summary line: chats waiting for the host",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeSumStays": "{count, plural, =1{1 home with guests} other{{count} homes with guests}}",
+  "@homeSumStays": {
+    "description": "Home summary line: homes with a running stay",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeSumCalm": "All quiet.",
+  "@homeSumCalm": {
+    "description": "Home summary line when nothing is going on"
+  },
+  "homeMonthValue": "{count, plural, =1{This month Sebastian answered 1 message and saved you {hours} h} other{This month Sebastian answered {count} messages and saved you {hours} h}}",
+  "@homeMonthValue": {
+    "description": "Home: what Sebastian did this month",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAttention": "Attention",
+  "@homeAttention": {
+    "description": "Home: heading over the chats that need the host"
+  },
+  "homeYourHomes": "Your properties",
+  "@homeYourHomes": {
+    "description": "Home: heading over the home cards"
+  },
+  "homeAddProperty": "Add property",
+  "@homeAddProperty": {
+    "description": "Home: tile that adds a home"
+  },
+  "homeAddPropertyPlus": "+ Add property",
+  "@homeAddPropertyPlus": {
+    "description": "Home: link that adds a home (phone)"
+  },
+  "homeAddPropertyHint": "Connect your Airbnb listing",
+  "@homeAddPropertyHint": {
+    "description": "Home: add tile, second line"
+  },
+  "homeTagUrgent": "Urgent",
+  "@homeTagUrgent": {
+    "description": "State tag: emergency"
+  },
+  "homeTagNeeds": "Needs you",
+  "@homeTagNeeds": {
+    "description": "State tag: the chat needs the host"
+  },
+  "homeTagAutopilot": "Autopilot",
+  "@homeTagAutopilot": {
+    "description": "State tag: Sebastian is looking after a running stay"
+  },
+  "homeTagAnswering": "You're answering",
+  "@homeTagAnswering": {
+    "description": "State tag: the host has taken over the chat"
+  },
+  "homeTagLink": "Check the link",
+  "@homeTagLink": {
+    "description": "State tag: the Airbnb listing link could not be read"
+  },
+  "homeChatCount": "{count, plural, =1{1 chat} other{{count} chats}}",
+  "@homeChatCount": {
+    "description": "Home card: number of active chats",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeView": "View",
+  "@homeView": {
+    "description": "Button: open an urgent chat"
+  },
+  "homeViewNamed": "View the chat with {name}",
+  "@homeViewNamed": {
+    "description": "Accessibility label of View",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeReply": "Reply",
+  "@homeReply": {
+    "description": "Button: open a chat that needs the host"
+  },
+  "homeReplyNamed": "Reply to {name}",
+  "@homeReplyNamed": {
+    "description": "Accessibility label of Reply",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeOpen": "Open",
+  "@homeOpen": {
+    "description": "Home card: open the home"
+  },
+  "homeOpenNamed": "Open {name}",
+  "@homeOpenNamed": {
+    "description": "Accessibility label of Open",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeOpenChat": "Open the chat with {name}",
+  "@homeOpenChat": {
+    "description": "Accessibility label of the guest chip",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeGuestLink": "Guest link",
+  "@homeGuestLink": {
+    "description": "Button: create a guest link"
+  },
+  "homePhoto": "Photo",
+  "@homePhoto": {
+    "description": "Preview of a guest message that is a photo"
+  },
+  "homeVoice": "Voice message",
+  "@homeVoice": {
+    "description": "Preview of a guest message that is a voice note"
+  },
+  "homeNamesAnd": "{first} and {last}",
+  "@homeNamesAnd": {
+    "description": "Joins guest names; {first} may already be a comma list",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineSaid": "{name} wrote: {message}",
+  "@homeLineSaid": {
+    "description": "Home card line: emergency with a text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLinePhoto": "{name} sent a photo",
+  "@homeLinePhoto": {
+    "description": "Home card line: emergency, last message is a photo",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineVoice": "{name} sent a voice message",
+  "@homeLineVoice": {
+    "description": "Home card line: emergency, last message is a voice note",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineUrgent": "{name} needs you now",
+  "@homeLineUrgent": {
+    "description": "Home card line: emergency, message unknown",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineWaiting": "{name} is waiting for your reply",
+  "@homeLineWaiting": {
+    "description": "Home card line: chat needs the host",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineWriting": "Sebastian is answering {name}",
+  "@homeLineWriting": {
+    "description": "Home card line: Sebastian is active",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineAnswering": "You're answering {name}",
+  "@homeLineAnswering": {
+    "description": "Home card line: host has taken over",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineInStay": "{count, plural, =1{Guest: {names} · {dates}} other{Guests: {names} · {dates}}}",
+  "@homeLineInStay": {
+    "description": "Home card line: running stay",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      },
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineUpcoming": "Next stay: {name} · {dates}",
+  "@homeLineUpcoming": {
+    "description": "Home card line: next confirmed stay",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineWroteAt": "{name} wrote {when}",
+  "@homeLineWroteAt": {
+    "description": "Home card line: guest without dates wrote",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineWroteNoTime": "{name} wrote",
+  "@homeLineWroteNoTime": {
+    "description": "Home card line: guest wrote, time unknown",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineUnused": "{name} hasn't written yet",
+  "@homeLineUnused": {
+    "description": "Home card line: link sent, no message yet",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineEnded": "{name}'s stay ended",
+  "@homeLineEnded": {
+    "description": "Home card and bell: the stay is over",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineNoGuests": "No guests right now",
+  "@homeLineNoGuests": {
+    "description": "Home card line: no active chat"
+  },
+  "homeLineTraining": "Sebastian is training…",
+  "@homeLineTraining": {
+    "description": "Home card line: training is running"
+  },
+  "homeLineStalled": "Training stopped",
+  "@homeLineStalled": {
+    "description": "Home card and bell: training stopped or stalled"
+  },
+  "homeLineError": "Training failed",
+  "@homeLineError": {
+    "description": "Home card and bell: training failed"
+  },
+  "homeLineConflict": "Some details don't match",
+  "@homeLineConflict": {
+    "description": "Home card and bell: conflicts to resolve"
+  },
+  "homeLineLink": "We couldn't read your listing",
+  "@homeLineLink": {
+    "description": "Home card and bell: Airbnb link unreadable"
+  },
+  "homeLineOther": "Setup isn't finished",
+  "@homeLineOther": {
+    "description": "Home card line: any other unfinished state"
+  },
+  "homeContinue": "Continue training",
+  "@homeContinue": {
+    "description": "Button: resume a stopped training"
+  },
+  "homeRetry": "Retry",
+  "@homeRetry": {
+    "description": "Button: retry a failed training"
+  },
+  "homeReview": "Review",
+  "@homeReview": {
+    "description": "Button: review conflicts or the listing link"
+  },
+  "homeTipTitle": "STEP 0",
+  "@homeTipTitle": {
+    "description": "Walkthrough tip on Home: title"
+  },
+  "homeTipBody": "Two shortcuts: “{link}” connects your guest and “{open}” shows the training. Tap either one to continue.",
+  "@homeTipBody": {
+    "description": "Walkthrough tip on Home; {link} and {open} are the two button labels",
+    "placeholders": {
+      "link": {
+        "type": "String"
+      },
+      "open": {
+        "type": "String"
+      }
+    }
+  },
+  "bellTitle": "Notifications",
+  "@bellTitle": {
+    "description": "Bell panel title and button"
+  },
+  "bellWithDot": "Notifications: something needs you",
+  "@bellWithDot": {
+    "description": "Bell button when the dot is on"
+  },
+  "bellSubtitle": "What needs you right now",
+  "@bellSubtitle": {
+    "description": "Bell panel: quiet line under the title"
+  },
+  "bellEmpty": "All quiet. Nothing pending.",
+  "@bellEmpty": {
+    "description": "Bell panel: empty state"
+  },
+  "bellChats": "Chats",
+  "@bellChats": {
+    "description": "Bell panel: group of chats"
+  },
+  "bellHomes": "Properties",
+  "@bellHomes": {
+    "description": "Bell panel: group of homes"
+  },
+  "bellNoLink": "No guest link yet",
+  "@bellNoLink": {
+    "description": "Bell panel: trained home without a guest link"
+  },
+  "bellEndedArchived": "{name}'s stay ended · chat archived",
+  "@bellEndedArchived": {
+    "description": "Bell panel: stay over, chat already archived",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bellArchive": "Archive",
+  "@bellArchive": {
+    "description": "Bell panel: archive an ended chat"
+  },
+  "bellArchiveFailed": "We couldn't archive it. Try again.",
+  "@bellArchiveFailed": {
+    "description": "Bell panel: archive request failed"
   }
 }

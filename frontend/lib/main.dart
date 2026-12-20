@@ -6,7 +6,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'l10n/app_localizations.dart';
 import 'screens/auth_screen.dart';
-import 'screens/dashboard_screen.dart';
+import 'screens/app_shell.dart';
 import 'screens/add_property_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/chat_live_screen.dart';
@@ -132,7 +132,7 @@ Future<void> main() async {
     await localeController.load(guest: launchUri.path == '/chat');
   } catch (e, st) {
     // ignore: avoid_print
-    print('Alfred failed to start: $e\n$st');
+    print('Larium failed to start: $e\n$st');
     runApp(_BootFailureApp(error: e));
     return;
   }
@@ -171,7 +171,7 @@ class _BootFailureApp extends StatelessWidget {
                 const Text('🤖', style: TextStyle(fontSize: 40)),
                 const SizedBox(height: 16),
                 const Text(
-                  "Alfred couldn't start",
+                  "Larium couldn't start",
                   style: TextStyle(
                       color: AppTheme.onHeroArt,
                       fontSize: 18,
@@ -321,7 +321,7 @@ class _IngestorAppState extends State<IngestorApp> {
 
     final session = Supabase.instance.client.auth.currentSession;
     if (session != null) {
-      return _app(const DashboardScreen());
+      return _app(const AppShell());
     }
     return _app(const AuthScreen());
   }
@@ -334,7 +334,7 @@ class _IngestorAppState extends State<IngestorApp> {
       builder: (context, _) {
         return MaterialApp(
           navigatorKey: _navigatorKey,
-          title: 'Alfred',
+          title: 'Larium',
           locale: localeController.locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -344,7 +344,7 @@ class _IngestorAppState extends State<IngestorApp> {
           home: _AuthWatcher(child: home),
           routes: {
             '/auth': (_) => const AuthScreen(),
-            '/dashboard': (_) => const DashboardScreen(),
+            '/dashboard': (_) => const AppShell(),
             '/add-property': (_) => const AddPropertyScreen(),
           },
           builder: (context, child) {

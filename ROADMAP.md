@@ -44,7 +44,7 @@ B9).** Measured over 4 consecutive weeks after onboarding:
 built for more languages later (DE/IT/NL/PT) · brand restyle + PWA + full UX audit **before**
 launch · agent may deploy fixes to prod **only after the founder's explicit approval**, with no
 manual deploy work for the founder · GDPR applies (EU business) plus Mexico's LFPDPPP.
-**Name decided 2026-12-07:** **Larium** (platform) + **James** (in-product butler, replaces Alfred); see `_Context/NAME_SCREENING_LARIUM_2026-12-07.md`. **Still open:** domain · trademark attorney check · pricing
+**Name decided 2026-12-07:** **Larium** (platform) + **James** (in-product butler, replaces Alfred); see `_Context/NAME_SCREENING_LARIUM_2026-12-07.md`. **Butler renamed 2026-12-20: Sebastian / Sebastián** (James is misread in Spanish; Albert, Bruno and others clash with AI assistants); read "James" below that way. **Still open:** domain · trademark attorney check · pricing
 (D3) · billing path (D8). The always-on agentic OS is split out as its own January project.
 
 **Key rule for the build phase:** every screen is touched **once**: string extraction (i18n),

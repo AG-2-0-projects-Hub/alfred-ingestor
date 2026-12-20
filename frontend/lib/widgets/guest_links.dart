@@ -40,7 +40,7 @@ String? whatsappLinkFor(String bookingId) {
   // wa.me wants E.164 digits only — no '+', spaces or punctuation.
   final number = raw.replaceAll(RegExp(r'\D'), '');
   if (number.isEmpty) return null;
-  final text = Uri.encodeComponent('Hola Alfred, mi reserva es $bookingId');
+  final text = Uri.encodeComponent('Hola Sebastián, mi reserva es $bookingId');
   return 'https://wa.me/$number?text=$text';
 }
 
@@ -103,7 +103,7 @@ class GuestLinks extends StatefulWidget {
   });
 
   static const line =
-      'Send your guest one of these. Alfred answers on whichever they use.';
+      'Send your guest one of these. Sebastian answers on whichever they use.';
 
   @override
   State<GuestLinks> createState() => _GuestLinksState();

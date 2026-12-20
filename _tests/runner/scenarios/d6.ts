@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP, DASHBOARD } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openSettingsDialog, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // D6 — dashboard-settings-menu-01
@@ -31,8 +31,7 @@ export async function runD6(): Promise<ScenarioResult> {
     notes.push('logged in');
 
     const vp = page.viewportSize() ?? VP;
-    await page.mouse.click(vp.width * DASHBOARD.settingsIconX, vp.height * DASHBOARD.settingsIconY);
-    await page.waitForTimeout(1_200);
+    await openSettingsDialog(page); // a row of the Profile tab (R0 shell)
 
     const menuShot = await page.screenshot({ fullPage: true });
     artifacts.menuScreenshot = menuShot.toString('base64');

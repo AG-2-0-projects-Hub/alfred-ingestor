@@ -52,6 +52,8 @@ import { runT6 } from './scenarios/t6.ts';
 import { runA10 } from './scenarios/a10.ts';
 import { runI1 } from './scenarios/i1.ts';
 import { runI2 } from './scenarios/i2.ts';
+import { runR0 } from './scenarios/r0.ts';
+import { runR1 } from './scenarios/r1.ts';
 
 export type ScenarioResult = {
   id: string;
@@ -210,6 +212,10 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runQ1,
     // Layer 2 — landing waitlist form (static page + Supabase function, staging)
     runL1,
+    // Layer 2 — app frame (R0): tabs, bar/sidebar, Reply vs + New link, back button, Profile rows, Spanish
+    runR0,
+    // Layer 2 — Home and the bell (R1): attention rows, home cards, ended stays, Archive, en + es
+    runR1,
   ];
 }
 

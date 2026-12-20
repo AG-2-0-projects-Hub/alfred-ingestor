@@ -11,13 +11,13 @@ const _factRotateInterval = Duration(seconds: 8);
 // Now runs (can take 1-3+ minutes for a multi-file property) so the wait
 // reads as "Alfred is working" rather than a frozen screen.
 const List<String> trainingWaitFacts = [
-  "Superhost status rewards fast, reliable guest replies — Alfred answers in seconds, any time of day, so a quick response never depends on you being awake.",
-  "The questions guests ask most are the ones hosts forget to mention — WiFi password, check-in steps, parking. Alfred pulls these straight from what you upload.",
-  "Alfred reads photos, not just text — it inspects your listing and uploaded photos to describe rooms and amenities more accurately.",
-  "When your Airbnb listing and your own documents disagree, Alfred flags the conflict instead of guessing. You decide which version is right.",
-  "Once trained, Alfred is ready on WhatsApp, Telegram, and web chat — no retraining per channel.",
-  "If a guest asks something Alfred can't confidently answer, it escalates straight to you instead of making something up.",
-  "Voice notes count as training too — a quick note about a quirky lock or a temperamental AC unit becomes part of what Alfred knows.",
+  "Superhost status rewards fast, reliable guest replies — Sebastian answers in seconds, any time of day, so a quick response never depends on you being awake.",
+  "The questions guests ask most are the ones hosts forget to mention — WiFi password, check-in steps, parking. Sebastian pulls these straight from what you upload.",
+  "Sebastian reads photos, not just text — it inspects your listing and uploaded photos to describe rooms and amenities more accurately.",
+  "When your Airbnb listing and your own documents disagree, Sebastian flags the conflict instead of guessing. You decide which version is right.",
+  "Once trained, Sebastian is ready on WhatsApp, Telegram, and web chat — no retraining per channel.",
+  "If a guest asks something Sebastian can't confidently answer, it escalates straight to you instead of making something up.",
+  "Voice notes count as training too — a quick note about a quirky lock or a temperamental AC unit becomes part of what Sebastian knows.",
   "The more documents and photos you upload now, the fewer late-night \"how does the AC work?\" messages later.",
 ];
 
@@ -39,7 +39,7 @@ class TrainingWaitDialog extends StatefulWidget {
   const TrainingWaitDialog({
     super.key,
     this.onRunInBackground,
-    this.headline = 'Alfred is learning your property',
+    this.headline = 'Sebastian is learning your property',
     this.subtext = 'This can take a couple of minutes for larger properties.',
   });
 
@@ -174,7 +174,7 @@ class _TrainingWaitDialogState extends State<TrainingWaitDialog> {
 
 // Route-based push/pop for this dialog (2026-09-17) -- a plain
 // Navigator.pop() closes whatever route is currently on top, which stopped
-// being safe once dashboard_screen.dart can independently push its own
+// being safe once dashboard_data.dart can independently push its own
 // result dialog (training_result_dialogs.dart) on the same root navigator
 // while this one is still open: a screen closing "its" wait dialog via a
 // blind pop() could actually close the dashboard's dialog instead, stranding

@@ -110,7 +110,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### A4. Host logout clears session
 - **id:** auth-logout-01
-- **touches:** `frontend/lib/screens/auth_screen.dart`, `frontend/lib/screens/dashboard_screen.dart`
+- **touches:** `frontend/lib/screens/auth_screen.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`
 - **layer:** 2
 - **setup:** logged-in host on dashboard
 - **action:** click logout
@@ -352,7 +352,8 @@ unautomated ones manually before a `staging → main` merge.
   - `backend/routers/properties.py`
   - `backend/routers/ingest.py`
   - `backend/services/supabase_client.py`
-  - `frontend/lib/screens/dashboard_screen.dart`
+  - `frontend/lib/state/dashboard_data.dart`
+  - `frontend/lib/screens/app_shell.dart`
   - migration `fix_unique_airbnb_url_ignore_soft_deleted`
 - **layer:** 1
 - **runs_on:** [smart, full]
@@ -430,7 +431,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### B16. Trained popup fires after a clean link-retry, even if realtime drops the event
 - **id:** dashboard-completion-popup-01
-- **touches:** `frontend/lib/screens/dashboard_screen.dart`, `frontend/lib/widgets/training_wait_dialog.dart`
+- **touches:** `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/widgets/training_wait_dialog.dart`
 - **layer:** 2
 - **setup:** isolated QA property, DB-driven `scrape_retry` transition (needs-attention -> retrying -> resolved) with the status label held constant throughout (the common case: no re-merge needed)
 - **action:** none from the host beyond waiting — this exercises the dashboard's own background completion detection, not a user click
@@ -440,7 +441,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### B17. Founder walkthrough: fix a broken link end-to-end, both outcomes
 - **id:** scrape-retry-e2e-01
-- **touches:** `frontend/lib/widgets/property_detail_drawer.dart`, `frontend/lib/screens/dashboard_screen.dart`, `frontend/lib/widgets/training_result_dialogs.dart`
+- **touches:** `frontend/lib/widgets/property_detail_drawer.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/widgets/training_result_dialogs.dart`
 - **layer:** 4 (manual)
 - **setup:** a real property flagged "Needs Attention" (DB-set `scrape_retry` give-up shape)
 - **action:** dashboard card "Needs Attention" → click Settings → click the warning icon next to the Airbnb URL → paste a working link → Retry → wait
@@ -710,7 +711,8 @@ unautomated ones manually before a `staging → main` merge.
 ### D1. New guest message bumps conversation to top
 - **id:** dash-bump-01
 - **touches:**
-  - `frontend/lib/screens/dashboard_screen.dart`
+  - `frontend/lib/state/dashboard_data.dart`
+  - `frontend/lib/screens/app_shell.dart`
   - `frontend/lib/widgets/property_expanded_view.dart`
   - `frontend/lib/widgets/conversation_pill.dart`
 - **layer:** 2
@@ -739,7 +741,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### D4. Stream-drop safety-net timer catches missed update
 - **id:** dash-streamdrop-01
-- **touches:** `frontend/lib/widgets/property_expanded_view.dart`, `frontend/lib/screens/dashboard_screen.dart`
+- **touches:** `frontend/lib/widgets/property_expanded_view.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`
 - **layer:** 2
 - **setup:** host on dashboard. Simulate Supabase realtime stream drop (e.g., close websocket via DevTools).
 - **action:** seed an update via Supabase MCP that would normally arrive via stream
@@ -748,7 +750,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### D5. Soft-deleted property drops off an open dashboard live
 - **id:** dash-delete-drop-01
-- **touches:** `frontend/lib/screens/dashboard_screen.dart`
+- **touches:** `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`
 - **layer:** 2
 - **setup:** host has the dashboard open showing property X; a second session/tab is available
 - **action:** soft-delete property X from the second session (or via `/api/property/{X}/soft-delete`)
@@ -756,12 +758,12 @@ unautomated ones manually before a `staging → main` merge.
 - **last_tested:** 2026-07-01 (manual by user — PASS)
 - **status:** passing
 
-### D6. Top-bar Settings menu holds the walkthrough replay toggle
+### D6. Settings dialog (Profile tab) holds the walkthrough replay toggle
 - **id:** dashboard-settings-menu-01
-- **touches:** `frontend/lib/screens/dashboard_screen.dart`, `frontend/lib/widgets/host_settings_dialog.dart`, `frontend/lib/widgets/property_detail_drawer.dart`, `frontend/lib/utils/walkthrough_prefs.dart`
+- **touches:** `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/widgets/host_settings_dialog.dart`, `frontend/lib/widgets/property_detail_drawer.dart`, `frontend/lib/utils/walkthrough_prefs.dart`
 - **layer:** 2 — `_tests/runner/scenarios/d6.ts`
 - **setup:** host logged in on the dashboard (any account state)
-- **action:** click the top-bar "Settings" gear icon (between Profile and the "?" host-guide icon); click the "+ Show walkthrough again" switch
+- **action:** open the Profile tab and click its "Settings" row (R0; it was the top-bar gear before); click the "+ Show walkthrough again" switch
 - **host_expected:** a dialog titled "Settings" opens with the "+ Show walkthrough again" row and a Close button — not a property drawer (no Overview/Files/Knowledge tabs, no Delete Property). The toggle actually flips when clicked. Moved here 2026-09-19 from inside each property's own drawer, since it always acted account-wide.
 - **last_tested:** 2026-09-19 — PASS
 - **status:** passing
@@ -789,7 +791,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### D9. x on a Processing card cancels the run and soft-deletes the property
 - **id:** dashboard-delete-processing-01
-- **touches:** `frontend/lib/widgets/property_card.dart`, `frontend/lib/screens/dashboard_screen.dart`, `backend/services/supabase_client.py`
+- **touches:** `frontend/lib/widgets/property_card.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `backend/services/supabase_client.py`
 - **layer:** 2 — `_tests/runner/scenarios/d9.ts`
 - **setup:** a property actually in a Processing status (Ingesting/Training/Merging) on the dashboard
 - **action:** tap the x next to "Processing…", confirm "Delete Forever" on the resulting dialog
@@ -800,7 +802,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### D10. The guest who needs the host is tappable on the card; a failed load never reads as empty
 - **id:** dash-needs-you-01
-- **touches:** `frontend/lib/widgets/property_card.dart`, `frontend/lib/screens/dashboard_screen.dart`
+- **touches:** `frontend/lib/widgets/property_card.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`
 - **layer:** 2 — `_tests/runner/scenarios/d10.ts` (dashboard tables faked in the browser)
 - **setup:** host signed in
 - **action:** load with the property query failing, then "Try again"; show chats needing the host at 1280 and 400 wide, on a Ready and an error property, arriving and resolving while open; fail a later refresh; load a really empty account
@@ -814,7 +816,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### E1. Host with multiple properties sees scoped conversation lists
 - **id:** multi-scope-01
-- **touches:** `frontend/lib/screens/dashboard_screen.dart`, `frontend/lib/widgets/property_card.dart`
+- **touches:** `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/widgets/property_card.dart`
 - **layer:** 2
 - **setup:** host owns properties X, Y, Z (3 properties seeded via MCP), each with their own conversations
 - **action:** expand X, then Y, then Z
@@ -1093,7 +1095,8 @@ mobile breakpoints so the web/desktop layout is unchanged.
 ### K1. Mobile host UI: cards, account menu, and host chat are usable on a phone
 - **id:** mobile-host-layout-01
 - **touches:**
-  - `frontend/lib/screens/dashboard_screen.dart`
+  - `frontend/lib/state/dashboard_data.dart`
+  - `frontend/lib/screens/app_shell.dart`
   - `frontend/lib/widgets/chat_live_dialog.dart`
   - `frontend/lib/widgets/property_card.dart`
 - **layer:** 4
@@ -1557,7 +1560,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 
 ### P15. Phone alerts (web push): the Profile switch, the push worker, one alert per device, sign-out
 - **id:** web-push-01
-- **touches:** `frontend/web/push_sw.js`, `frontend/web/manifest.json`, `frontend/web/icons/`, `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/screens/dashboard_screen.dart`, `frontend/lib/screens/reset_password_screen.dart`, `frontend/lib/widgets/inactivity_wrapper.dart`, `frontend/lib/main.dart`, `backend/routers/push.py`, `backend/services/push_client.py`
+- **touches:** `frontend/web/push_sw.js`, `frontend/web/manifest.json`, `frontend/web/icons/`, `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/screens/reset_password_screen.dart`, `frontend/lib/widgets/inactivity_wrapper.dart`, `frontend/lib/main.dart`, `backend/routers/push.py`, `backend/services/push_client.py`
 - **layer:** 2 (Playwright — `_tests/runner/scenarios/p15.ts`; only `pushManager.subscribe`/`getSubscription` are stubbed, headless Chromium has no push service; pushes reach the real worker over CDP)
 - **setup:** QA host signed in, notifications granted
 - **action:** switch on → "Send a test alert" → off → on with the real backend answering `test_sent: false` → retry → deliver pushes (normal, same guest again, broken payload) and tap one → an escalation arrives on the open dashboard with phone alerts off, then on → blocked tab → unsupported tab → app start by the same host, then with another host's subscription on this browser → turn on again → Logout → sign in over another host's subscription
@@ -1582,8 +1585,8 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **action:** (Brave, en, desktop dark) switch on → note → Copy address → fix the "setting" (subscribe accepts) → switch on again; (no `navigator.brave`) switch on; (both, phone width light) switch on; (Brave, es-MX) switch on → Copiar dirección
 - **host_expected:** Brave: "Brave is blocking alerts on this device. To fix it:" + 3 steps (open brave://settings/privacy, turn on "Use Google services for push messaging", fully close and reopen Brave), never "Check your connection"; switch off but usable; the server gets no `/subscribe`; Copy puts `brave://settings/privacy` on the clipboard and reads "Copied"; after the setting is fixed the same switch turns it on. Other browser: "This browser couldn't turn on alerts. Try again, or use another browser, such as Chrome or Edge." (no Brave text, no connection blame). Spanish: same note with "notificaciones", Brave's own label "Utiliza los servicios de Google para la mensajería push", "Copiar dirección" → "Copiado". Section reads "Alerts on this device" / "Notificaciones en este dispositivo", never "Phone alerts"
 - **not covered:** a real Brave (hand test: Brave on a PC with its setting off, then on); real push delivery (P15/H2)
-- **last_tested:** 2026-12-18 — PASS (108 s) on a LOCAL release build (`lib/local-serve.ts`) before any push.
-- **status:** pending (not yet run on deployed staging)
+- **last_tested:** 2026-12-18 — PASS (108 s, 17 checks) on deployed staging, commit `83bcc82`; P15 rerun there too, PASS.
+- **status:** passing
 
 ---
 
@@ -1591,7 +1594,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 
 ### Q1. "Welcome to Alfred" modal shows once, on a genuinely empty dashboard
 - **id:** welcome-modal-first-login-01
-- **touches:** `frontend/lib/widgets/welcome_walkthrough_dialog.dart`, `frontend/lib/screens/dashboard_screen.dart` (`_maybeShowWelcomeModal`, `_markWelcomeModalSeen`), `host_profiles.welcome_modal_seen`
+- **touches:** `frontend/lib/widgets/welcome_walkthrough_dialog.dart`, `frontend/lib/state/dashboard_data.dart` (`_maybeShowWelcomeModal`, `_markWelcomeModalSeen`), `host_profiles.welcome_modal_seen`
 - **layer:** 2 (Playwright — `_tests/runner/scenarios/q1.ts`)
 - **setup:** a host account with zero active properties and `welcome_modal_seen = false`
 - **action:** load the dashboard; tap "Maybe later"; reload
@@ -1629,24 +1632,25 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 
 ### T2. Guest states on the dashboard: colours, Alfred-active glow, Daylight, and a steady chat order
 - **id:** guest-states-01
-- **touches:** `frontend/lib/utils/guest_state.dart`, `frontend/lib/widgets/conversation_pill.dart`, `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/property_expanded_view.dart`, `frontend/lib/widgets/alfred_writing.dart`, `frontend/lib/screens/dashboard_screen.dart`, `frontend/lib/theme/app_theme.dart`
+- **touches:** `frontend/lib/utils/guest_state.dart`, `frontend/lib/widgets/conversation_pill.dart`, `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/property_expanded_view.dart`, `frontend/lib/widgets/alfred_writing.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/theme/app_theme.dart`
 - **layer:** 2 (Playwright — `_tests/runner/scenarios/t2.ts`; colours read from rendered pixels; dashboard tables faked in the browser, plus one live leg with a throwaway guest on staging)
 - **setup:** QA host; faked rows for emergency / needs-you / Alfred-active / in-stay / messaged / quiet, and one property with three chats of the same colour
 - **action:** open the dashboard dark and light; wait out the 30 s Alfred-active window; flip a stay into Daylight in place; poll several times with the conversation rows delivered in a different order each time; live leg: a real guest message turns a pill purple, then back to its stay colour
 - **host_expected:** each state shows its own colour and glow on the pill and card (red > amber > green > messaged > neutral); the Alfred-active glow and dots show only while the guest waits and fall back to the stay colour after ~30 s; purple does not move a chat in the list; chats sort by colour group, then newest message first, then booking id, and stay in that order across every poll and click; Daylight flips in place with no reload
 - **b3c addition (2026-12-09):** muted text on the dashboard reads at 4.5:1 or better in each theme and after the in-place flip, so a random background draw can neither hide a state colour nor wash out the small text
 - **not covered:** how it looks (founder's eyes), a real phone, a stay crossing a time-zone change
-- **status:** passing on staging 2026-12-09 (`14d7057`)
+- **status:** passing on staging 2026-12-09 (`14d7057`); R0 (2026-12-18): passes on the local release build (212 s) after two adjustments, the theme switch is now flipped from the Profile tab and the writing-dots check runs right after the first read; pending on deployed staging
 
 ### T3. One gold action at a time, and the "New guest link" menu
 - **id:** gold-ladder-01
-- **touches:** `frontend/lib/utils/guest_state.dart`, `frontend/lib/utils/property_phase.dart`, `frontend/lib/screens/dashboard_screen.dart`, `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/property_expanded_view.dart`
+- **touches:** `frontend/lib/utils/guest_state.dart`, `frontend/lib/utils/property_phase.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/property_expanded_view.dart`
 - **layer:** 2 (Playwright — `_tests/runner/scenarios/t3.ts`; tables faked in the browser, colours read from pixels)
 - **setup:** QA host; faked properties covering calm / needs-you / conflicts / stalled / ingest error / only-processing / single property
-- **action:** open the dashboard in each situation at desktop and phone width; open the "New guest link" button
-- **host_expected:** a calm dashboard (no guest needs you, no setup step waiting) shows the "New guest link" button in gold; when a guest needs the host nothing else is gold; conflicts / stalled / error put the gold on that property's own action; only-processing leaves Add Property gold; with one property the button opens the form directly, with several it opens a menu of properties; the button is full-width on a phone
+- **action:** open Home in each situation at desktop and phone width; open "+ New link"
+- **host_expected:** (R0 frame, 2026-12-18) a calm dashboard shows a gold "+ New link" (sidebar button at 1440, raised centre button on the phone bar) and opens a list "New link for…"; when a guest needs the host the phone centre button reads Reply (gold) and there is no "+ New link" on the bar, the sidebar keeps it; a setup step waiting keeps "+ New link" gold and the card's own action plain; only-processing leaves no gold and the disabled button gives a "Still training" reason; with one home the button opens the form directly, with several it opens a list of homes
+- **r0 rewrite (2026-12-18):** the Add Property tile and the "New guest link" button no longer exist on Home; this scenario now checks the new gold rules (A calm, B needs host, C setup waits, D only processing, E one home, F desktop sidebar)
 - **not covered:** how it looks (founder's eyes), a real phone
-- **status:** passing on staging 2026-12-09 (`4eca3a3`, 115 s)
+- **status:** rewritten for R0; passing on the local release build 2026-12-18 (139 s); pending on deployed staging (was passing on staging 2026-12-09, `4eca3a3`, for the old layout)
 
 ### T4. Guest Links: one Copy per channel, a fallback when the browser blocks copying
 - **id:** guest-links-01
@@ -1704,7 +1708,7 @@ rows, and the guide.html screenshot row (still open as a QUEUE item).
 
 ### R2. Exactly one correct completion popup, whichever flow finished
 - **id:** ingest-completion-popups-01
-- **touches:** `frontend/lib/screens/add_property_screen.dart`, `frontend/lib/screens/edit_property_screen.dart`, `frontend/lib/screens/dashboard_screen.dart` (`_checkTrainingCompletion`, `_refreshAndCheck`, `_activeAddPropertyId`), `frontend/lib/widgets/training_wait_dialog.dart`, `frontend/lib/widgets/training_result_dialogs.dart`, `frontend/lib/widgets/property_detail_drawer.dart`
+- **touches:** `frontend/lib/screens/add_property_screen.dart`, `frontend/lib/screens/edit_property_screen.dart`, `frontend/lib/state/dashboard_data.dart` (`_checkTrainingCompletion`, `_refreshAndCheck`, `_activeAddPropertyId`), `frontend/lib/widgets/training_wait_dialog.dart`, `frontend/lib/widgets/training_result_dialogs.dart`, `frontend/lib/widgets/property_detail_drawer.dart`
 - **layer:** 2/4
 - **assertions:** a real first Train Now, clean and conflicting: the wait dialog closes on its own into the right popup (trained / conflicts-found) with no refresh or "Continue in background"; never two stacked popups; the host never sees raw `Merged`/`Ingested` (reads "Trained"/"Processing"); the conflicts popup's Resolve goes straight to Edit Property, shows the property name + a count pill, and Add Property auto-scrolls to the conflicts; the trained popup fires immediately after resolving; retrain / resolve / fix-link / Resume Training finish with the popup even after the host navigated away, and Resume Training shows the wait dialog; Edit Property's Conflict banner has no dead Resolve button.
 - **status:** partial — **B16** (clean link-retry popup) passes (2026-10-01); the stacked-popup and wait-dialog fixes were founder-reproduced and re-tested live during 2026-09-15..21, but no row records one clean end-to-end pass of every case on deployed staging.
@@ -1755,7 +1759,7 @@ rows, and the guide.html screenshot row (still open as a QUEUE item).
 
 ### R9. User-mode view and the post-training walkthrough
 - **id:** walkthrough-user-mode-01
-- **touches:** `frontend/lib/screens/dashboard_screen.dart` (`_showStep0Hint`), `frontend/lib/widgets/property_detail_drawer.dart`, `frontend/lib/widgets/generate_guest_link_dialog.dart`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/utils/walkthrough_prefs.dart`, `frontend/lib/widgets/host_settings_dialog.dart`, `host_profiles.is_dev`
+- **touches:** `frontend/lib/state/dashboard_data.dart` (`_showStep0Hint`), `frontend/lib/widgets/property_detail_drawer.dart`, `frontend/lib/widgets/generate_guest_link_dialog.dart`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/utils/walkthrough_prefs.dart`, `frontend/lib/widgets/host_settings_dialog.dart`, `host_profiles.is_dev`
 - **layer:** 2/4 (**D6** automates the toggle + `flutter.*` flags)
 - **assertions:** `is_dev` gates Master JSON / manual Ingest+Merge / the Files tab; the Step 0 hint shows on exactly one Ready card; the drawer's 5-step panel docks once; the guest-link + host-chat sequence runs its local-only escalation demo and requires Send before Mark Resolved; Back/Next on steps 6–7 leave consistent state; the account-wide seen flags stop a second trained property re-showing it; the replay toggle resets both flags.
 - **status:** partial — Parts A/B/C and the replay toggle were live-verified via Playwright 2026-09-10; the Step 0 first-card fix (09-19) and steps 6–7 Back/Next (09-21) were never re-verified on deployed staging; **D6** (repaired 2026-10-01) covers the toggle only.
@@ -1793,6 +1797,30 @@ rows, and the guide.html screenshot row (still open as a QUEUE item).
 - **db_expected:** nothing written before login; after login `ui_locale` = the pick, also when a different choice was saved
 - **last_tested:** 2026-12-17 — PASS on deployed staging (`ab7cf99`, backend `00067-q5q`)
 - **status:** passing
+
+## App frame (R0)
+
+### S1. The host app's frame: four tabs, a bottom bar or a sidebar, nothing lost
+- **id:** shell-01
+- **touches:** `frontend/lib/screens/app_shell.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/tabs/`, `frontend/lib/widgets/shell_nav.dart`, `frontend/lib/widgets/shell_glass.dart`, `frontend/lib/widgets/aurora_background.dart`, `frontend/lib/widgets/chat_row.dart`, `frontend/lib/utils/property_phase.dart`, `frontend/lib/utils/guest_state.dart`, `frontend/lib/main.dart`
+- **layer:** 2 (Playwright — `_tests/runner/scenarios/r0.ts`; properties, guests and conversations invented in the browser, no staging data written)
+- **setup:** QA host signed in; the scenario sets the QA host's `ui_locale` to `es` for the Spanish case and back to null, and its last step is Logout
+- **action:** open the app at 1440, 390 and 360; switch tabs; scroll Home, visit Chats, come back; tap Reply with two chats needing the host, resolve them while the sheet is open; tap Reply with one; browser Back through Properties, Chats, Home and from a dialog; every Profile row; `/chat` and `/chat-live`; the same in Spanish
+- **host_expected:** 1440 shows a sidebar (Home, Chats with a "2 chats need you" badge, Properties, Profile, "+ New link") and no bottom bar; 390 and 360 show the bar with 8 px or more between labels and a gold Reply in the centre (no separate "+ New link"); Home keeps its scroll position after another tab; Reply with two chats opens a sheet that drops a chat resolved while open and closes itself when none is left, then the centre becomes "+ New link" (a list of homes when several are ready); Reply with one chat opens that chat; Back goes to the previous tab and closes a dialog first; Edit profile, Settings, Host setup guide (new tab), Send feedback, the theme row and Logout all work from the Profile tab; `/chat` and `/chat-live` show no tabs and no sign-in; Spanish names (Inicio, Propiedades, Perfil, Responder, + Nuevo link)
+- **not covered:** how it looks (founder's eyes), a real phone, the notification bell (not built yet), the new Home, Chats, Properties and Profile screens (R1-R6)
+- **status:** pending (R0 build, local release build; see `_Context/R0_SHELL_PLAN_2026-12-18.md`)
+
+## Home and the bell (R1)
+
+### S2. Home shows what needs the host first; the bell lists chats, homes and ended stays
+- **id:** home-01
+- **touches:** `frontend/lib/screens/tabs/home_tab.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/widgets/home_card.dart`, `frontend/lib/widgets/attention_row.dart`, `frontend/lib/widgets/notification_panel.dart`, `frontend/lib/utils/home_summary.dart`, `frontend/lib/utils/property_phase.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/services/api_client.dart`, `frontend/lib/l10n/app_en.arb`, `frontend/lib/l10n/app_es.arb`
+- **layer:** 2 (Playwright: `_tests/runner/scenarios/r1.ts`; rows, host name, month numbers, newest messages and the archive call are invented in the browser; the newest-message query is replayed read-only on the real database)
+- **setup:** QA host signed in; `ui_locale` set to `es` for the Spanish case and back to null
+- **action:** Home at 390 and 1280 with two chats needing the host, every home problem, a home in a stay, one with no guests, one training and one of each ended stay; tap a row, a guest chip, "Open" and a card; open the bell, archive (failing, then a double tap), close it with the X and with Back; the same with only ended stays, with nothing pending, with one chat waiting, with the walkthrough's first tip, and in Spanish
+- **host_expected:** greeting with the first name (without it when there is none), one summary line, the month's line (hidden when the numbers fail); emergency first, each row with its own message; each card with one line and one way in; the bell has a gold dot only for a waiting chat or a broken home, lists chats, homes and ended stays, says "All quiet. Nothing pending." when empty; a failed Archive keeps the row with an error, a double tap sends one request and the row does not come back
+- **not covered:** how it looks (founder's eyes), a real phone, real push alerts, the hourly archive job
+- **status:** pending (R1 build, local release build; see `_Context/R1_INICIO_PLAN_2026-12-19.md`)
 
 ---
 
@@ -1884,7 +1912,10 @@ sections above, then delete the row.
 
 | Date | Commit(s) | Flow | What to assert | Group with |
 |---|---|---|---|---|
-| 2026-12-18 | F1 Brave push (uncommitted) | Device alerts: browser refuses `pushManager.subscribe` | Brave -> 3-step note + Copy, never "Check your connection"; other browser -> "try Chrome or Edge"; switch stays usable; retry works; whole section in en + es, no "Phone alerts". Local build: P17 PASS, P15/P1/P8/P9 PASS. touches: `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/l10n/app_en.arb`, `frontend/lib/l10n/app_es.arb` | P15, P17 |
+| 2026-12-18 | R0 shell (uncommitted) | App frame: tabs, bar/sidebar, Reply vs + New link, Back, Profile rows | Covered by S1 (`shell-01`, `r0.ts`) when it is run on deployed staging; T3 (gold ladder) was rewritten for the new gold rules | S1 |
+| 2026-12-19 | R1 Home + bell (uncommitted) | Home: greeting, attention rows, home cards; bell: chats, homes, ended stays, Archive | Covered by S2 (`home-01`, `r1.ts`) when it is run on deployed staging; scenarios that used Home's full cards now open the Properties tab | S1, S2 |
+| 2026-12-20 | Butler renamed to Sebastian / Sebastián, app called Larium (uncommitted) | Every visible "Alfred"/"James": app strings, welcome, guest notices, WhatsApp pre-fill, emails, prompts, tab title | Words asserted by r1, t2, t4, t5, b18, b19, d10, q1. On deployed staging: one real ES and one real EN guest chat says Sebastián / Sebastian, never Alfred; the WhatsApp pre-fill still finds the booking; old chats with "Alfred has resumed" still turn green | S2, T4, C17 |
+| 2026-12-18 | `83bcc82` (F1 Brave push) | Device alerts: browser refuses `pushManager.subscribe` | Brave -> 3-step note + Copy, never "Check your connection"; other browser -> "try Chrome or Edge"; switch stays usable; retry works; whole section in en + es, no "Phone alerts". Deployed staging: P17, P15 PASS. Local build: P1/P8/P9 PASS. touches: `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/l10n/app_en.arb`, `frontend/lib/l10n/app_es.arb` | P15, P17 |
 | 2026-12-17 | B2 i18n (backend rev `00067-q5q`) | Host alerts + Telegram bot replies follow `host_profiles.ui_locale` | Host set to es: escalation gives Telegram text + "✅ Marcar como resuelto" button, e-mail subject/body and push in Spanish, reason as one plain sentence (no raw code); tap answers "Resuelto ✓"; Telegram reply → "✓ Enviado a …"; `ui_locale` null/unknown → English; guest reply unchanged. Offline: `_tests/host_texts.py` 56/56. touches: `backend/services/host_texts.py`, `backend/routers/messages.py`, `backend/routers/telegram.py`, `backend/routers/push.py` | P16, P14/P15, I1 |
 
 > **PROMOTED 2026-12-10 — the queue was cleared before the `staging → main` merge of 2026-12-10.** 1 row: scraper photo-check 45 s time limit (`2a544e1`) → **B0** (new resilience bullet; B1's staging run of 82 s on scraper rev 00014 is recorded there).

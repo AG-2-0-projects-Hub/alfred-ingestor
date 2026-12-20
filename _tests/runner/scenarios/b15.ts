@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP, APPBAR } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, semantics, VP, APPBAR, openProperties } from '../lib/playwright-helpers.ts';
 import { env } from '../lib/env.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -26,7 +26,6 @@ import type { ScenarioResult } from '../run.ts';
 // restored in `finally` no matter the outcome.
 
 const QA_PROPERTY_ID = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f';
-const CARD_RESOLVE_BANNER = { x: 0.074, y: 0.609 };
 const DRAWER_RESOLVE_BUTTON = { x: 0.9514, y: 0.2078 };
 
 type PropertySnapshot = {
@@ -104,7 +103,13 @@ export async function runB15(): Promise<ScenarioResult> {
     notes.push('logged in');
 
     const vp = page.viewportSize() ?? VP;
-    await page.mouse.click(vp.width * CARD_RESOLVE_BANNER.x, vp.height * CARD_RESOLVE_BANNER.y);
+    // By name: the card moved with the R0 frame (sidebar), so the old point no longer lands.
+    await semantics(page);
+    // (a mouse click at its box: the semantics node reads "not enabled" while the card itself takes the tap)
+    await openProperties(page); // the full card, with this button (Home has its own since R1)
+    const banner = await page.getByRole("button", { name: 'Resolve conflicts', exact: true }).first().boundingBox();
+    if (!banner) throw new Error('no "Resolve conflicts" banner on the dashboard');
+    await page.mouse.click(banner.x + banner.width / 2, banner.y + banner.height / 2);
     await page.waitForTimeout(3000);
     notes.push('clicked card Resolve-conflicts banner');
 
@@ -132,7 +137,9 @@ export async function runB15(): Promise<ScenarioResult> {
       backSS,
       'The plain dashboard with property cards, filling the full width. Must NOT show ' +
       'a right-aligned drawer/side-panel overlay (a panel occupying roughly the right ' +
-      'third of the screen with its own header, tabs, and close button).',
+      'third of the screen with its own header, tabs, and close button). The slim navigation ' +
+      'sidebar on the far left (logo, "+ New link", Home, Chats, Properties, Profile) is part of ' +
+      'the app frame and is expected; it is not a drawer.',
     );
     artifacts.backVerdict = backVerdict.raw;
     notes.push(`post-back judge: ${backVerdict.pass ? 'PASS' : 'FAIL'} — ${backVerdict.notes}`);

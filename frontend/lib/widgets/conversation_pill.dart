@@ -4,6 +4,16 @@ import '../theme/app_theme.dart';
 import '../utils/guest_state.dart';
 import 'alfred_writing.dart';
 
+/// One colour per guest state, shared with Home's guest chip.
+StateSkin pillSkin(StateSkins k, GuestState s) => switch (s) {
+      GuestState.emergency => k.pillEmergency,
+      GuestState.needs => k.pillNeeds,
+      GuestState.alfred => k.pillAlfred,
+      GuestState.stay => k.pillStay,
+      GuestState.messaged => k.pillMessaged,
+      GuestState.quiet => k.pillQuiet,
+    };
+
 class ConversationPill extends StatefulWidget {
   final Map<String, dynamic> conv;
   final VoidCallback onTap;
@@ -65,19 +75,10 @@ class _ConversationPillState extends State<ConversationPill>
   static String _stateLabel(GuestState s) => switch (s) {
         GuestState.emergency => 'Emergency',
         GuestState.needs => 'Needs you',
-        GuestState.alfred => 'Alfred is active',
+        GuestState.alfred => 'Sebastian is active',
         GuestState.stay => 'Staying now',
         GuestState.messaged => 'Has written',
         GuestState.quiet => 'No messages yet',
-      };
-
-  StateSkin _skin(StateSkins k, GuestState s) => switch (s) {
-        GuestState.emergency => k.pillEmergency,
-        GuestState.needs => k.pillNeeds,
-        GuestState.alfred => k.pillAlfred,
-        GuestState.stay => k.pillStay,
-        GuestState.messaged => k.pillMessaged,
-        GuestState.quiet => k.pillQuiet,
       };
 
   @override
@@ -100,7 +101,7 @@ class _ConversationPillState extends State<ConversationPill>
         final isIntervene = c['mode'] == 'intervene';
         final alert =
             state == GuestState.emergency || state == GuestState.needs;
-        final skin = _skin(palette.skins, state);
+        final skin = pillSkin(palette.skins, state);
         final fill = _hovered
             ? Color.alphaBlend(
                 palette.textPrimary.withValues(alpha: 0.08), skin.fill)

@@ -185,7 +185,7 @@ class _AlfredDotsState extends State<AlfredDots>
   Widget build(BuildContext context) {
     final palette = context.palette;
     return Semantics(
-      label: 'Alfred is writing',
+      label: 'Sebastian is writing',
       child: AnimatedBuilder(
         animation: _wave,
         builder: (_, __) => Row(

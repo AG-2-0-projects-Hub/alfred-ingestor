@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import { env } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openAddPropertyFromDashboard, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // D8 — add-property-stop-01
@@ -86,14 +86,9 @@ export async function runD8(): Promise<ScenarioResult> {
     notes.push('logged in');
 
     const vp = page.viewportSize() ?? VP;
-    // "+ Add Property" tile sits right after the last real (non-deleted)
-    // property in the grid -- computed live rather than hardcoded, since a
-    // fixed coordinate silently pointed at the wrong card once a previous
-    // run's leftover property changed the grid's card count.
-    const activeCount = await getActivePropertyCount(token);
-    const addTileX = 0.11 + activeCount * 0.194;
-    await page.mouse.click(vp.width * addTileX, vp.height * 0.367);
-    await page.waitForTimeout(2000);
+    // The "Add Property" tile, by its name (the grid moved with B3b and again with the R0 frame, so
+    // any fixed point or computed card slot missed).
+    await openAddPropertyFromDashboard(page);
 
     // Airbnb URL field, then Train Now (both measured live this session on
     // the actual Add Property screen).

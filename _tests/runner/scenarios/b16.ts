@@ -109,7 +109,7 @@ export async function runB16(): Promise<ScenarioResult> {
     artifacts.popupScreenshot = afterResolve.toString('base64');
     const popupVerdict = await judgeScreenshot(
       afterResolve,
-      'A popup/dialog confirming Alfred is now trained and ready, with a gold "Create guest link" button and a "Back to Dashboard" button or link. Must NOT be a bare dashboard with no dialog.',
+      'A popup/dialog confirming Sebastian is now trained and ready, with a gold "Create guest link" button and a "Back to Dashboard" button or link. Must NOT be a bare dashboard with no dialog.',
     );
     artifacts.popupVerdict = popupVerdict.raw;
     notes.push(`popup judge: ${popupVerdict.pass ? 'PASS' : 'FAIL'} — ${popupVerdict.notes}`);

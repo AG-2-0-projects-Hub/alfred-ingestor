@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
 import '../services/locale_controller.dart';
 import '../theme/app_theme.dart';
-import 'dashboard_screen.dart';
+import 'app_shell.dart';
 
 class AuthScreen extends StatefulWidget {
   /// True when the host just arrived from the "confirm your email" link. The
@@ -171,7 +171,7 @@ class _AuthScreenState extends State<AuthScreen> {
       if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
-              builder: (_) => widget.returnTo ?? const DashboardScreen()),
+              builder: (_) => widget.returnTo ?? const AppShell()),
         );
       }
     } on AuthException catch (e) {
@@ -444,7 +444,7 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
         const SizedBox(width: 10),
         Text(
-          'Alfred',
+          'Larium',
           style: GoogleFonts.marcellus(
             fontSize: large ? 28 : 22,
             fontWeight: FontWeight.w400,

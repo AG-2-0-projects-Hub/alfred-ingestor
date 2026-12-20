@@ -879,7 +879,7 @@ async def _guest_turn(
         raise HTTPException(
             status_code=504,
             detail={"code": "gemini_timeout", "retry": True,
-                    "message": f"Alfred took longer than {limit}s to respond."},
+                    "message": f"Sebastian took longer than {limit}s to respond."},
         )
     except Exception:
         # Any other model failure leaves the guest without an answer: for a
@@ -1399,7 +1399,7 @@ async def _resolve_conversation_core(booking_id: str) -> dict:
             log.warning("learning_events insert failed for booking=%s: %s",
                         booking_id, exc)
 
-    # __SYS_RESOLVED__ marker so a WEB guest sees "Alfred has resumed" via
+    # __SYS_RESOLVED__ marker so a WEB guest sees "Sebastian has resumed" via
     # realtime (frontend/lib/utils/chat_system_messages.dart renders it).
     # Used to be inserted by the frontend right after this endpoint returned —
     # correct for the dashboard's own Resolve button, but a no-op for a
@@ -1470,7 +1470,7 @@ def _hash_token(token: str) -> str:
 def _email_action_page(body_html: str, status_code: int = 200) -> HTMLResponse:
     return HTMLResponse(
         '<html><head><meta name="viewport" content="width=device-width,initial-scale=1">'
-        "<title>Alfred</title></head>"
+        "<title>Larium</title></head>"
         '<body style="font-family:sans-serif;max-width:480px;margin:48px auto;padding:0 16px">'
         f"{body_html}</body></html>",
         status_code=status_code,
@@ -1479,7 +1479,7 @@ def _email_action_page(body_html: str, status_code: int = 200) -> HTMLResponse:
 
 def _build_confirmation_email_html(email: str, confirm_url: str) -> str:
     return (
-        f"<p>Someone asked Alfred to email <b>{_escape_html(email)}</b> whenever a guest "
+        f"<p>Someone asked Larium to email <b>{_escape_html(email)}</b> whenever a guest "
         "needs a host's attention.</p>"
         f'<p><a href="{confirm_url}">Review and confirm</a> — alerts only start once you do. '
         "The link works for 48 hours.</p>"
@@ -1541,7 +1541,7 @@ async def set_escalation_email(
         return {"status": "pending", "confirm_url": confirm_url}
 
     sent = await email_client.send_email(
-        email, "Confirm Alfred email alerts", _build_confirmation_email_html(email, confirm_url),
+        email, "Confirm Larium email alerts", _build_confirmation_email_html(email, confirm_url),
     )
     if not sent:
         # Don't leave the host staring at "check your inbox" for a mail that
@@ -1564,10 +1564,10 @@ async def confirm_escalation_email_page(token: str):
     if not email:
         return _email_action_page(
             "<p>This confirmation link is no longer valid — it may have expired or already "
-            "been used. Ask for a new one from your Alfred profile.</p>", 400,
+            "been used. Ask for a new one from your Larium profile.</p>", 400,
         )
     return _email_action_page(
-        f"<p>Send Alfred escalation alerts to <b>{_escape_html(email)}</b>?</p>"
+        f"<p>Send Larium alerts to <b>{_escape_html(email)}</b>?</p>"
         f'<form method="post" action="?token={quote(token)}">'
         '<button type="submit" style="font-size:16px;padding:10px 20px">'
         "Yes, send me alerts</button></form>"
@@ -1586,10 +1586,10 @@ async def confirm_escalation_email_submit(token: str):
     if not email:
         return _email_action_page(
             "<p>This confirmation link is no longer valid — it may have expired or already "
-            "been used. Ask for a new one from your Alfred profile.</p>", 400,
+            "been used. Ask for a new one from your Larium profile.</p>", 400,
         )
     return _email_action_page(
-        f"<p>Done — Alfred will email <b>{_escape_html(email)}</b> when a guest needs "
+        f"<p>Done — Sebastian will email <b>{_escape_html(email)}</b> when a guest needs "
         "attention. Every alert includes a link to stop them.</p>"
     )
 
@@ -1604,7 +1604,7 @@ async def unsubscribe_escalation_email(token: str):
         await asyncio.to_thread(
             supabase_client.update_host_escalation_email, host_id, None, False, None,
         )
-        body = "You've been unsubscribed from Alfred escalation emails."
+        body = "You've been unsubscribed from Larium alert emails."
     else:
         body = "This unsubscribe link is no longer valid — you're already unsubscribed."
     return f"<html><body><p>{body}</p></body></html>"
@@ -1842,7 +1842,7 @@ async def create_guest(req: CreateGuestRequest, authorization: str | None = Head
         # it back out with a fallback for when it doesn't arrive at all.
         whatsapp_link = (
             f"https://wa.me/{wa_number}"
-            f"?text={quote(f'Hola Alfred, mi reserva es {booking_id}')}"
+            f"?text={quote(f'Hola Sebastián, mi reserva es {booking_id}')}"
             if wa_number else None
         )
         try:

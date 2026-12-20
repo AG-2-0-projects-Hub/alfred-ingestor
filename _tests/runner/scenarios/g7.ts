@@ -159,7 +159,7 @@ export async function runG7(): Promise<ScenarioResult> {
       reply = t2.slice(before).find((m) => m.sender_type === 'ai');
       if (reply) break;
     }
-    need('after the move Alfred answers normally', !!reply && !NOTICE.test(reply.content), reply ? String(reply.content).slice(0, 50) : 'no reply in 120 s');
+    need('after the move Sebastian answers normally', !!reply && !NOTICE.test(reply.content), reply ? String(reply.content).slice(0, 50) : 'no reply in 120 s');
     need('earlier notice kept', (await thread(A)).some((m) => NOTICE.test(m.content)));
 
     // 7. One unknown id is a plain 404 (throttle only bites after repeated misses).

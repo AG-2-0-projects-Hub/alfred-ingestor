@@ -130,7 +130,7 @@ for prop_name in ["Casa Gate2 Test", "Paris Flat", "Bungalow Santa Fe", "Loft",
                   "A", "Villa del Mar 22", "El Nido"]:
     for _ in range(300):
         b = make_booking(prop_name)
-        if b not in wa._BOOKING_RE.findall("Hola Alfred, mi reserva es " + b):
+        if any(b not in wa._BOOKING_RE.findall(f"Hola {n}, mi reserva es " + b) for n in ("Sebastián", "Alfred")):
             missed = b
             break
     if missed:

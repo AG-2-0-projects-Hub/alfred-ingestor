@@ -88,13 +88,21 @@ export async function loginAs(
   await page.waitForTimeout(6_000); // wait for dashboard to hydrate
 }
 
+// The full property cards ("+ Guest", "Details") are on the Properties tab; Home has the short
+// ones (R1). Either language.
+export async function openProperties(page: Page): Promise<void> {
+  await semantics(page);
+  await page.getByRole('button', { name: /^(Properties|Propiedades)$/ }).last().click();
+  await page.waitForTimeout(1_200);
+}
+
 // Clicks the dashboard's "Add Property" tile (the tile after the last real property card). By its
 // name in the semantics tree, not by position: B3b put a "New guest link" row above the grid, which
 // moved every card, so the old count-based coordinates no longer land (2026-12-09). The empty-state
 // "Add Your First Property" button only exists on an account with zero properties, which the QA
 // account no longer is (it owns the isolated QA property several scenarios depend on).
 export async function openAddPropertyFromDashboard(page: Page): Promise<void> {
-  await semantics(page);
+  await openProperties(page);
   await page.getByRole('button', { name: /Add Property/ }).last().click();
   await page.waitForTimeout(2_000);
 }
@@ -102,7 +110,7 @@ export async function openAddPropertyFromDashboard(page: Page): Promise<void> {
 // The first property card's "+ Guest" button, found by name (B3b moved the cards down, so the
 // CARD1 coordinates no longer land). Opens the New Guest Link form.
 export async function tapFirstCardGuest(page: Page): Promise<void> {
-  await semantics(page);
+  await openProperties(page);
   await page.getByRole('button', { name: '+ Guest' }).first().click();
   await page.waitForTimeout(2_500);
 }
@@ -110,7 +118,7 @@ export async function tapFirstCardGuest(page: Page): Promise<void> {
 // Taps the first property card's body (opens its popup). Found relative to its "+ Guest" button:
 // the body is the card above that row.
 export async function tapFirstCardBody(page: Page): Promise<void> {
-  await semantics(page);
+  await openProperties(page);
   const box = await page.getByRole('button', { name: '+ Guest' }).first().boundingBox();
   if (!box) throw new Error('no "+ Guest" button on the dashboard');
   await page.mouse.click(box.x + box.width / 2, box.y - 120);
@@ -160,6 +168,41 @@ export async function sees(page: Page, text: string | RegExp, ms = 10_000): Prom
   }
   return false;
 }
+
+// The host app's frame (R0, 2026-12-18): four tabs in a bottom bar (< 900 px) or a left sidebar
+// (>= 900 px); Logout, Settings, the guide and the Profile editor are rows of the Profile tab.
+// Tabs are found by their name in the semantics tree, so they work at any width.
+export type ShellLang = 'en' | 'es';
+const TAB_NAMES = {
+  en: { home: 'Home', chats: 'Chats', properties: 'Properties', profile: 'Profile' },
+  es: { home: 'Inicio', chats: 'Chats', properties: 'Propiedades', profile: 'Perfil' },
+} as const;
+const ROW_NAMES = {
+  en: { edit: 'Edit profile', settings: 'Settings', logout: 'Logout' },
+  es: { edit: 'Editar perfil', settings: 'Ajustes', logout: 'Cerrar sesión' },
+} as const;
+
+// The left edge of the content: 240 px of sidebar at >= 900 px wide, none below.
+export const contentLeft = (page: Page): number => ((page.viewportSize() ?? VP).width >= 900 ? 240 : 0);
+
+export async function openTab(page: Page, tab: keyof typeof TAB_NAMES.en, lang: ShellLang = 'en'): Promise<void> {
+  await semantics(page);
+  await page.getByRole('button', { name: TAB_NAMES[lang][tab], exact: true }).last().click();
+  await page.waitForTimeout(1_200);
+}
+
+async function profileRow(page: Page, row: keyof typeof ROW_NAMES.en, lang: ShellLang): Promise<void> {
+  await openTab(page, 'profile', lang);
+  await page.getByRole('button', { name: ROW_NAMES[lang][row], exact: true }).last().click();
+  await page.waitForTimeout(1_500);
+}
+
+// The Profile editor dialog (was the top bar's Profile icon).
+export const openProfileDialog = (page: Page, lang: ShellLang = 'en') => profileRow(page, 'edit', lang);
+// The Settings dialog (was the top bar's gear).
+export const openSettingsDialog = (page: Page, lang: ShellLang = 'en') => profileRow(page, 'settings', lang);
+// Logout (was the top bar's Logout button).
+export const signOut = (page: Page, lang: ShellLang = 'en') => profileRow(page, 'logout', lang);
 
 // The QA host over the API, for setting up and checking data. Never log what it returns raw.
 export async function qaHost() {

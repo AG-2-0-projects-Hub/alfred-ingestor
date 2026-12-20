@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import { env } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, scrollPastPhoneAlerts, VP, DASHBOARD } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openProfileDialog, scrollPastPhoneAlerts, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P1 — tgh-connect-01
@@ -88,10 +88,8 @@ export async function runP1(): Promise<ScenarioResult> {
     // (DASHBOARD.settingsIconX/Y, one IconButton-width over). No prior
     // calibrated constant existed for this icon; measured live against a
     // real 1440x900 screenshot this session.
-    const profileX = DASHBOARD.settingsIconX - 0.036;
-    const profileY = DASHBOARD.settingsIconY;
-    await page.mouse.click(vp.width * profileX, vp.height * profileY);
-    await page.waitForTimeout(1200);
+    // R0 shell: the Profile editor is the "Edit profile" row of the Profile tab.
+    await openProfileDialog(page);
     await scrollPastPhoneAlerts(page);
 
     const profileShot = await page.screenshot({ fullPage: true });

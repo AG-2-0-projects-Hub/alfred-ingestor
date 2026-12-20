@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import { env } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, scrollPastPhoneAlerts, VP, DASHBOARD } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openProfileDialog, scrollPastPhoneAlerts, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P8 — tgh-disconnect-01
@@ -94,10 +94,7 @@ export async function runP8(): Promise<ScenarioResult> {
     notes.push('logged in');
 
     const vp = page.viewportSize() ?? VP;
-    const profileX = DASHBOARD.settingsIconX - 0.036;
-    const profileY = DASHBOARD.settingsIconY;
-    await page.mouse.click(vp.width * profileX, vp.height * profileY);
-    await page.waitForTimeout(1200);
+    await openProfileDialog(page); // R0 shell: "Edit profile" row of the Profile tab
     await scrollPastPhoneAlerts(page);
 
     const connectedShot = await page.screenshot({ fullPage: true });
