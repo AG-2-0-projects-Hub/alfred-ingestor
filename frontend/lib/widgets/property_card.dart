@@ -298,7 +298,9 @@ class _PropertyCardState extends State<_PropertyCard> {
     // the action row, the New link menu and the gold picker can never
     // disagree on what counts as Ready.
     final phase = propertyPhase(widget.property);
-    final isReady = phase == PropertyPhase.ready;
+    // The card opens the details (founder, 2026-12-20). A first training has
+    // nothing to open yet.
+    final canOpen = phase != PropertyPhase.processing;
     final now = DateTime.now();
     final cs = cardState(widget.conversationPreviews,
         alfredActive: (id) => AlfredActivity.instance.isActive(id, now),
@@ -331,18 +333,13 @@ class _PropertyCardState extends State<_PropertyCard> {
         // readers.
         Semantics(
           button: true,
-          enabled: isReady,
-          // Not ready yet -- the "New Guest Link"/conversations popup this
-          // opens assumes a trained property (see PropertyExpandedView), so
-          // tapping a still-processing/error/conflict card silently did
-          // nothing useful. Disabled instead of wired to a different
-          // destination -- there isn't one specified for those states yet.
+          enabled: canOpen,
           label: 'Open ${widget.property['name'] as String? ?? 'property'}',
           child: FocusableActionDetector(
             actions: {
               ActivateIntent: CallbackAction<ActivateIntent>(
                 onInvoke: (intent) {
-                  if (isReady) widget.onOpenExpanded();
+                  if (canOpen) widget.onOpenSettings();
                   return null;
                 },
               ),
@@ -351,12 +348,12 @@ class _PropertyCardState extends State<_PropertyCard> {
               onEnter: (_) => setState(() => _hovered = true),
               onExit: (_) => setState(() => _hovered = false),
               cursor:
-                  isReady ? SystemMouseCursors.click : SystemMouseCursors.basic,
+                  canOpen ? SystemMouseCursors.click : SystemMouseCursors.basic,
               child: GestureDetector(
-                onTap: isReady ? widget.onOpenExpanded : null,
-                onTapDown: isReady ? (_) => setState(() => _pressed = true) : null,
-                onTapUp: isReady ? (_) => setState(() => _pressed = false) : null,
-                onTapCancel: isReady ? () => setState(() => _pressed = false) : null,
+                onTap: canOpen ? widget.onOpenSettings : null,
+                onTapDown: canOpen ? (_) => setState(() => _pressed = true) : null,
+                onTapUp: canOpen ? (_) => setState(() => _pressed = false) : null,
+                onTapCancel: canOpen ? () => setState(() => _pressed = false) : null,
                 child: AnimatedScale(
                   duration: const Duration(milliseconds: 100),
                   curve: AppTheme.standardEasing,

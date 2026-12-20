@@ -9,9 +9,8 @@ import type { ScenarioResult } from '../run.ts';
 //      icon, not "Settings" with a gear
 //   2. its status pill (top-right of the photo) is a solid, legible color,
 //      not the washed-out translucent badge from before
-//   3. tapping the card body still opens the conversations/New Guest Link
-//      popup normally, since a Ready property is exactly when that should
-//      work
+//   3. tapping the card body opens the details panel (2026-12-20; the conversations/New
+//      Guest Link popup moved to the Home card)
 
 export async function runD7(): Promise<ScenarioResult> {
   const start = Date.now();
@@ -50,7 +49,7 @@ export async function runD7(): Promise<ScenarioResult> {
     artifacts.popupScreenshot = popupShot.toString('base64');
     const popupVerdict = await judgeScreenshot(
       popupShot,
-      'A popup/dialog showing the property name, a "Conversations" section, and a "New Guest Link" button -- opened after tapping a Ready property card.',
+      'A panel on the right side of the screen with the property name at the top and two tabs, "Overview" and "Knowledge", showing the property photo and details -- opened after tapping a Ready property card.',
     );
     artifacts.popupVerdict = popupVerdict.raw;
     notes.push(`popup judge: ${popupVerdict.pass ? 'PASS' : 'FAIL'} — ${popupVerdict.notes}`);

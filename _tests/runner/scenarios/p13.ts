@@ -1,7 +1,7 @@
 import { chromium, type Browser, type Page } from 'playwright';
 import { env, stagingUrlWithBypass } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, saveScreenshot, VP, tapFirstCardGuest, tapFirstCardBody } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, saveScreenshot, VP, tapFirstCardGuest, openFirstHomeCard } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P13 — guest-stay-dates-ui-01 (Stay moved from the side panel into the header line 2026-12-04, see P14)
@@ -208,7 +208,11 @@ export async function runP13(): Promise<ScenarioResult> {
 
     // ── D. Live-chat screen (alert link): "dates not set" -> Set dates -> Save ──
     const ctx = await browser.newContext({ viewport: VP });
-    await ctx.addInitScript(() => localStorage.setItem('flutter.guest_link_walkthrough_seen', 'true'));
+    // Both tips seen: while the first tip shows, "Open" on Home leads to the details, not the chats.
+    await ctx.addInitScript(() => {
+      localStorage.setItem('flutter.guest_link_walkthrough_seen', 'true');
+      localStorage.setItem('flutter.post_training_walkthrough_seen', 'true');
+    });
     page = await ctx.newPage();
     await hydratePage(page);
     await loginAs(page);
@@ -237,7 +241,7 @@ export async function runP13(): Promise<ScenarioResult> {
     // ── F. The dashboard's live-chat dialog shows the same block ──
     await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
     await page.waitForTimeout(6_000);
-    await tapFirstCardBody(page);
+    await openFirstHomeCard(page);
     const active = (await rest(`conversations?property_id=eq.${PROP}&archived_at=is.null&select=id`)).length;
     await page.mouse.click(720, firstRowY(active));
     await page.waitForTimeout(3_500);

@@ -80,7 +80,6 @@ class _HomeCardState extends State<HomeCard> {
                 ? null
                 : _guestTag(p, l10n, conv, guest.line);
 
-    void open() => data.openDrawer(home);
     final setupLabel = switch (need) {
       HomeNeed.stopped => (l10n.homeContinue, p.skins.warningInk),
       HomeNeed.failed => (l10n.homeRetry, p.skins.dangerInk),
@@ -88,6 +87,12 @@ class _HomeCardState extends State<HomeCard> {
       HomeNeed.link => (l10n.homeReview, p.skins.warningInk),
       _ => null,
     };
+    // Home is about guests: a ready home opens its chats and "New Guest Link"
+    // (founder, 2026-12-20); the details are on Properties. A setup step and
+    // the walkthrough's first tip ("Open" shows the training) need the details.
+    void open() => phase == PropertyPhase.ready && setupLabel == null && !hint
+        ? data.openExpandedView(home)
+        : data.openDrawer(home);
     // The one way in: the setup step, else "Open"; nothing while training.
     final Widget? action = training
         ? null

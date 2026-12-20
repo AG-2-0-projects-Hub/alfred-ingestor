@@ -1,6 +1,6 @@
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { fakeDashboard, at, type FakeData } from '../lib/fake-dashboard.ts';
-import { hydratePage, loginAs, qaHost, recorder, screenText, sees, semantics, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openTab, qaHost, recorder, screenText, sees, semantics, VP } from '../lib/playwright-helpers.ts';
 import { qaLocale } from './i1.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -103,6 +103,21 @@ export async function runR1(): Promise<ScenarioResult> {
     await semantics(p);
     return (await p.getByRole('tab', { name: /^(Knowledge|Conocimiento)/ }).count()) > 0;
   };
+  const popupOpen = async (p: Page) => {
+    await p.waitForTimeout(2_000);
+    await semantics(p);
+    return (await has(p, 'New Guest Link')) && (await p.getByRole('tab', { name: /^Knowledge/ }).count()) === 0;
+  };
+  // The card's photo, above its name: nothing there but the card itself.
+  const tapPhoto = async (p: Page, home: string) => {
+    const n = (await p.getByText(home, { exact: true }).first().boundingBox())!;
+    await p.mouse.click(n.x + 20, n.y - 60);
+  };
+  // A Properties card is one button holding its name and everything on it; tap its photo.
+  const tapFullCard = async (p: Page, home: string) => {
+    const c = (await p.getByRole('button', { name: new RegExp(`^Open ${home}`) }).last().boundingBox())!;
+    await p.mouse.click(c.x + c.width / 2, c.y + 60);
+  };
   // Is the text within [px] rows of the button: the same row or card.
   const beside = async (p: Page, text: string, button: string, px = 60) => {
     const t = await p.getByText(text, { exact: true }).first().boundingBox();
@@ -148,14 +163,22 @@ export async function runR1(): Promise<ScenarioResult> {
       await ctx.close();
     }
 
-    // ── Ways in: row and chip open the chat, button and card body open the details ──
+    // ── Ways in: row and chip open the chat; Home's button and card body open the guest popup (a home
+    //    that needs a setup step: the details); the Properties card opens the details ──
     for (const [label, go, check] of [
       ['a row opens its chat', async (p: Page) => btn(p, 'Reply to Luis').click(), chatOpen],
       ['the guest chip opens the chat', async (p: Page) => btn(p, 'Open the chat with Marta').click(), chatOpen],
-      ['"Open" opens the details', async (p: Page) => btn(p, 'Open Loft Centro').click(), drawerOpen],
-      ['the card itself opens the details', async (p: Page) => {
-        const n = (await p.getByText('Villa Los Arcos', { exact: true }).first().boundingBox())!;
-        await p.mouse.click(n.x + 20, n.y - 60);
+      ['"Open" opens the guest popup', async (p: Page) => btn(p, 'Open Loft Centro').click(), popupOpen],
+      ['a setup step opens the details', async (p: Page) => btn(p, 'Retry: Cabaña Sur').click(), drawerOpen],
+      ['the card itself opens the guest popup', async (p: Page) => tapPhoto(p, 'Casa Fin'), popupOpen],
+      ['a home with conflicts opens the details', async (p: Page) => tapPhoto(p, 'Villa Los Arcos'), drawerOpen],
+      ['the Properties card opens the details', async (p: Page) => {
+        await openTab(p, 'properties');
+        await tapFullCard(p, 'Loft Centro');
+      }, drawerOpen],
+      ['... also with conflicts', async (p: Page) => {
+        await openTab(p, 'properties');
+        await tapFullCard(p, 'Villa Los Arcos');
       }, drawerOpen],
     ] as const) {
       const { ctx, p } = await open(busy(), { vp: { width: 390, height: 2600 } });

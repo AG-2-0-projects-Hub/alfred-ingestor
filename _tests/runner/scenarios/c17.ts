@@ -101,7 +101,7 @@ export async function runC17(): Promise<ScenarioResult> {
       return best;
     }, want);
     if (!box || box.height >= 400) need(`on screen: ${want.slice(0, 40)}`, false, JSON.stringify(box));
-    return lab.evaluate(async ({ data, x, y, width }) => {
+    const lookAt = (dy: number) => lab.evaluate(async ({ data, x, y, width }) => {
       const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
       const g = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
       g.drawImage(img, 0, 0);
@@ -119,7 +119,12 @@ export async function runC17(): Promise<ScenarioResult> {
       }
       const [look, count] = (Object.entries(seen) as [Look, number][]).sort((a, b) => b[1] - a[1])[0];
       return count >= 2 ? look : 'plain';
-    }, { data: png.toString('base64'), x: Math.round(box!.x), y: Math.round(box!.y + box!.height / 2), width: Math.round(box!.width) });
+    }, { data: png.toString('base64'), x: Math.round(box!.x), y: Math.round(box!.y + box!.height / 2) + dy, width: Math.round(box!.width) });
+    const look = await lookAt(0);
+    // A yellow emoji in the words reads as amber (2026-12-20: "…11:00 AM. 😊"). It is ~16 px tall and the
+    // bubble's border runs its whole height, so the colour must also be there just above and below it.
+    if (look === 'plain' || !/\p{Extended_Pictographic}/u.test(words)) return look;
+    return (await lookAt(-13)) === look && (await lookAt(13)) === look ? look : 'plain';
   };
   // Waits for the words to arrive live, then checks every listed bubble's colour.
   const colours = async (label: string, want: [who: string, words: string, look: Look][]) => {

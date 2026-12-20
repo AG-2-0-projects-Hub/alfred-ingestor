@@ -115,13 +115,20 @@ export async function tapFirstCardGuest(page: Page): Promise<void> {
   await page.waitForTimeout(2_500);
 }
 
-// Taps the first property card's body (opens its popup). Found relative to its "+ Guest" button:
+// Taps the first property card's body (opens its details since 2026-12-20). Found relative to its "+ Guest" button:
 // the body is the card above that row.
 export async function tapFirstCardBody(page: Page): Promise<void> {
   await openProperties(page);
   const box = await page.getByRole('button', { name: '+ Guest' }).first().boundingBox();
   if (!box) throw new Error('no "+ Guest" button on the dashboard');
   await page.mouse.click(box.x + box.width / 2, box.y - 120);
+  await page.waitForTimeout(1_500);
+}
+
+// "Open" on the first Home card: its chats and "New Guest Link" popup (2026-12-20). Either language.
+export async function openFirstHomeCard(page: Page): Promise<void> {
+  await semantics(page);
+  await page.getByRole('button', { name: /^(Open|Abrir) (?!the chat|el chat)/ }).first().click();
   await page.waitForTimeout(1_500);
 }
 

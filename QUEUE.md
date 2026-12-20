@@ -14,6 +14,23 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
+- [ ] 🔴 **New homes train without photos: fixed on staging, PROD still has it** (found by B1, 2026-12-20; last good
+      2026-12-10; not caused by the restyle). Airbnb's gallery no longer reaches Firecrawl's markdown. Fix in
+      `scraper/main.py` (`_with_page_photos`): the page's own photo tour (all photos + room names, cover first), with
+      the JSON-LD list as fallback, is added to the markdown; an empty result now warns in Sentry. Staging
+      `alfred-scraper-staging-00015-rht`: B1 passes (23 photos read, 19 kept), Dos Rios 30 read, 20 kept. Left: merge
+      PR #14 (PROD's scraper deploys on a `main` merge), then retrain any home added there without photos.
+      touches: `scraper/main.py`
+- [ ] 🟠 **"Ask Sebastian a question" offers what it can't do, and its answers are too long** (founder, 2026-12-20,
+      Knowledge tab on staging; kept out of the restyle on purpose). It said "tell me the maximum number of pets and
+      I'll add it to the records"; the host told it, it said "noted", and after reopening the panel it didn't know:
+      this box only reads, nothing it is told is saved. Cause: `query_knowledge_base`'s prompt never says it is
+      read-only, and its step 4 invites the host to add things. Fix: (1) the prompt says it cannot save or change
+      anything and never claims or offers to; missing, new or changed info -> point the host to the "Tell Sebastian
+      something new" box at the top of the same tab; a host who states a fact gets the same pointer; (2) short
+      answers: 1-3 sentences, plain text, no headings, dividers or closing offers (it showed "----" and "**" raw).
+      FIX_VERIFY with real questions in ES + EN, including "the maximum is 2 pets" as a statement.
+      touches: `backend/services/gemini_client.py`, `frontend/lib/widgets/property_detail_drawer.dart`
 - [ ] 🟢 **Guest chat: quick-question buttons** (founder, 2026-12-18, from the Stitch guest chat): three tappable
       chips under James's welcome ("¿Cuál es el WiFi?", "¿A qué hora es la salida?", "¿Dónde estaciono?") that send
       the question. Kept out of the restyle on purpose; add after it ships. Ideally only for topics this home has.
