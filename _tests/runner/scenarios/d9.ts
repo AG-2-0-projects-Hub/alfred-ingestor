@@ -5,13 +5,13 @@ import { hydratePage, loginAs, openAddPropertyFromDashboard, semantics, VP, open
 import type { ScenarioResult } from '../run.ts';
 
 // D9 — dashboard-delete-processing-01
-// Layer 2: the new x button on a Processing card (2026-09-19) -- the
+// Layer 2: "Delete" on a training row (2026-09-19, a row since R3) -- the
 // general "kill it, I'm starting over" escape hatch, available for ANY
 // processing state (unlike Stop, which only applies to a first run still
 // on the Add Property screen). Starts a real training run (so the card
-// genuinely reaches Processing, not a simulated one), opens the dashboard,
-// clicks x on that card, confirms the destructive dialog, and checks both
-// halves: the card disappears from the live dashboard (same mechanism D5
+// genuinely reaches Processing, not a simulated one), opens Properties,
+// clicks Delete on that row, confirms the destructive dialog, and checks both
+// halves: the row disappears from the live dashboard (same mechanism D5
 // already proved for soft-deleted properties) and the row is actually
 // soft-deleted server-side (deleted_at set).
 
@@ -55,7 +55,7 @@ async function softDelete(token: string, id: string): Promise<void> {
 export async function runD9(): Promise<ScenarioResult> {
   const start = Date.now();
   const id = 'dashboard-delete-processing-01';
-  const name = 'D9: x on a Processing card cancels the run and soft-deletes the property';
+  const name = 'D9: Delete on a training row cancels the run and soft-deletes the property';
   console.log(`[${id}] starting...`);
 
   const browser = await chromium.launch({ headless: true });
@@ -121,21 +121,20 @@ export async function runD9(): Promise<ScenarioResult> {
     await page.waitForTimeout(400);
     await hydratePage(page);
 
-    await openProperties(page); // the card with the x (Home has its own since R1)
+    await openProperties(page); // the row with Delete
 
     const dashboardShot = await page.screenshot({ fullPage: true });
     artifacts.dashboardScreenshot = dashboardShot.toString('base64');
     const cardVerdict = await judgeScreenshot(
       dashboardShot,
-      'A dashboard property card showing "Processing..." with a small x (close) icon next to it.',
+      'A list of properties where at least one row reads "Sebastian is training…" with a "Delete" button under it.',
     );
     notes.push(`processing-card judge: ${cardVerdict.pass ? 'PASS' : 'FAIL'} — ${cardVerdict.notes}`);
-    if (!cardVerdict.pass) throw new Error('Processing card with x button not found on dashboard');
+    if (!cardVerdict.pass) throw new Error('Training row with a Delete button not found');
 
-    // The new property sorts first (most-recently-updated) -- click its x by its tooltip name
-    // (B3b's "New guest link" row moved the cards down, so the old pixel position missed).
+    // The new property sorts first (newest created) -- click its Delete by name.
     await semantics(page);
-    await page.getByRole('button', { name: 'Cancel training and delete this property' }).first().click();
+    await page.getByRole('button', { name: /^Delete (?!Forever)/ }).first().click();
     await page.waitForTimeout(1000);
 
     const confirmShot = await page.screenshot({ fullPage: true });
@@ -154,14 +153,14 @@ export async function runD9(): Promise<ScenarioResult> {
     // 10s polling backstop is what actually catches it when that happens,
     // so the wait has to clear that, not just realtime's usual latency. 5s
     // wasn't enough on a real run (DB was already correctly deleted while
-    // the card was still showing) -- comfortably past 10s instead.
+    // the row was still showing) -- comfortably past 10s instead.
     await page.waitForTimeout(13000);
 
     const afterDeleteShot = await page.screenshot({ fullPage: true });
     artifacts.afterDeleteScreenshot = afterDeleteShot.toString('base64');
     const goneVerdict = await judgeScreenshot(
       afterDeleteShot,
-      'The plain dashboard, with NO card showing "Processing..." or a "qa-d9-delete-test" property -- it has been removed.',
+      'A list of properties with NO row reading "Sebastian is training…" and no "qa-d9-delete-test" property -- it has been removed.',
     );
     notes.push(`card-gone judge: ${goneVerdict.pass ? 'PASS' : 'FAIL'} — ${goneVerdict.notes}`);
 

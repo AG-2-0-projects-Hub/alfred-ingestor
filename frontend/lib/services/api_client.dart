@@ -66,11 +66,15 @@ class ApiClient {
 
   /// POST JSON to [path]. Returns the parsed JSON body on 2xx; throws an
   /// [ApiException] otherwise.
+  ///
+  /// [retryOnDrop]: false for a call that must not run twice (a dropped
+  /// connection can mean the server already saved it).
   static Future<Map<String, dynamic>> postJson(
     String path,
     Map<String, dynamic> body, {
     String? bearer,
     Duration timeout = const Duration(seconds: 60),
+    bool retryOnDrop = true,
   }) async {
     final headers = <String, String>{'Content-Type': 'application/json'};
     if (bearer != null) headers['Authorization'] = 'Bearer $bearer';
@@ -86,6 +90,7 @@ class ApiClient {
     } on TimeoutException {
       throw const RequestTimeoutException();
     } on http.ClientException {
+      if (!retryOnDrop) throw const NetworkException();
       // Browser-level fetch failure — could be a transient blip. Retry once.
       await Future<void>.delayed(const Duration(milliseconds: 1500));
       try {

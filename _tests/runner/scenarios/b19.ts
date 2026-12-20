@@ -107,7 +107,11 @@ export async function runB19(): Promise<ScenarioResult> {
     const row = await pixels(p, { x: Math.round(r.x) - 40, y: Math.round(r.y + r.h / 2), width: 60, height: 1 });
     const want = theme === 'light' ? [225, 219, 220] : [244, 239, 248];
     const close = (px: number[], c: number[], t: number) => px.every((v, i) => Math.abs(v - c[i]) <= t);
-    const first = row.findIndex((px) => close(px, want, 5));
+    // The bubble starts at the LAST long run of its fill (its 12 px padding): on the popup the glass
+    // itself can come out as nearly the same colour (2026-12-20).
+    const runs = row.map((_, i) => i).filter((i) => i > 0 && i + 8 <= row.length && !close(row[i - 1], want, 5)
+      && row.slice(i, i + 8).every((px) => close(px, want, 5)));
+    const first = runs.at(-1) ?? -1;
     check(`${where}: the host's bubble is the ${theme === 'light' ? 'soft tint #E1DBDC' : 'solid pearl'}`, first >= 3, `first fill pixel at ${first}`);
     if (first < 3) return;
     const outside = luminance(row[Math.max(0, first - 6)]);

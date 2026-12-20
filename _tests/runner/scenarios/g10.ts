@@ -1,6 +1,6 @@
 import { chromium, type Page } from 'playwright';
 import { env, stagingUrlWithBypass } from '../lib/env.ts';
-import { hydratePage, loginAs, qaHost, recorder, sees, semantics, VP, openTab } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, qaHost, recorder, sees, semantics, VP, tapFirstCardBody } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // G10 — guest-facing-name-01
@@ -148,9 +148,8 @@ export async function runG10(): Promise<ScenarioResult> {
 
     // ── Edit Property ──
     await semantics(host);
-    await openTab(host, 'properties');
-    await host.getByRole('button', { name: 'Details' }).first().click();
-    await host.waitForTimeout(2_000);
+    await tapFirstCardBody(host);
+    await host.waitForTimeout(500);
     await host.getByRole('button', { name: 'Manage' }).first().click(); // the files card -> Edit Property
     await host.waitForTimeout(3_000);
     need('Edit Property shows the field and its help',

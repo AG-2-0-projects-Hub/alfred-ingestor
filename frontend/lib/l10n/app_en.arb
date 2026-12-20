@@ -292,10 +292,6 @@
       }
     }
   },
-  "pushSectionTitle": "Alerts on this device",
-  "@pushSectionTitle": {
-    "description": "Profile: heading of the device-alerts section"
-  },
   "pushHowToUse": "How to use",
   "@pushHowToUse": {
     "description": "Profile: button opening the device-alerts help panel"
@@ -327,10 +323,6 @@
   "pushHelp4": "Tap an alert to open that guest's chat.",
   "@pushHelp4": {
     "description": "Help line 4"
-  },
-  "pushSwitchLabel": "Get guest alerts on this device",
-  "@pushSwitchLabel": {
-    "description": "Profile: label of the device-alerts switch"
   },
   "pushOffHint": "Arrives even when the app is closed. On a computer, keep your browser running.",
   "@pushOffHint": {
@@ -465,10 +457,6 @@
   "@shellReplyTitle": {
     "description": "Title of the list that opens from the Reply button when several chats need the host"
   },
-  "shellNewLinkTitle": "New link for…",
-  "@shellNewLinkTitle": {
-    "description": "Title of the list of homes that opens from the New link button on a phone"
-  },
   "chatsEmpty": "No active chats right now.",
   "@chatsEmpty": {
     "description": "Chats tab: empty state"
@@ -493,14 +481,6 @@
   "@profileRowFeedback": {
     "description": "Profile tab: row that opens the feedback dialog"
   },
-  "profileRowToDaylight": "Switch to Daylight",
-  "@profileRowToDaylight": {
-    "description": "Profile tab: row that switches to the light theme"
-  },
-  "profileRowToMidnight": "Switch to Midnight",
-  "@profileRowToMidnight": {
-    "description": "Profile tab: row that switches to the dark theme"
-  },
   "profileRowLogout": "Logout",
   "@profileRowLogout": {
     "description": "Profile tab: sign-out row"
@@ -512,22 +492,6 @@
   "profileNotifDismiss": "Dismiss",
   "@profileNotifDismiss": {
     "description": "Profile tab: button hiding the blocked-notifications notice"
-  },
-  "dashStatReplies": "Sebastian replies",
-  "@dashStatReplies": {
-    "description": "Home: stat tile label"
-  },
-  "dashStatHours": "Hours saved (est.)",
-  "@dashStatHours": {
-    "description": "Home: stat tile label"
-  },
-  "dashStatAutopilot": "Autopilot rate",
-  "@dashStatAutopilot": {
-    "description": "Home: stat tile label"
-  },
-  "dashStatGuests": "Guests helped",
-  "@dashStatGuests": {
-    "description": "Home: stat tile label"
   },
   "dashLoadError": "We couldn't load your properties. Check your connection.",
   "@dashLoadError": {
@@ -1019,5 +983,413 @@
   "bellArchiveFailed": "We couldn't archive it. Try again.",
   "@bellArchiveFailed": {
     "description": "Bell panel: archive request failed"
-  }
+  },
+  "r3Ready": "Ready",
+  "@r3Ready": {
+    "description": "row: trained home, no confirmed stay"
+  },
+  "r3ReadyGuests": "Ready · guests {dates}",
+  "@r3ReadyGuests": {
+    "description": "row: a stay in progress",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "r3ReadyNext": "Ready · next stay {dates}",
+  "@r3ReadyNext": {
+    "description": "row: the next confirmed stay",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "r3Rereading": "Sebastian is reading your listing again",
+  "@r3Rereading": {
+    "description": "row: Airbnb link being retried"
+  },
+  "r3Continue": "Continue",
+  "@r3Continue": {
+    "description": "row: resume a stopped training"
+  },
+  "r3Delete": "Delete",
+  "@r3Delete": {
+    "description": "row: delete an unfinished home"
+  },
+  "r3DeleteNamed": "Delete {name}",
+  "@r3DeleteNamed": {
+    "description": "row: accessible name of Delete",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r3More": "More options: {name}",
+  "@r3More": {
+    "description": "row: accessible name of the menu",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r3ChatHistory": "Chat history",
+  "@r3ChatHistory": {
+    "description": "row menu"
+  },
+  "r3ChatsAndLinks": "Chats and links",
+  "@r3ChatsAndLinks": {
+    "description": "row menu"
+  },
+  "r7Title": "New link for your guest",
+  "@r7Title": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7GuestName": "Guest name (optional)",
+  "@r7GuestName": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7GuestNameHint": "e.g. Maria Garcia",
+  "@r7GuestNameHint": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7AddLater": "Add dates later",
+  "@r7AddLater": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7AddLaterTip": "Creates the link now. Add the dates later from the chat.",
+  "@r7AddLaterTip": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7Create": "Create link",
+  "@r7Create": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7CheckIn": "Check-in",
+  "@r7CheckIn": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7CheckOut": "Check-out",
+  "@r7CheckOut": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7Time": "Time",
+  "@r7Time": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7TimeTip": "Times come from the listing. Change them for an early or late agreement.",
+  "@r7TimeTip": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7CheckOutTip": "The chat stays open until 24 h after check-out.",
+  "@r7CheckOutTip": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7OutOfOrder": "Check-out is before check-in.",
+  "@r7OutOfOrder": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7PickRange": "Select check-in and check-out",
+  "@r7PickRange": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7Done": "Done",
+  "@r7Done": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7PickDate": "Choose",
+  "@r7PickDate": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7DateOf": "{label} date: {value}",
+  "@r7DateOf": {
+    "description": "New guest link sheet (R7)",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "r7TimeOf": "{label} time: {value}",
+  "@r7TimeOf": {
+    "description": "New guest link sheet (R7)",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "r7ReadyTitle": "Ready for {name}",
+  "@r7ReadyTitle": {
+    "description": "New guest link sheet (R7)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r7ReadyTitleNoName": "Ready for your guest",
+  "@r7ReadyTitleNoName": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7NoDates": "No dates yet",
+  "@r7NoDates": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7WebChat": "Web chat",
+  "@r7WebChat": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7Copy": "Copy",
+  "@r7Copy": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7Copied": "Copied!",
+  "@r7Copied": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7CopyNamed": "Copy {channel}",
+  "@r7CopyNamed": {
+    "description": "New guest link sheet (R7)",
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "r7CopiedNamed": "Copied {channel}",
+  "@r7CopiedNamed": {
+    "description": "New guest link sheet (R7)",
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "r7ManualCopy": "Couldn't copy automatically. Select the link and copy it:",
+  "@r7ManualCopy": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7Share": "Share on WhatsApp",
+  "@r7Share": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7Answers": "Sebastian answers on whichever {name} uses.",
+  "@r7Answers": {
+    "description": "New guest link sheet (R7)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r7AnswersNoName": "Sebastian answers on whichever your guest uses.",
+  "@r7AnswersNoName": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7OpenChat": "Open the chat",
+  "@r7OpenChat": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7ShareHi": "Hi {name}!",
+  "@r7ShareHi": {
+    "description": "New guest link sheet (R7)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r7ShareHiNoName": "Hi!",
+  "@r7ShareHiNoName": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7ShareBody": "For anything about your stay, message Sebastian, my assistant, here: {link}",
+  "@r7ShareBody": {
+    "description": "New guest link sheet (R7)",
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "r7ShareWaHint": "(when it opens, just send the message as it is)",
+  "@r7ShareWaHint": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7ErrorNoTimezone": "Couldn't work out this listing's time zone. Use “Add dates later”, then set the dates in the chat.",
+  "@r7ErrorNoTimezone": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7ErrorNotSent": "Larium didn't answer. Check your connection and try again.",
+  "@r7ErrorNotSent": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7ErrorMaybeMade": "Larium didn't confirm the link. Check Chats before trying again: the guest may already be there.",
+  "@r7ErrorMaybeMade": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7ErrorSession": "Your session expired. Reload the page and sign in again.",
+  "@r7ErrorSession": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7TipTitle": "Create a guest link",
+  "@r7TipTitle": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7TipName": "I've filled in a test name — hit Create link and I'll create real links you can use to message me myself, as a guest.",
+  "@r7TipName": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7TipLinksStart": "You have up to three ways to reach your guest — web chat, WhatsApp, or Telegram. Send whichever you or your guest prefers; it's the same ",
+  "@r7TipLinksStart": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7TipLinksMe": "Me",
+  "@r7TipLinksMe": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7TipLinksEnd": " either way, already briefed on this stay. One more thing to show you first →",
+  "@r7TipLinksEnd": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r6AboutTitle": "Your profile",
+  "r6AboutLine": "Your name and photo",
+  "r6AddName": "Add your name",
+  "r6Unsaved": "Unsaved changes",
+  "r6LoadError": "We couldn't load your profile",
+  "r6Retry": "Try again",
+  "r6NameField": "Name",
+  "r6NicknameField": "What should we call you?",
+  "r6NicknameHelp": "This is how Home greets you. Your guests don't see it.",
+  "r6Homes": "Registered properties",
+  "r6ChangePhoto": "Change photo",
+  "r6Save": "Save",
+  "r6Discard": "Discard changes",
+  "r6Saved": "Profile saved.",
+  "r6SaveFailed": "We couldn't save your profile. Try again.",
+  "r6PhotoFailed": "We couldn't upload the photo. Try again.",
+  "r6StatsTitle": "Sebastian in numbers",
+  "r6StatsMonth": "This month",
+  "r6StatsAll": "All time",
+  "r6StatReplies": "Sebastian's replies",
+  "r6StatHours": "Hours saved (est.)",
+  "r6StatAutopilot": "On autopilot",
+  "r6StatGuests": "Guests helped",
+  "r6StatsError": "We couldn't load your numbers",
+  "r6SettingsLine": "How we reach you and the app's language",
+  "r6AlertsTitle": "How we alert you",
+  "r6BlockedStatus": "Blocked on this device",
+  "r6DeviceTitle": "Notifications on this device",
+  "r6TelegramTitle": "Telegram",
+  "r6EmailTitle": "Email",
+  "r6Connected": "Connected",
+  "r6Waiting": "Waiting",
+  "r6Pending": "Needs confirmation",
+  "r6Connect": "Connect",
+  "r6ConnectName": "Connect {channel}",
+  "@r6ConnectName": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "r6AlertLoadError": "We couldn't check this one.",
+  "r6TelegramLine": "Get alerts and reply from Telegram.",
+  "r6TelegramScan": "Open this link where you use Telegram, or scan the QR code, then tap Start.",
+  "r6CopyLink": "Copy link",
+  "r6LinkFailed": "We couldn't create the link. Try again.",
+  "r6DisconnectTelegramTitle": "Disconnect Telegram?",
+  "r6DisconnectTelegramBody": "You'll stop getting guest alerts there. You can reconnect anytime.",
+  "r6DisconnectTelegramActive": "You'll stop getting guest alerts there. You have a Telegram conversation open: reply from the app after disconnecting.",
+  "r6Disconnect": "Disconnect",
+  "r6DisconnectFailed": "We couldn't disconnect it. Try again.",
+  "r6Cancel": "Cancel",
+  "r6EmailLine": "An email when a guest needs you.",
+  "r6DisconnectEmailTitle": "Disconnect email?",
+  "r6DisconnectEmailBody": "You'll stop getting alerts at {address}. To get them back you'll need to confirm the address again.",
+  "@r6DisconnectEmailBody": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "r6EmailField": "Email for alerts",
+  "r6EmailSend": "Send confirmation link",
+  "r6EmailNote": "We'll email a confirmation link first; alerts only start once it is confirmed.",
+  "r6EmailWaiting": "Check the inbox of {address} and tap the link (it may land in spam).",
+  "@r6EmailWaiting": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "r6Resend": "Resend",
+  "r6Sending": "Sending…",
+  "r6EmailInvalid": "Enter a valid email address.",
+  "r6EmailTooMany": "Too many requests. Wait a few minutes.",
+  "r6EmailSendFailed": "We couldn't send the email. Try again.",
+  "r6EmailFailed": "We couldn't update email alerts. Try again.",
+  "r6TgHelpTitle": "How Telegram replies work",
+  "r6TgHelp1": "When a guest needs you, you'll get an alert there with their message, Sebastian's draft, and a **Mark Resolved** button.",
+  "r6TgHelp2": "Just **type to reply**: it goes straight to that guest, no need to tap anything first.",
+  "r6TgHelp3": "Several guests waiting? You'll see a **list** to pick from. You can also **reply directly** to a guest's **alert message** to jump to them.",
+  "r6TgHelp4": "Send **/switch** anytime to bring that list back.",
+  "r6TgHelp5": "Tap **Mark Resolved** when you're done: Sebastian takes over again and the guest is told.",
+  "r6EmailHelpTitle": "How email alerts work",
+  "r6EmailHelp1": "Tap **Connect**, type your address and tap **Send confirmation link**.",
+  "r6EmailHelp2": "Open that email and tap **Confirm**. Alerts only start once you do, so nobody gets emails they didn't ask for.",
+  "r6EmailHelp3": "The confirmation may land in **Spam**: open it and mark it **Not spam** so your alerts reach your inbox.",
+  "r6EmailHelp4": "Every alert has a **Stop these email alerts** link, and you can turn them off here anytime.",
+  "r6Appearance": "Appearance",
+  "r6AppearanceLine": "How the app looks on this device",
+  "r6Light": "Light",
+  "r6Dark": "Dark",
+  "r6Help": "Help",
+  "r6HelpLine": "The guide, your feedback and the tips",
+  "r6ShowTips": "Show the tips again",
+  "r6ShowTipsLine": "The tips that appear after training a property and making a guest link",
+  "r6Account": "Account",
+  "r6AccountLine": "Password and sign-in",
+  "r6ChangePassword": "Change password",
+  "r6PasswordRules": "At least 8 characters, with capitals and a number",
+  "r6CurrentPassword": "Current password",
+  "r6NewPassword": "New password",
+  "r6RepeatPassword": "Repeat the new password",
+  "r6PwMissing": "Type your current password.",
+  "r6PwShort": "Use at least 8 characters.",
+  "r6PwWeak": "Use upper- and lower-case letters and at least one number.",
+  "r6PwMismatch": "The new passwords don't match.",
+  "r6PwSame": "The new password must be different from the current one.",
+  "r6PwWrong": "The current password isn't right.",
+  "r6PwFailed": "We couldn't change your password. Check your connection and try again.",
+  "r6PwChanged": "Password changed.",
+  "r6DeleteAccount": "Delete my account",
+  "r6DeleteAccountLine": "Permanently deletes your account and all your property data.",
+  "r6DeleteCannotUndo": "This cannot be undone.",
+  "r6DeleteBullet1": "Your account and login are permanently removed.",
+  "r6DeleteBullet2": "All your properties and their training data are deleted.",
+  "r6DeleteBullet3": "Your profile and photo are deleted.",
+  "r6DeleteWord": "DELETE",
+  "r6DeleteType": "Type {word} to confirm",
+  "@r6DeleteType": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "r6DeleteFailed": "We couldn't delete your account. Try again."
 }

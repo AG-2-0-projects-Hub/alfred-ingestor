@@ -54,6 +54,9 @@ import { runI1 } from './scenarios/i1.ts';
 import { runI2 } from './scenarios/i2.ts';
 import { runR0 } from './scenarios/r0.ts';
 import { runR1 } from './scenarios/r1.ts';
+import { runR3 } from './scenarios/r3.ts';
+import { runR7 } from './scenarios/r7.ts';
+import { runR6 } from './scenarios/r6.ts';
 
 export type ScenarioResult = {
   id: string;
@@ -216,6 +219,12 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runR0,
     // Layer 2 — Home and the bell (R1): attention rows, home cards, ended stays, Archive, en + es
     runR1,
+    // Layer 2 — Properties rows (R3): every state, menu, delete, sizes, es, contrast
+    runR3,
+    // Layer 2 — new guest link sheet (R7): home picker, one create, share, failures, resize, Spanish
+    runR7,
+    // Layer 2 — Perfil tab (R6): load and save failures, typed text kept, numbers toggle, alert switches, password and delete windows, logout
+    runR6,
   ];
 }
 

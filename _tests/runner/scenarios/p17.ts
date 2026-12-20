@@ -1,6 +1,6 @@
 import { chromium, type Browser, type Page } from 'playwright';
 import { createECDH, randomBytes, randomUUID } from 'node:crypto';
-import { hydratePage, loginAs, openProfileDialog, recorder, screenText, sees, semantics, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openProfileSection, recorder, screenText, sees, semantics, VP } from '../lib/playwright-helpers.ts';
 import { qaLocale } from './i1.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -85,8 +85,8 @@ export async function runP17(): Promise<ScenarioResult> {
       label: string; brave: boolean; locale: string; viewport: { width: number; height: number };
       theme: 'dark' | 'light'; switchName: RegExp;
     };
-    const en = /Get guest alerts on this device/;
-    const es = /Recibir notificaciones de huéspedes en este dispositivo/;
+    const en = /Notifications on this device/;
+    const es = /Notificaciones en este dispositivo/;
     const phone = { width: 390, height: 844 };
 
     const open = async (c: Case) => {
@@ -107,8 +107,8 @@ export async function runP17(): Promise<ScenarioResult> {
       page = await ctx.newPage();
       await hydratePage(page);
       await semantics(page);
-      // R0 shell: the Profile editor is a row of the Profile tab, at every width.
-      await openProfileDialog(page, c.locale.startsWith('es') ? 'es' : 'en');
+      // Profile tab > Settings (R6), at every width.
+      await openProfileSection(page, 'settings', c.locale.startsWith('es') ? 'es' : 'en');
       await page.waitForTimeout(1_500);
       return { ctx, p: page, calls };
     };
@@ -118,7 +118,7 @@ export async function runP17(): Promise<ScenarioResult> {
       const c: Case = { label: 'brave-desktop-dark', brave: true, locale: 'en-US', viewport: VP, theme: 'dark', switchName: en };
       const { ctx, p, calls } = await open(c);
       const toggle = p.getByRole('switch', { name: c.switchName });
-      need('Brave: section title is "Alerts on this device"', await sees(p, 'Alerts on this device'));
+      need('Brave: the row is "Notifications on this device"', await sees(p, 'Notifications on this device'));
       need('Brave: no "Phone alerts" anywhere', !(await screenText(p)).includes('Phone alerts'));
       await toggle.click();
       const gone = await missing(p, ['Brave is blocking alerts on this device. To fix it:', `1. Open ${ADDRESS}`,

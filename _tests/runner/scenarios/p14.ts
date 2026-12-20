@@ -26,11 +26,6 @@ const SHOTS = process.env.P14_SHOTS_DIR; // debug: also write every screenshot h
 const NO_JUDGE = process.env.P14_NO_JUDGE === '1'; // debug: screenshots only
 const PHONE = { width: 400, height: 860 } as const;
 const MX_OFFSET_H = 6; // Mexico City is UTC-6 all year since 2022
-// New Guest Link dialog at 1440x900, measured on a real screenshot (2026-12-04).
-const DLG = {
-  name: { x: 720, y: 400 },
-  inDateIcon: { x: 760, y: 453 },
-};
 
 const ymd = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -195,7 +190,7 @@ export async function runP14(): Promise<ScenarioResult> {
     };
 
     // ── A. /chat-live: every mode, desktop then phone (the mode toggle is clicked, like a host) ──
-    const header = 'The top shows the guest name and, on the line under it, the property name "Beautiful House with Cascade Pool" followed by the stay dates written like "12-14 Dec" (those are dates, which is correct; what must NOT appear is a long slug-style booking id such as "beautiful-house-with-cascade-p-1ygizn6qz7") for the guest';
+    const header = 'The top shows the guest name and, on the line under it, the property name "Beautiful House with Cascade Pool" followed by the stay dates as a short day range and month, for example "12–14 Dec" (only the format matters: any day numbers and month are correct; what must NOT appear is a long slug-style booking id such as "beautiful-house-with-cascade-p-1ygizn6qz7") for the guest';
     const matrix = async (w: 'desk' | 'phone') => {
       const layout = w === 'desk'
         ? 'The conversation is on the left and a right-hand panel holds a "Guest Links" section and a "Mode" toggle.'
@@ -273,21 +268,20 @@ export async function runP14(): Promise<ScenarioResult> {
     await page.waitForTimeout(6_000);
     await tapFirstCardGuest(page); // "+ Guest"
     await semantics(page);
-    await page.mouse.click(DLG.name.x, DLG.name.y);
+    await page.getByRole('textbox', { name: /Guest name/ }).first().click();
     await page.keyboard.type('QA-P14-popup', { delay: 25 });
-    await page.mouse.click(DLG.inDateIcon.x, DLG.inDateIcon.y);
-    await page.waitForTimeout(1_500);
+    await tap(page, /^Check-in date:/);
     await pickRange(page, nextMonth(14), nextMonth(16));
     await judge(page, 'new-link-range',
-      'A "New Guest Link" dialog with Guest name "QA-P14-popup", both Check-in and Check-out dates filled in, no red error, and an enabled gold "Generate Link" button.');
-    await tap(page, 'Generate Link');
+      'A "New link for your guest" window with Guest name "QA-P14-popup", Check-in and Check-out tiles that each show a date and a time, no red error, and an enabled gold "Create link" button.');
+    await tap(page, 'Create link');
     await sleep(2_000);
     const pop = (await rest(`guests?name=eq.QA-P14-popup&order=created_at.desc&limit=1&select=booking_id,check_in,check_out`))[0];
     need('popup guest stored with the picked range (next month 14 15:00 -> 16 11:00)', !!pop
       && new Date(pop.check_in).getTime() === mxInstant(ymd(nextMonth(14)), '15:00')
       && new Date(pop.check_out).getTime() === mxInstant(ymd(nextMonth(16)), '11:00'), JSON.stringify(pop));
     cleanup.push(pop.booking_id);
-    await tap(page, 'Open Host Chat');
+    await tap(page, 'Open the chat');
     await page.waitForTimeout(3_000);
     await semantics(page);
     await tap(page, 'Intervene');

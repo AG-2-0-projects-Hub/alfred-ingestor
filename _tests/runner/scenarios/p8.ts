@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import { env } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, openProfileDialog, scrollPastPhoneAlerts, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openProfileSection, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P8 — tgh-disconnect-01
@@ -93,22 +93,19 @@ export async function runP8(): Promise<ScenarioResult> {
     await loginAs(page);
     notes.push('logged in');
 
-    const vp = page.viewportSize() ?? VP;
-    await openProfileDialog(page); // R0 shell: "Edit profile" row of the Profile tab
-    await scrollPastPhoneAlerts(page);
+    await openProfileSection(page, 'settings'); // Profile tab > Settings (R6)
 
     const connectedShot = await page.screenshot({ fullPage: true });
     artifacts.connectedScreenshot = connectedShot.toString('base64');
     const connectedVerdict = await judgeScreenshot(
       connectedShot,
-      'A "Telegram alerts" section showing "Telegram connected" (green checkmark) with a red "Disconnect" text link visible below it.',
+      'A "Settings" window where the "Telegram" row shows a green "Connected" and a switch that is on.',
     );
     notes.push(`connected-state judge: ${connectedVerdict.pass ? 'PASS' : 'FAIL'} — ${connectedVerdict.notes}`);
-    if (!connectedVerdict.pass) throw new Error('Connected state with Disconnect link did not render as expected');
+    if (!connectedVerdict.pass) throw new Error('Connected state with its switch did not render as expected');
 
-    // "Disconnect" text link, directly below the connected-state row.
-    // (y re-measured 2026-10-01 after the Email alerts section made the dialog taller)
-    await page.mouse.click(vp.width * 0.386, vp.height * 0.682);
+    // Turning the switch off asks first.
+    await page.getByRole('switch', { name: 'Telegram' }).click();
     await page.waitForTimeout(700);
 
     const confirmShot = await page.screenshot({ fullPage: true });
@@ -120,15 +117,14 @@ export async function runP8(): Promise<ScenarioResult> {
     notes.push(`confirm-dialog judge: ${confirmVerdict.pass ? 'PASS' : 'FAIL'} — ${confirmVerdict.notes}`);
     if (!confirmVerdict.pass) throw new Error('Disconnect confirmation dialog did not render as expected');
 
-    // Confirm dialog's "Disconnect" button (filled, bottom-right of the dialog).
-    await page.mouse.click(vp.width * 0.613, vp.height * 0.546);
+    await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
     await page.waitForTimeout(1500);
 
     const revertedShot = await page.screenshot({ fullPage: true });
     artifacts.revertedScreenshot = revertedShot.toString('base64');
     const revertedVerdict = await judgeScreenshot(
       revertedShot,
-      'The "Telegram alerts" section showing a "Connect Telegram" button, with NO "Telegram connected" text and NO "Disconnect" link visible anywhere.',
+      'The "Telegram" row showing a "Connect" button, with NO green "Connected" text and no switch on that row.',
     );
     notes.push(`reverted-state judge: ${revertedVerdict.pass ? 'PASS' : 'FAIL'} — ${revertedVerdict.notes}`);
 

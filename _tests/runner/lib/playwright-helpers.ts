@@ -75,8 +75,11 @@ export async function loginAs(
 ): Promise<void> {
   const vp = page.viewportSize() ?? VP;
   const x = vp.width * AUTH.x;
+  // Typed keys are lost until Flutter's hidden input has the focus (seen on a busy computer).
+  const typing = () => page.waitForFunction(() => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? ''), null, { timeout: 10_000 });
 
   await page.mouse.click(x, vp.height * AUTH.emailY);
+  await typing();
   await page.waitForTimeout(400);
   await page.keyboard.type(email, { delay: 30 });
 
@@ -88,40 +91,37 @@ export async function loginAs(
   await page.waitForTimeout(6_000); // wait for dashboard to hydrate
 }
 
-// The full property cards ("+ Guest", "Details") are on the Properties tab; Home has the short
-// ones (R1). Either language.
+// Every home's row (state, setup action, the ⋮ menu) is on the Properties tab (R3); Home has its
+// cards (R1). Either language.
 export async function openProperties(page: Page): Promise<void> {
   await semantics(page);
   await page.getByRole('button', { name: /^(Properties|Propiedades)$/ }).last().click();
   await page.waitForTimeout(1_200);
 }
 
-// Clicks the dashboard's "Add Property" tile (the tile after the last real property card). By its
-// name in the semantics tree, not by position: B3b put a "New guest link" row above the grid, which
-// moved every card, so the old count-based coordinates no longer land (2026-12-09). The empty-state
+// Clicks "+ Add property" on the Properties tab. By its name in the semantics tree, not by
+// position: positions moved more than once (B3b, R0, R3). The empty-state
 // "Add Your First Property" button only exists on an account with zero properties, which the QA
 // account no longer is (it owns the isolated QA property several scenarios depend on).
 export async function openAddPropertyFromDashboard(page: Page): Promise<void> {
   await openProperties(page);
-  await page.getByRole('button', { name: /Add Property/ }).last().click();
+  await page.getByRole('button', { name: /Add property|Agregar propiedad/i }).last().click();
   await page.waitForTimeout(2_000);
 }
 
-// The first property card's "+ Guest" button, found by name (B3b moved the cards down, so the
-// CARD1 coordinates no longer land). Opens the New Guest Link form.
+// The first ready home's ⋮ menu -> "Guest link". Opens the New Guest Link form.
 export async function tapFirstCardGuest(page: Page): Promise<void> {
   await openProperties(page);
-  await page.getByRole('button', { name: '+ Guest' }).first().click();
+  await page.getByRole('button', { name: /^(More options|Más opciones): / }).first().click();
+  await page.waitForTimeout(800);
+  await page.getByRole('menuitem', { name: /^(Guest link|Link para tu huésped)$/ }).click();
   await page.waitForTimeout(2_500);
 }
 
-// Taps the first property card's body (opens its details since 2026-12-20). Found relative to its "+ Guest" button:
-// the body is the card above that row.
+// Taps the first property row (opens its details).
 export async function tapFirstCardBody(page: Page): Promise<void> {
   await openProperties(page);
-  const box = await page.getByRole('button', { name: '+ Guest' }).first().boundingBox();
-  if (!box) throw new Error('no "+ Guest" button on the dashboard');
-  await page.mouse.click(box.x + box.width / 2, box.y - 120);
+  await page.getByRole('button', { name: /^(Open|Abrir) .+\. / }).first().click();
   await page.waitForTimeout(1_500);
 }
 
@@ -130,19 +130,6 @@ export async function openFirstHomeCard(page: Page): Promise<void> {
   await semantics(page);
   await page.getByRole('button', { name: /^(Open|Abrir) (?!the chat|el chat)/ }).first().click();
   await page.waitForTimeout(1_500);
-}
-
-// Profile dialog: "Phone alerts" (2026-12-07) sits above Telegram and Email. Scroll past it so the
-// click points below are back where they were measured. 146 px = that section's height in headless
-// Chromium, where notifications always read as blocked. Goes to the top first, so it can be repeated
-// after the dialog has scrolled itself (it does after Connect Telegram and an email-alert request).
-export async function scrollPastPhoneAlerts(page: Page): Promise<void> {
-  const vp = page.viewportSize() ?? VP;
-  await page.mouse.move(vp.width / 2, vp.height / 2);
-  await page.mouse.wheel(0, -5000);
-  await page.waitForTimeout(500);
-  await page.mouse.wheel(0, 146);
-  await page.waitForTimeout(800);
 }
 
 // Saves a full-page screenshot to the reports dir and returns its path.
@@ -177,17 +164,20 @@ export async function sees(page: Page, text: string | RegExp, ms = 10_000): Prom
 }
 
 // The host app's frame (R0, 2026-12-18): four tabs in a bottom bar (< 900 px) or a left sidebar
-// (>= 900 px); Logout, Settings, the guide and the Profile editor are rows of the Profile tab.
+// (>= 900 px). The Profile tab (R6) has the host's block on top (it opens "Your profile") and the
+// rows Settings, Appearance, Help and Account, each opening its own window.
 // Tabs are found by their name in the semantics tree, so they work at any width.
 export type ShellLang = 'en' | 'es';
 const TAB_NAMES = {
   en: { home: 'Home', chats: 'Chats', properties: 'Properties', profile: 'Profile' },
   es: { home: 'Inicio', chats: 'Chats', properties: 'Propiedades', profile: 'Perfil' },
 } as const;
+// Each name is the start of the row's accessible name (a row may add a status under it).
 const ROW_NAMES = {
-  en: { edit: 'Edit profile', settings: 'Settings', logout: 'Logout' },
-  es: { edit: 'Editar perfil', settings: 'Ajustes', logout: 'Cerrar sesión' },
+  en: { profile: /Edit profile/, settings: /^Settings/, appearance: /^Appearance/, help: /^Help/, account: /^Account/, logout: 'Logout', close: 'Close' },
+  es: { profile: /Editar perfil/, settings: /^Ajustes/, appearance: /^Apariencia/, help: /^Ayuda/, account: /^Cuenta/, logout: 'Cerrar sesión', close: 'Cerrar' },
 } as const;
+export type ProfileSection = 'profile' | 'settings' | 'appearance' | 'help' | 'account';
 
 // The left edge of the content: 240 px of sidebar at >= 900 px wide, none below.
 export const contentLeft = (page: Page): number => ((page.viewportSize() ?? VP).width >= 900 ? 240 : 0);
@@ -198,18 +188,25 @@ export async function openTab(page: Page, tab: keyof typeof TAB_NAMES.en, lang: 
   await page.waitForTimeout(1_200);
 }
 
-async function profileRow(page: Page, row: keyof typeof ROW_NAMES.en, lang: ShellLang): Promise<void> {
+// Opens one of the Profile tab's windows.
+export async function openProfileSection(page: Page, section: ProfileSection, lang: ShellLang = 'en'): Promise<void> {
   await openTab(page, 'profile', lang);
-  await page.getByRole('button', { name: ROW_NAMES[lang][row], exact: true }).last().click();
+  await page.getByRole('button', { name: ROW_NAMES[lang][section] }).last().click();
   await page.waitForTimeout(1_500);
 }
 
-// The Profile editor dialog (was the top bar's Profile icon).
-export const openProfileDialog = (page: Page, lang: ShellLang = 'en') => profileRow(page, 'edit', lang);
-// The Settings dialog (was the top bar's gear).
-export const openSettingsDialog = (page: Page, lang: ShellLang = 'en') => profileRow(page, 'settings', lang);
-// Logout (was the top bar's Logout button).
-export const signOut = (page: Page, lang: ShellLang = 'en') => profileRow(page, 'logout', lang);
+// The ✕ of the window on top.
+export async function closeWindow(page: Page, lang: ShellLang = 'en'): Promise<void> {
+  await page.getByRole('button', { name: ROW_NAMES[lang].close, exact: true }).last().click();
+  await page.waitForTimeout(900);
+}
+
+// Logout: Account on the Profile tab, then "Logout".
+export async function signOut(page: Page, lang: ShellLang = 'en'): Promise<void> {
+  await openProfileSection(page, 'account', lang);
+  await page.getByRole('button', { name: ROW_NAMES[lang].logout, exact: true }).last().click();
+  await page.waitForTimeout(1_500);
+}
 
 // The QA host over the API, for setting up and checking data. Never log what it returns raw.
 export async function qaHost() {

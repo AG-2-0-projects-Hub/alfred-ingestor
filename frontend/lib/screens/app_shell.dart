@@ -19,7 +19,7 @@ import 'tabs/home_tab.dart';
 import 'tabs/profile_tab.dart';
 import 'tabs/properties_tab.dart';
 
-enum _Sheet { none, reply, newLink, bell }
+enum _Sheet { none, reply, bell }
 
 /// The host's frame (R0, 2026-12-18): four tabs (Home, Chats, Properties,
 /// Profile), a floating bar with a raised gold button below 900 px, a left
@@ -143,18 +143,11 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  /// "+ New link", today's rule: one home = its form; several = a list of the
-  /// ready ones first, the others greyed with the reason.
+  /// "+ New link": the sheet, where the host picks the home.
   void _onNewLink() {
-    final ready = _ready;
-    if (ready.isEmpty) return;
-    if (_data.properties.length == 1) {
-      _data.openGuestLink(ready.first);
-    } else if (_sheet == _Sheet.newLink) {
-      _closeSheet();
-    } else {
-      _openSheet(_Sheet.newLink);
-    }
+    if (_ready.isEmpty) return;
+    _closeSheet();
+    _data.openGuestLink();
   }
 
   /// The one-line reason next to a disabled button; null when enabled or still
@@ -336,37 +329,19 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  /// The small list above the bar: the chats that need the host (Reply) or the
-  /// homes to make a link for (+ New link).
+  /// The small list above the bar: the chats that need the host (Reply).
   Widget _sheetPanel(BoxConstraints c, AppLocalizations l10n,
       List<Map<String, dynamic>> needs) {
     final p = context.palette;
-    final reply = _sheet == _Sheet.reply;
-    final title = reply ? l10n.shellReplyTitle : l10n.shellNewLinkTitle;
-    final List<Widget> rows;
-    if (reply) {
-      rows = [
-        for (final conv in needs)
-          ChatRow(
-              key: ValueKey(conv['id'] ?? conv['booking_id']),
-              data: _data,
-              conv: conv,
-              onBeforeOpen: _closeSheet),
-      ];
-    } else {
-      final ready = _ready;
-      final rest = _data.properties.where((x) => !isPropertyReady(x));
-      rows = [
-        for (final prop in ready)
-          _homeRow(prop['name'] as String? ?? l10n.dashProperty, null, () {
-            _closeSheet();
-            _data.openGuestLink(prop);
-          }),
-        for (final prop in rest)
-          _homeRow(prop['name'] as String? ?? l10n.dashProperty,
-              notReadyReason(l10n, propertyPhase(prop)), null),
-      ];
-    }
+    final title = l10n.shellReplyTitle;
+    final rows = [
+      for (final conv in needs)
+        ChatRow(
+            key: ValueKey(conv['id'] ?? conv['booking_id']),
+            data: _data,
+            conv: conv,
+            onBeforeOpen: _closeSheet),
+    ];
     return Semantics(
       container: true,
       label: title,
@@ -410,33 +385,12 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  Widget _homeRow(String name, String? why, VoidCallback? onTap) {
-    final p = context.palette;
-    return ListTile(
-      enabled: onTap != null,
-      contentPadding: EdgeInsets.zero,
-      minVerticalPadding: 4,
-      // Explicit colours: a disabled tile's own grey is unreadable, and the
-      // reason is something the host has to read.
-      title: Text(name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-              color: onTap == null ? p.textSecondary : p.textPrimary)),
-      subtitle: why == null
-          ? null
-          : Text(why, style: TextStyle(color: p.textSecondary)),
-      onTap: onTap,
-    );
-  }
-
   // ── Desktop ──────────────────────────────────────────────────────────────
   Widget _desktop(BoxConstraints c) {
     final mq = MediaQuery.of(context);
     final l10n = AppLocalizations.of(context);
     final needs = _data.needsHostChats;
-    final ready = _ready;
-    final enabled = ready.isNotEmpty;
+    final enabled = _ready.isNotEmpty;
     return Row(
       // Stretch: the sidebar fills the height even though its content scrolls.
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -445,7 +399,7 @@ class _AppShellState extends State<AppShell> {
           tab: _tab,
           onTab: _selectTab,
           badge: needs.length,
-          newLink: _desktopNewLink(l10n, ready),
+          newLink: _desktopNewLink(l10n, enabled),
           reason: enabled ? null : _reason(l10n),
           initial: _initial,
           avatarUrl: _data.hostAvatarUrl,
@@ -488,60 +442,14 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  Widget _desktopNewLink(
-      AppLocalizations l10n, List<Map<String, dynamic>> ready) {
-    final p = context.palette;
+  Widget _desktopNewLink(AppLocalizations l10n, bool enabled) {
     const icon = Icon(Icons.add_link_rounded, size: 18);
     final label = Text(l10n.shellNewLink);
-    Widget wide(Widget b) => SizedBox(width: double.infinity, child: b);
-    if (ready.isEmpty) {
-      return wide(
-          OutlinedButton.icon(onPressed: null, icon: icon, label: label));
-    }
-    if (_data.properties.length == 1) {
-      return wide(FilledButton.icon(
-          onPressed: () => _data.openGuestLink(ready.first),
-          icon: icon,
-          label: label));
-    }
-    final rest = _data.properties.where((x) => !isPropertyReady(x));
-    return wide(MenuAnchor(
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(p.surface),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-      ),
-      builder: (context, controller, _) => FilledButton.icon(
-        onPressed: () =>
-            controller.isOpen ? controller.close() : controller.open(),
-        icon: icon,
-        label: Row(mainAxisSize: MainAxisSize.min, children: [
-          label,
-          const Icon(Icons.arrow_drop_down_rounded, size: 20),
-        ]),
-      ),
-      menuChildren: [
-        for (final prop in ready)
-          MenuItemButton(
-            onPressed: () => _data.openGuestLink(prop),
-            child: Text(prop['name'] as String? ?? l10n.dashProperty),
-          ),
-        for (final prop in rest)
-          MenuItemButton(
-            onPressed: null,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Explicit colours, same reason as _homeRow.
-                Text(prop['name'] as String? ?? l10n.dashProperty,
-                    style: TextStyle(color: p.textSecondary)),
-                Text(notReadyReason(l10n, propertyPhase(prop)),
-                    style: GoogleFonts.manrope(
-                        fontSize: 11, color: p.textSecondary)),
-              ],
-            ),
-          ),
-      ],
-    ));
+    return SizedBox(
+      width: double.infinity,
+      child: enabled
+          ? FilledButton.icon(onPressed: _onNewLink, icon: icon, label: label)
+          : OutlinedButton.icon(onPressed: null, icon: icon, label: label),
+    );
   }
 }

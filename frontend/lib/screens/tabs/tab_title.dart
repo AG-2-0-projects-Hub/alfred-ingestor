@@ -11,6 +11,7 @@ class TabTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
         child: Semantics(
+          container: true, // its own node: else a button beside it swallows the heading
           header: true,
           child: Text(
             text,

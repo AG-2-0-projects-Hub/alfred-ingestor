@@ -12,8 +12,8 @@ import type { ScenarioResult } from '../run.ts';
 //   - a setup step waits (conflicts, stalled, error): the card's action is plain, the gold one is still
 //     "+ New link" for the ready home;
 //   - no home is ready (only processing): nothing is gold, "+ New link" is disabled and says why;
-//   - one ready home: "+ New link" opens the form directly; several: a list of homes, ready ones first,
-//     the others greyed with their reason;
+//   - "+ New link" opens the new-link sheet (R7); its home picker lists ready homes first, the others
+//     greyed with their reason; with one ready home it is already picked;
 //   - desktop: the sidebar's "+ New link" is the gold one.
 // Gold = the button's fill, read from the pixels. The tables are invented in the browser.
 
@@ -90,6 +90,9 @@ export async function runT3(): Promise<ScenarioResult> {
     // The list: ready ones first, the processing one greyed with its reason.
     await newLink(p).first().click();
     await p.waitForTimeout(1_500);
+    await semantics(p);
+    await p.getByRole('button', { name: /Property/ }).last().click(); // the home picker
+    await p.waitForTimeout(1_500);
     await shot(p, 'a-menu');
     const menu = await screenText(p);
     check('A list: lists the ready homes', menu.includes('QA T3 Casa 1') && menu.includes('QA T3 Casa 2'));
@@ -133,7 +136,7 @@ export async function runT3(): Promise<ScenarioResult> {
     gold = await goldButtons(p);
     check('E one home: "+ New link" is gold', gold.length === 1 && /\+ New link/.test(gold[0]), gold.join(' | '));
     await newLink(p).first().click();
-    check('E ... it opens the guest link form', await sees(p, 'Generate Link', 8_000));
+    check('E ... it opens the guest link form', await sees(p, 'Create link', 8_000));
     await shot(p, 'e-form');
     await ctx.close();
 

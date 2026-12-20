@@ -6,8 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../l10n/app_localizations.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
+import '../utils/relative_time.dart';
 
 /// The browser's IANA time zone ("America/Mexico_City"), or null if it can't be
 /// read. Only used as the LAST fallback when the listing's own zone is unknown
@@ -84,27 +86,24 @@ class GuestStayController extends ChangeNotifier {
       (checkInTime.text.isEmpty || validTime(checkInTime.text)) &&
       (checkOutTime.text.isEmpty || validTime(checkOutTime.text));
 
-  /// The one visible error line (null = nothing to complain about yet).
-  String? get error {
+  /// Both dates are in and check-out does not come after check-in: the one thing
+  /// there is to complain about.
+  bool get outOfOrder {
     final din = parseDate(checkInDate.text);
     final dout = parseDate(checkOutDate.text);
-    if (din != null && dout != null) {
-      if (dout.isBefore(din)) return 'Check-out is before check-in.';
-      if (dout == din &&
-          validTime(checkInTime.text) &&
-          validTime(checkOutTime.text) &&
-          checkOutTime.text.compareTo(checkInTime.text) <= 0) {
-        return 'Check-out is before check-in.';
-      }
-    }
-    return null;
+    if (din == null || dout == null) return false;
+    if (dout.isBefore(din)) return true;
+    return dout == din &&
+        validTime(checkInTime.text) &&
+        validTime(checkOutTime.text) &&
+        checkOutTime.text.compareTo(checkInTime.text) <= 0;
   }
 
   bool get complete =>
       parseDate(checkInDate.text) != null &&
       parseDate(checkOutDate.text) != null &&
       _timesValid &&
-      error == null;
+      !outOfOrder;
 
   /// Request body for POST /api/guests (spread) or /api/guests/{id}/stay.
   Map<String, dynamic> toBody(String timezone) => {
@@ -144,40 +143,69 @@ class GuestStayController extends ChangeNotifier {
   }
 }
 
-const _timeTip =
-    'Times come from the listing. Change them for an early or late agreement.';
-const _checkOutTip = 'The chat stays open until 24 h after check-out.';
-
-/// Check-in / Check-out rows: a date picked in the calendar (tapping the field
-/// opens it) and an optional time each.
-/// Explanations live in hover tooltips (long-press on phones); only an error
-/// is ever shown as text.
+/// Check-in / Check-out: a date picked in the calendar and an optional time each.
+/// Two rows of fields in the live-chat panels; two tiles side by side in the
+/// new-link sheet ([tiles]). Explanations live in hover tooltips (long-press on
+/// phones); only an error is ever shown as text.
 class GuestStayFields extends StatelessWidget {
   final GuestStayController controller;
   final bool compact; // the 320 px live-chat panel
+  final bool tiles; // the new-link sheet
   const GuestStayFields(
-      {super.key, required this.controller, this.compact = false});
+      {super.key,
+      required this.controller,
+      this.compact = false,
+      this.tiles = false});
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final err = controller.error;
+        final wrong = controller.outOfOrder;
+        // A year on either date ([dayLabel] shows it) doesn't fit beside the
+        // time: both tiles then stack, so they stay the same height.
+        final year = DateTime.now().year;
+        final stacked = [controller.checkInDate, controller.checkOutDate].any(
+            (c) =>
+                (GuestStayController.parseDate(c.text)?.year ?? year) != year);
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            _row(context, 'Check-in', controller.checkInDate,
-                controller.checkInTime, null, err != null),
-            SizedBox(height: compact ? 8 : 10),
-            _row(context, 'Check-out', controller.checkOutDate,
-                controller.checkOutTime, _checkOutTip, err != null),
-            if (err != null) ...[
+            if (tiles)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                      child: _tile(context, l10n.r7CheckIn,
+                          controller.checkInDate, controller.checkInTime,
+                          tip: l10n.r7TimeTip,
+                          invalid: false,
+                          stacked: stacked)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: _tile(context, l10n.r7CheckOut,
+                          controller.checkOutDate, controller.checkOutTime,
+                          tip: '${l10n.r7CheckOutTip} ${l10n.r7TimeTip}',
+                          invalid: wrong,
+                          stacked: stacked)),
+                ],
+              )
+            else ...[
+              _row(context, l10n.r7CheckIn, controller.checkInDate,
+                  controller.checkInTime, null, false),
+              SizedBox(height: compact ? 8 : 10),
+              _row(context, l10n.r7CheckOut, controller.checkOutDate,
+                  controller.checkOutTime, l10n.r7CheckOutTip, wrong),
+            ],
+            if (wrong) ...[
               const SizedBox(height: 4),
-              Text(err,
+              Text(l10n.r7OutOfOrder,
                   style: GoogleFonts.manrope(
-                      fontSize: 11, color: context.palette.danger)),
+                      fontSize: tiles ? 13 : 11,
+                      color: context.palette.danger)),
             ],
           ],
         );
@@ -185,8 +213,90 @@ class GuestStayFields extends StatelessWidget {
     );
   }
 
+  Widget _tile(BuildContext context, String label, TextEditingController date,
+      TextEditingController time,
+      {required String tip, required bool invalid, required bool stacked}) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final day = GuestStayController.parseDate(date.text);
+    final dayText =
+        day == null ? l10n.r7PickDate : dayLabel(day, l10n.localeName);
+    final timeText = time.text.isEmpty ? '--:--' : time.text;
+    final dateTap = _tap(
+      l10n.r7DateOf(label, dayText),
+      () => _pickRange(context),
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.calendar_today_outlined,
+            size: 16, color: invalid ? p.danger : p.primary),
+        const SizedBox(width: 6),
+        Text(dayText,
+            style: GoogleFonts.manrope(
+                fontSize: 14,
+                color: day == null ? p.textSecondary : p.textPrimary)),
+      ]),
+    );
+    final timeTap = _tap(
+      l10n.r7TimeOf(label, timeText),
+      () => _pickTime(context, time),
+      Text(timeText,
+          style: GoogleFonts.manrope(
+              fontSize: 14,
+              color: time.text.isEmpty ? p.textSecondary : p.textPrimary)),
+    );
+    return Tooltip(
+      message: tip,
+      waitDuration: const Duration(milliseconds: 500),
+      verticalOffset: 64, // under the tile, never over its date or time
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 8, 2),
+        decoration: BoxDecoration(
+          border: Border.all(color: invalid ? p.danger : p.border),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label,
+                style:
+                    GoogleFonts.manrope(fontSize: 12, color: p.textSecondary)),
+            if (stacked) ...[
+              dateTap,
+              // Under the date's text, past its calendar icon.
+              Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 22),
+                  child: timeTap),
+            ] else
+              // Still wraps if a tile ever gets too narrow (large text).
+              Wrap(spacing: 4, children: [dateTap, timeTap]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tap(String name, VoidCallback onTap, Widget child) => Semantics(
+        button: true,
+        label: name,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+            // At the start, so a stacked time lines up under its date.
+            child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: 1,
+                heightFactor: 1,
+                child: child),
+          ),
+        ),
+      );
+
   Widget _row(BuildContext context, String label, TextEditingController date,
-      TextEditingController time, String? dateTip, bool pairError) {
+      TextEditingController time, String? dateTip, bool dateInvalid) {
+    final l10n = AppLocalizations.of(context);
     // Red only once the text is fully typed (a half-typed time isn't "wrong" yet).
     final timeInvalid =
         time.text.length == 5 && !GuestStayController.validTime(time.text);
@@ -195,17 +305,17 @@ class GuestStayFields extends StatelessWidget {
       controller: date,
       label: label,
       icon: Icons.calendar_today_outlined,
-      invalid: pairError && label == 'Check-out',
+      invalid: dateInvalid,
       pickOnly: true,
       onPick: () => _pickRange(context),
     );
     final timeField = Tooltip(
-      message: _timeTip,
+      message: l10n.r7TimeTip,
       waitDuration: const Duration(milliseconds: 500),
       child: _field(
         context,
         controller: time,
-        label: 'Time',
+        label: l10n.r7Time,
         hint: 'HH:MM',
         icon: Icons.schedule_rounded,
         invalid: timeInvalid,
@@ -250,7 +360,8 @@ class GuestStayFields extends StatelessWidget {
       controller: controller,
       readOnly: pickOnly,
       onTap: pickOnly ? onPick : null,
-      selectAllOnFocus: pickOnly ? false : null, // no highlighted date after picking
+      selectAllOnFocus:
+          pickOnly ? false : null, // no highlighted date after picking
       mouseCursor: pickOnly ? SystemMouseCursors.click : null,
       keyboardType: TextInputType.datetime,
       style: TextStyle(fontSize: compact ? 13 : 14),
@@ -271,7 +382,8 @@ class GuestStayFields extends StatelessWidget {
           color: invalid ? p.danger : p.textSecondary,
           onPressed: onPick,
         ),
-        suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 32),
+        suffixIconConstraints:
+            const BoxConstraints(minWidth: 36, minHeight: 32),
         enabledBorder: border(invalid ? p.danger : p.border),
         focusedBorder: border(invalid ? p.danger : p.primary, 1.5),
       ),
@@ -299,8 +411,8 @@ class GuestStayFields extends StatelessWidget {
               inRange(dout))
           ? DateTimeRange(start: din, end: dout)
           : null,
-      helpText: 'Select check-in and check-out',
-      saveText: 'Done',
+      helpText: AppLocalizations.of(context).r7PickRange,
+      saveText: AppLocalizations.of(context).r7Done,
       // Full screen on a phone; a dialog-sized window on a desktop.
       builder: (ctx, child) => MediaQuery.of(ctx).size.width < 600
           ? child!

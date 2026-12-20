@@ -2,7 +2,7 @@ import { chromium, type BrowserContext, type Page } from 'playwright';
 import { createECDH, randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { env, stagingUrlWithBypass } from '../lib/env.ts';
-import { hydratePage, loginAs, openProfileDialog, VP } from '../lib/playwright-helpers.ts';
+import { closeWindow, hydratePage, loginAs, openProfileSection, signOut, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P15 — web-push-01
@@ -24,7 +24,7 @@ import type { ScenarioResult } from '../run.ts';
 const STUB_API = process.env.P15_STUB_API === '1';
 const SHOTS = process.env.P15_SHOTS_DIR;
 const PUBLIC_KEY = 'BGghPKFRTNTJGTZuj5mlvJmEsRKfOBepUM3aCT8ikXsxAls3gG-m81cJyfQEbYikXjEZzoIdJPvAms1QddbmQvs';
-const SWITCH = /Get guest alerts on this device/;
+const SWITCH = /Notifications on this device/;
 
 type Call = { path: string; auth: string; body: any; status?: number; answer?: any };
 
@@ -161,7 +161,7 @@ export async function runP15(): Promise<ScenarioResult> {
 
     await hydratePage(page);
     await loginAs(page);
-    const openProfile = (p: Page) => openProfileDialog(p); // R0 shell: Profile tab > "Edit profile"
+    const openProfile = (p: Page) => openProfileSection(p, 'settings'); // Profile tab > Settings (R6)
     await openProfile(page);
     const toggle = page.getByRole('switch', { name: SWITCH });
     const checked = () => toggle.getAttribute('aria-checked');
@@ -251,7 +251,7 @@ export async function runP15(): Promise<ScenarioResult> {
       return url;
     })()`);
     need('tapping the alert opens that guest\'s chat', opened === chat, String(opened));
-    await tap(page, 'Cancel');
+    await closeWindow(page);
 
     // ── Dashboard: no second, in-tab alert while phone alerts are on (row 14) ──
     let needsAttention = false;
@@ -315,12 +315,12 @@ export async function runP15(): Promise<ScenarioResult> {
     need('...and their switch reads Off', (await checked()) === 'false');
     await flip();
     need('they can turn it on for themselves', (await waitCalls('subscribe', 5)) && (await checked()) === 'true' && (await owner()) === hostId);
-    await tap(page, 'Cancel');
+    await closeWindow(page);
 
     // ── Sign-out stops this device (row 17) ──
     before = mine('unsubscribe').length;
     need('device is on before signing out', await hasSub());
-    await tap(page, 'Logout');
+    await signOut(page);
     need('sign-out unsubscribes this device', (await waitCalls('unsubscribe', before + 1)) && !(await hasSub()) && (await owner()) === null);
 
     // Same check on the sign-in path (not only app start).

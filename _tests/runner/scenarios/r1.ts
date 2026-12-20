@@ -113,10 +113,10 @@ export async function runR1(): Promise<ScenarioResult> {
     const n = (await p.getByText(home, { exact: true }).first().boundingBox())!;
     await p.mouse.click(n.x + 20, n.y - 60);
   };
-  // A Properties card is one button holding its name and everything on it; tap its photo.
+  // A Properties row is one button holding its photo, name and status line.
   const tapFullCard = async (p: Page, home: string) => {
     const c = (await p.getByRole('button', { name: new RegExp(`^Open ${home}`) }).last().boundingBox())!;
-    await p.mouse.click(c.x + c.width / 2, c.y + 60);
+    await p.mouse.click(c.x + c.width / 2, c.y + c.height / 2);
   };
   // Is the text within [px] rows of the button: the same row or card.
   const beside = async (p: Page, text: string, button: string, px = 60) => {

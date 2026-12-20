@@ -1,7 +1,7 @@
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { fakeDashboard, at, type FakeData } from '../lib/fake-dashboard.ts';
 import { stagingUrlWithBypass } from '../lib/env.ts';
-import { hydratePage, loginAs, openTab, recorder, screenText, sees, semantics, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openTab, recorder, screenText, sees, semantics, VP, closeWindow, openProfileSection, signOut } from '../lib/playwright-helpers.ts';
 import { qaLocale } from './i1.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -83,7 +83,7 @@ export async function runR0(): Promise<ScenarioResult> {
       need('Properties tab shows the homes', (await heading(p, 'Properties')) && (await sees(p, 'Casita Costa')));
       await tabBtn(p, 'Profile').click();
       await p.waitForTimeout(1_200);
-      need('Profile tab shows the email and every row', (await sees(p, 'Signed in as')) && (await sees(p, 'Edit profile')) && (await sees(p, 'Settings')) && (await sees(p, 'Host setup guide')) && (await sees(p, 'Send feedback')) && (await sees(p, /Switch to (Daylight|Midnight)/)) && (await sees(p, 'Logout')));
+      need('Profile tab shows the host block, the numbers and every row', (await sees(p, 'Edit profile')) && (await sees(p, 'Sebastian in numbers')) && (await sees(p, 'Settings')) && (await sees(p, 'Appearance')) && (await sees(p, 'Help')) && (await sees(p, 'Account')));
       await shot(p, 'r0-1440-profile');
       await ctx.close();
     }
@@ -137,10 +137,10 @@ export async function runR0(): Promise<ScenarioResult> {
         need('sheet closes itself when nobody needs the host', !(await sees(p, 'These chats need you', 1_000)));
         need('the centre button is now "+ New link"', (await p.getByRole('button', { name: /\+ New link/ }).count()) === 1 && (await tabBtn(p, 'Reply').count()) === 0);
         await shot(p, 'r0-390-newlink');
-        // Two ready homes: "+ New link" opens a list of homes.
+        // Two ready homes: "+ New link" opens the new-link sheet with no home picked.
         await p.getByRole('button', { name: /\+ New link/ }).first().click();
         await p.waitForTimeout(1_200);
-        need('+ New link with 2 ready homes asks which one', await sees(p, 'New link for'));
+        need('+ New link with 2 ready homes asks which one', (await sees(p, 'New link for your guest')) && (await p.getByRole('button', { name: 'Create link' }).first().isDisabled()));
         await p.keyboard.press('Escape');
         await p.waitForTimeout(600);
       }
@@ -184,46 +184,40 @@ export async function runR0(): Promise<ScenarioResult> {
       // A sheet closes before the tab changes.
       await tabBtn(p, 'Profile').click();
       await p.waitForTimeout(900);
-      await p.getByRole('button', { name: 'Edit profile', exact: true }).click();
+      await p.getByRole('button', { name: /Edit profile/ }).click();
       await p.waitForTimeout(1_500);
-      need('Edit profile dialog is open', await sees(p, 'Cancel'));
+      need('the "Your profile" window is open', await sees(p, 'Your name and photo'));
       await p.goBack();
       await p.waitForTimeout(1_200);
       await semantics(p);
-      need('Back closes the dialog first', !(await sees(p, 'Cancel', 1_000)) && (await sees(p, 'Signed in as')));
+      need('Back closes the window first', !(await sees(p, 'Your name and photo', 1_000)) && (await sees(p, 'Sebastian in numbers')));
       await ctx.close();
     }
 
     // ── Profile rows (desktop, so every row is on screen) ──
     {
       const { ctx, p } = await open(VP, rowsFor());
-      await openTab(p, 'profile');
-      await p.getByRole('button', { name: 'Edit profile', exact: true }).click();
-      await p.waitForTimeout(1_500);
-      need('Edit profile opens the profile dialog', await sees(p, 'App language'));
-      await p.getByRole('button', { name: 'Cancel', exact: true }).last().click();
-      await p.waitForTimeout(900);
-      await p.getByRole('button', { name: 'Settings', exact: true }).click();
-      await p.waitForTimeout(1_500);
-      need('Settings opens the settings dialog (its Close button)', (await p.getByRole('button', { name: 'Close', exact: true }).count()) > 0);
-      await p.keyboard.press('Escape');
-      await p.waitForTimeout(800);
+      await openProfileSection(p, 'settings');
+      need('Settings opens with alerts and the app language', (await sees(p, 'How we alert you')) && (await sees(p, 'App language')));
+      await closeWindow(p);
+      await openProfileSection(p, 'help');
+      need('Help opens with the tips switch', await sees(p, 'Show the tips again'));
       const popup = ctx.waitForEvent('page', { timeout: 8_000 }).catch(() => null);
-      await p.getByRole('button', { name: 'Host setup guide', exact: true }).click();
+      await p.getByRole('button', { name: 'Host setup guide' }).click();
       const guide = await popup;
       need('Host setup guide opens guide.html in a new tab', !!guide && /guide\.html/.test(guide.url()), guide?.url());
       await guide?.close();
-      await p.getByRole('button', { name: 'Send feedback', exact: true }).first().click();
+      await p.getByRole('button', { name: 'Send feedback' }).first().click();
       await p.waitForTimeout(1_500);
       need('Send feedback opens its dialog', (await p.getByRole('textbox').count()) > 0);
       await p.keyboard.press('Escape');
       await p.waitForTimeout(800);
-      const themeRow = p.getByRole('button', { name: /^Switch to (Daylight|Midnight)$/ });
-      const before = (await themeRow.innerText()).trim();
-      await themeRow.click();
+      await closeWindow(p);
+      await openProfileSection(p, 'appearance');
+      await p.getByRole('button', { name: 'Light' }).or(p.getByRole('checkbox', { name: 'Light' })).first().click();
       await p.waitForTimeout(1_000);
-      const after = (await themeRow.innerText()).trim();
-      need('theme row flips the app theme', !!before && !!after && before !== after, `${before} to ${after}`);
+      await closeWindow(p);
+      need('Appearance flips the app theme', await sees(p, /Appearance\s+Light/));
       await ctx.close();
     }
 
@@ -265,8 +259,7 @@ export async function runR0(): Promise<ScenarioResult> {
     // ── Logout (last: it ends the session) ──
     {
       const { ctx, p } = await open(VP, rowsFor());
-      await openTab(p, 'profile');
-      await p.getByRole('button', { name: 'Logout', exact: true }).click();
+      await signOut(p);
       await p.waitForTimeout(3_000);
       need('Logout lands on sign-in', await sees(p, 'Welcome back'));
       await ctx.close();

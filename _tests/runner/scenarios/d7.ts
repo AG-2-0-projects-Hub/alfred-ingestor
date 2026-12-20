@@ -4,18 +4,14 @@ import { hydratePage, loginAs, VP, tapFirstCardBody, openProperties } from '../l
 import type { ScenarioResult } from '../run.ts';
 
 // D7 — dashboard-card-ready-01
-// Layer 2: on a Ready property card (2026-09-19 changes) --
-//   1. the second action button reads "Details" with a magnifying-glass
-//      icon, not "Settings" with a gear
-//   2. its status pill (top-right of the photo) is a solid, legible color,
-//      not the washed-out translucent badge from before
-//   3. tapping the card body opens the details panel (2026-12-20; the conversations/New
-//      Guest Link popup moved to the Home card)
+// Layer 2: a Ready home's row on Properties (R3): one button with its name and "Ready" status
+// line, a ⋮ menu, and a tap opens the details panel (2026-12-20; chats and New Guest Link are on
+// the Home card and in the menu).
 
 export async function runD7(): Promise<ScenarioResult> {
   const start = Date.now();
   const id = 'dashboard-card-ready-01';
-  const name = 'D7: Ready card shows Details + an opaque status pill, and still opens on tap';
+  const name = 'D7: A Ready row says Ready, has its menu, and opens the details on tap';
   console.log(`[${id}] starting...`);
 
   const browser = await chromium.launch({ headless: true });
@@ -31,17 +27,14 @@ export async function runD7(): Promise<ScenarioResult> {
     await hydratePage(page);
     await loginAs(page);
     notes.push('logged in');
-    await openProperties(page); // the full cards (Home has its own since R1)
+    await openProperties(page);
+    await page.waitForTimeout(1_000);
 
-    const cardShot = await page.screenshot({ fullPage: true });
-    artifacts.cardScreenshot = cardShot.toString('base64');
-    const cardVerdict = await judgeScreenshot(
-      cardShot,
-      'A property card whose second action button (next to "+ Guest") reads "Details" with a magnifying-glass icon -- NOT "Settings" with a gear icon. The status badge in the top-right corner of the card photo (likely reading "Ready") must be a solid, opaque, clearly-readable colored pill, not a faint, washed-out, or barely-visible one.',
-    );
-    artifacts.cardVerdict = cardVerdict.raw;
-    notes.push(`card judge: ${cardVerdict.pass ? 'PASS' : 'FAIL'} — ${cardVerdict.notes}`);
-    if (!cardVerdict.pass) throw new Error('Card did not show the expected Details button / opaque pill');
+    artifacts.cardScreenshot = (await page.screenshot({ fullPage: true })).toString('base64');
+    const rows = await page.getByRole('button', { name: /^Open .+\. Ready/ }).count();
+    const menus = await page.getByRole('button', { name: /^More options: / }).count();
+    notes.push(`ready rows: ${rows}, menus: ${menus}`);
+    if (!rows || !menus) throw new Error('no Ready row with its menu');
 
     await tapFirstCardBody(page);
 

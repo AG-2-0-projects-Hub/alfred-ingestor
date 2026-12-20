@@ -14,13 +14,6 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
-- [ ] 🔴 **New homes train without photos: fixed on staging, PROD still has it** (found by B1, 2026-12-20; last good
-      2026-12-10; not caused by the restyle). Airbnb's gallery no longer reaches Firecrawl's markdown. Fix in
-      `scraper/main.py` (`_with_page_photos`): the page's own photo tour (all photos + room names, cover first), with
-      the JSON-LD list as fallback, is added to the markdown; an empty result now warns in Sentry. Staging
-      `alfred-scraper-staging-00015-rht`: B1 passes (23 photos read, 19 kept), Dos Rios 30 read, 20 kept. Left: merge
-      PR #14 (PROD's scraper deploys on a `main` merge), then retrain any home added there without photos.
-      touches: `scraper/main.py`
 - [ ] 🟠 **"Ask Sebastian a question" offers what it can't do, and its answers are too long** (founder, 2026-12-20,
       Knowledge tab on staging; kept out of the restyle on purpose). It said "tell me the maximum number of pets and
       I'll add it to the records"; the host told it, it said "noted", and after reopening the panel it didn't know:
@@ -31,6 +24,13 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       answers: 1-3 sentences, plain text, no headings, dividers or closing offers (it showed "----" and "**" raw).
       FIX_VERIFY with real questions in ES + EN, including "the maximum is 2 pets" as a statement.
       touches: `backend/services/gemini_client.py`, `frontend/lib/widgets/property_detail_drawer.dart`
+- [ ] 🟢 **Screen reader + Esc in the Profile windows** (found in restyle round 1, 2026-12-20): when a focused button
+      disappears after use, focus drops to the page body and Esc no longer closes the window. R7's sheet already moves
+      focus to the next button; do the same where a Profile row swaps its button.
+      touches: `frontend/lib/widgets/profile/telegram_row.dart`, `frontend/lib/widgets/profile/email_row.dart`
+- [ ] 🟢 **Properties row on desktop: the hover lights only the top part** (2026-12-20), not the line with the buttons,
+      although the whole row opens the details.
+      touches: `frontend/lib/widgets/property_row.dart`
 - [ ] 🟢 **Guest chat: quick-question buttons** (founder, 2026-12-18, from the Stitch guest chat): three tappable
       chips under James's welcome ("¿Cuál es el WiFi?", "¿A qué hora es la salida?", "¿Dónde estaciono?") that send
       the question. Kept out of the restyle on purpose; add after it ships. Ideally only for topics this home has.
@@ -586,6 +586,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Done (came off the queue)
 
+- [x] **New homes trained without photos** (2026-12-20): Airbnb's gallery no longer reached Firecrawl's markdown; the scraper now reads the page's own photo tour. `cb6ead4`, PR #14, live on PROD (`alfred-scraper-00015-4mv`): a real listing gives 30 photos read, 20 kept, with a cover. No PROD home needed retraining.
 - [x] ~~Country/location extraction reliability -- scraper JSON-native rewrite~~ — shipped
       2026-09-28. Retired `scraper/GEMINI_PROMPT_AIRBNB.md` (a Make.com formatting workaround, not
       a real requirement) entirely; the scraper's own Gemini call is now `response_schema`-

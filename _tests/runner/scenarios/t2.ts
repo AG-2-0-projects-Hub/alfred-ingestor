@@ -1,13 +1,13 @@
 import { chromium, type BrowserContext, type Locator, type Page } from 'playwright';
 import { env, stagingUrlWithBypass } from '../lib/env.ts';
-import { hydratePage, loginAs, openTab, qaHost, recorder, semantics, screenText, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openTab, qaHost, recorder, semantics, screenText, VP, closeWindow, openProfileSection } from '../lib/playwright-helpers.ts';
 import { fakeDashboard, at, type FakeData } from '../lib/fake-dashboard.ts';
-import { family, pixelAt, pixels, strongest, type Box, type Family } from '../lib/pixels.ts';
+import { chroma, family, pixelAt, pixels, strongest, type Box, type Family } from '../lib/pixels.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // T2 — guest-states-01
 // Layer 2 (Playwright). The dashboard's guest colours (B3b): one colour per meaning, on the guest
-// pill AND on the property card, in both themes:
+// pill (Chats tab since R3) AND on the property row (Properties tab), in both themes:
 //   red = emergency · amber = needs you · purple = Alfred is active (30 s) · green = in their stay
 //   or has written · muted = nothing yet.
 // Colour is never the only signal: each pill also says its state in its accessible name.
@@ -90,30 +90,60 @@ export async function runT2(): Promise<ScenarioResult> {
   const setTheme = (ctx: BrowserContext, theme: string) =>
     ctx.addInitScript({ content: `localStorage.setItem('flutter.alfred_theme_mode', '"${theme}"'); localStorage.setItem('flutter.post_training_walkthrough_seen', 'true')` });
 
-  // The words in the guest's pill (accessible name) and its outline, then the card's fill and rim.
+  // Every sampled spot, per theme and tab, to save a picture with them marked.
+  const marks: Record<string, { x: number; y: number }[]> = {};
+  const mark = (key: string, x: number, y: number) => (marks[key] ??= []).push({ x, y });
+  const markedShot = async (p: Page, theme: string) => {
+    for (const tab of ['chats', 'properties'] as const) {
+      await openTab(p, tab);
+      await p.evaluate(`for (const m of ${JSON.stringify(marks[`${theme} ${tab}`] ?? [])}) {
+        const d = document.createElement('div'); d.className = 'qa-mark';
+        d.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;width:7px;height:7px;border:1px solid #00e5ff;left:' + (m.x - 4) + 'px;top:' + (m.y - 4) + 'px';
+        document.body.appendChild(d); }`);
+      await shot(p, `samples-${theme}-${tab}`);
+      await p.evaluate(`document.querySelectorAll('.qa-mark').forEach((d) => d.remove())`);
+    }
+  };
+
+  // The words in the guest's pill (Chats tab) and its outline, then the row's fill and rim (Properties).
   const read = async (p: Page, w: Want, theme: string, { skipPill = false } = {}) => {
+    await openTab(p, 'chats');
     const pill = p.getByRole('button', { name: new RegExp(w.guest) }).first();
-    const card = p.getByRole('button', { name: new RegExp(`^Open ${w.property}`) }).first();
     const pb = await pill.boundingBox();
-    const cb = await card.boundingBox();
-    check(`${theme} ${w.guest}: found pill and card`, !!pb && !!cb);
-    if (!pb || !cb) return;
+    check(`${theme} ${w.guest}: found the pill`, !!pb);
+    if (!pb) return;
     const said = await nameOf(pill);
     check(`${theme} ${w.guest}: says "${w.label}"`, said.includes(w.label), said.slice(0, 60));
+    // The pill is its own element, and the home's name is read beside it, not inside it.
+    check(`${theme} ${w.guest}: the pill does not carry the home's name`, !said.includes(w.property), said.slice(0, 80));
+    check(`${theme} ${w.guest}: the home's name is still on the Chats tab`, (await screenText(p)).includes(w.property));
     // Outline: the strongest pixel in a thin strip across the pill's top edge (inside its 3 px margin).
     // Read again right before sampling: the pill can still move after the tab switch.
     const now = (await pill.boundingBox()) ?? pb;
     const outPx = await strongest(p, { x: now.x + now.width / 2 - 20, y: now.y, width: 40, height: 9 });
+    mark(`${theme} chats`, now.x + now.width / 2, now.y + 4);
     const outline = family(outPx, 28);
-    check(`${theme} ${w.guest}: pill outline is ${w.pill}`, outline === w.pill, `${outline} ${outPx}`);
-    // Card: its own rim on the left edge, and its fill just inside it. A rim is one pixel of a
-    // partly transparent colour, so it is read from the strongest pixel with a lower bar.
-    const rimPx = await strongest(p, { x: cb.x - 1, y: cb.y + cb.height * 0.45, width: 4, height: 40 });
+    // Only the quiet pill is 'plain': its edge is lilac ink by design, and on a plum spot it reads a faint
+    // lilac (spread 30-31). The active purple spreads 85 and up, so it still fails here.
+    const outOk = outline === w.pill || (w.pill === 'plain' && outline === 'purple' && chroma(outPx) < 40);
+    check(`${theme} ${w.guest}: pill outline is ${w.pill}`, outOk, `${outline} ${outPx}`);
+    // Row: its own rim on the left edge, and its fill just inside it. The named button starts 12 px
+    // inside the row. A rim is one pixel of a partly transparent colour, so it is read from the
+    // strongest pixel with a lower bar.
+    await openTab(p, 'properties');
+    const card = p.getByRole('button', { name: new RegExp(`^Open ${w.property}`) }).first();
+    const cb = await card.boundingBox();
+    check(`${theme} ${w.guest}: found the row`, !!cb);
+    if (!cb) return;
+    const rimPx = await strongest(p, { x: cb.x - 13, y: cb.y + 8, width: 4, height: 40 });
+    mark(`${theme} properties`, cb.x - 11, cb.y + 28);
+    mark(`${theme} properties`, cb.x + cb.width - 10, cb.y + cb.height + 6);
     const rim = family(rimPx, 12);
     // The neutral card's rim is a faint lilac line in light mode and white in dark: neither is a state colour.
     const rimOk = w.edge === 'neutral' ? rim === 'plain' || rim === 'purple' : rim === w.edge;
     check(`${theme} ${w.guest}: card rim is ${w.edge}`, rimOk, `${rim} ${rimPx}`);
-    const fillPx = await pixelAt(p, cb.x + 8, cb.y + cb.height * 0.72);
+    // Bottom right of the header, in the row's padding: the sheen whitens the left.
+    const fillPx = await pixelAt(p, cb.x + cb.width - 10, cb.y + cb.height + 6);
     const fill = family(fillPx, 30);
     check(`${theme} ${w.guest}: card fill is ${w.fill}`, fill === w.fill, `${fill} ${fillPx}`);
   };
@@ -174,23 +204,28 @@ export async function runT2(): Promise<ScenarioResult> {
       await semantics(page);
       const loaded = Date.now();
       await mutedReads(page, theme);
-      // The full cards and their pills are on the Properties tab (R1 gave Home its own short cards).
-      await openTab(page, 'properties');
+      // The pills are on the Chats tab and the rows on Properties; read() moves between them.
       // The purple one first: it only lasts 30 s from the seeded message.
       let dots = false;
       for (const w of [WANT[2], ...WANT.filter((x) => x !== WANT[2])]) {
         await read(page, w, theme);
         // The dots are looked for right after the purple card is read: the other reads take long enough
         // (screenshots at 1440x1100) for the 30 s of purple to be nearly over by the time they are done.
-        if (w === WANT[2]) dots = (await screenText(page)).includes('Sebastian is writing');
+        if (w === WANT[2]) {
+          await openTab(page, 'chats');
+          dots = (await screenText(page)).includes('Sebastian is writing');
+        }
       }
+      await openTab(page, 'chats');
       await orderIsNewestFirst(page, `${theme} at load`);
       await shot(page, `states-${theme}`);
+      await markedShot(page, theme);
       if (theme === 'dark') {
         check('dark: the writing dots show while Sebastian is active', dots);
         // The seeded message is only ever seen by the poll: no realtime event can end it, the clock does.
         let gone = false;
         // At least one look: on a slow machine the reads above alone can take 50 s.
+        await openTab(page, 'chats');
         do {
           await sleep(2_000);
           gone = !(await screenText(page)).includes('Sebastian is active');
@@ -199,6 +234,7 @@ export async function runT2(): Promise<ScenarioResult> {
         check('dark: purple ends by itself', gone, `${Math.round(after / 1000)} s after load`);
         check('dark: ... not before 15 s', after > 15_000, `${Math.round(after / 1000)} s`);
         check('dark: the dots go with it', !(await screenText(page)).includes('Sebastian is writing'));
+        await openTab(page, 'chats');
         await orderIsNewestFirst(page, 'dark after several polls');
         const back = page.getByRole('button', { name: /Verde Guest/ }).first();
         check('dark: it falls back to the stay colour', (await nameOf(back)).includes('Staying now'));
@@ -206,9 +242,10 @@ export async function runT2(): Promise<ScenarioResult> {
         // The theme flipped in place: no stale colours.
         await semantics(page);
         // The theme switch moved into the Profile tab (R0); flip it there and come back to Home.
-        await openTab(page, 'profile');
-        await page.getByRole('button', { name: 'Switch to Daylight' }).last().click();
+        await openProfileSection(page, 'appearance');
+        await page.getByRole('button', { name: 'Light' }).or(page.getByRole('checkbox', { name: 'Light' })).first().click();
         await page.waitForTimeout(1_500);
+        await closeWindow(page);
         await openTab(page, 'home');
         await page.waitForTimeout(1_000);
         await mutedReads(page, 'dark -> light in place');
@@ -243,7 +280,7 @@ export async function runT2(): Promise<ScenarioResult> {
       page = await ctx.newPage();
       await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
       await page.waitForTimeout(8_000);
-      await openTab(page, 'properties');
+      await openTab(page, 'chats');
       const pill = () => page!.getByRole('button', { name: new RegExp(guestName) }).first();
       const said = () => nameOf(pill());
       check('live: before any message, the pill says its stay', (await said()).includes('Staying now'), (await said()).slice(0, 40));

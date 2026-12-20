@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, semantics, VP, APPBAR, openProperties } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, VP, APPBAR, openProperties } from '../lib/playwright-helpers.ts';
 import { env } from '../lib/env.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -15,7 +15,7 @@ import type { ScenarioResult } from '../run.ts';
 //
 // This scenario drives the exact round-trip (dedicated, isolated QA
 // property -- never the founder's real data): dashboard -> open the drawer
-// via the card's "Resolve conflicts" banner -> click the drawer's own
+// via the row's "Review" button -> click the drawer's own
 // "Resolve" action -> Edit Property screen -> in-app back arrow -> assert
 // the dashboard shows plainly, with no drawer/side-panel visible.
 //
@@ -103,15 +103,10 @@ export async function runB15(): Promise<ScenarioResult> {
     notes.push('logged in');
 
     const vp = page.viewportSize() ?? VP;
-    // By name: the card moved with the R0 frame (sidebar), so the old point no longer lands.
-    await semantics(page);
-    // (a mouse click at its box: the semantics node reads "not enabled" while the card itself takes the tap)
-    await openProperties(page); // the full card, with this button (Home has its own since R1)
-    const banner = await page.getByRole("button", { name: 'Resolve conflicts', exact: true }).first().boundingBox();
-    if (!banner) throw new Error('no "Resolve conflicts" banner on the dashboard');
-    await page.mouse.click(banner.x + banner.width / 2, banner.y + banner.height / 2);
+    await openProperties(page);
+    await page.getByRole('button', { name: /^Review: / }).first().click(); // the row's button (R3)
     await page.waitForTimeout(3000);
-    notes.push('clicked card Resolve-conflicts banner');
+    notes.push("clicked the row's Review button");
 
     await page.mouse.click(vp.width * DRAWER_RESOLVE_BUTTON.x, vp.height * DRAWER_RESOLVE_BUTTON.y);
     await page.waitForTimeout(3000);

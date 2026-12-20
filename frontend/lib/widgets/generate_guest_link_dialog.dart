@@ -1,25 +1,41 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:web/web.dart' as web;
+import 'app_window.dart';
 import 'chat_live_dialog.dart';
 import 'guest_links.dart';
 import 'guest_stay_fields.dart';
 import 'walkthrough_highlight.dart';
 import 'walkthrough_tip_panel.dart';
+import '../l10n/app_localizations.dart';
 import '../services/api_client.dart';
+import '../state/dashboard_data.dart';
 import '../theme/app_theme.dart';
+import '../utils/guest_link_sheet.dart';
+import '../utils/property_phase.dart';
+import '../utils/relative_time.dart';
 import '../utils/walkthrough_prefs.dart';
 
+/// The new-guest-link sheet: the form, then the links.
 class GenerateGuestLinkDialog extends StatefulWidget {
-  final Map<String, dynamic> property;
+  /// The home the host came from; null when opened from the shell's button.
+  final Map<String, dynamic>? property;
+
+  /// The host's homes, live, so the home can be picked or changed. Without it
+  /// the sheet stays on [property].
+  final DashboardData? data;
   final VoidCallback? onCreated;
   final bool isDev;
 
   const GenerateGuestLinkDialog({
     super.key,
-    required this.property,
+    this.property,
+    this.data,
     this.onCreated,
     this.isDev = false,
-  });
+  }) : assert(property != null || data != null);
 
   @override
   State<GenerateGuestLinkDialog> createState() =>
@@ -30,26 +46,58 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
   final _nameController = TextEditingController();
   // Check-in/out dates (start empty) + times (pre-filled from the listing).
   final _stay = GuestStayController();
-  // The listing's time zone + check-in/out times; null until loaded (Generate
-  // fetches it itself if the early load failed).
+  String? _homeId;
+  // The picked listing's time zone + check-in/out times; null until loaded
+  // (Create fetches it itself if the early load failed).
   Map<String, dynamic>? _defaults;
   bool _loading = false;
-  Map<String, dynamic>? _result; // {booking_id, guest_chat_url, host_chat_url}
+  String? _error;
+  // Set once the link exists. The home, name and dates are kept as they were
+  // then: the home can be renamed or deleted while the links are on screen.
+  Map<String, dynamic>? _result; // {booking_id, guest_chat_url, *_link}
+  Map<String, dynamic> _madeHome = const {};
+  String _madeFor = '';
+  String _madeDates = '';
+  // The row that just copied / could not copy.
+  String? _copied;
+  String? _failed;
+  // The links take the focus Create had: with a screen reader on, the button
+  // leaving would drop the focus and Esc with it.
+  final _shareFocus = FocusNode();
 
   // Part C steps 1-2 of the post-training walkthrough (steps 3-9 continue in
-  // ChatLiveDialog once "Open Host Chat" is used — see walkthrough.md).
+  // ChatLiveDialog once "Open the chat" is used — see walkthrough.md).
   // Fires once ever, across all properties, on the first-ever guest link
   // generated. Docked via a real Overlay entry for the same reason as Part B
   // (property_detail_drawer.dart's _wtOverlay) — never nest the tip panel
   // inside this dialog's own showDialog route.
   bool _wtActive = false;
+  bool _wtStarted = false;
   final _wtDockLink = LayerLink();
   OverlayEntry? _wtOverlay;
   final _wtStepNotifier = ValueNotifier<int?>(null);
 
+  List<Map<String, dynamic>> get _homes =>
+      widget.data?.properties ?? [widget.property!];
+
+  Map<String, dynamic>? get _home =>
+      _homes.where((h) => h['id'] == _homeId).firstOrNull;
+
+  // Only the live list can tell that a home stopped being ready.
+  bool _blocked(Map<String, dynamic> home) =>
+      widget.data != null && !isPropertyReady(home);
+
+  // During the walkthrough only the next step is clickable. Below 1000 px its
+  // tip is hidden, and nothing may stay locked without a visible reason.
+  bool get _wtLocks => _wtActive && MediaQuery.sizeOf(context).width >= 1000;
+
+  String _homeName(AppLocalizations l10n, Map<String, dynamic> home) =>
+      home['name'] as String? ?? l10n.dashProperty;
+
   @override
   void initState() {
     super.initState();
+    _homeId = preselectedHome(widget.property, _homes)?['id'] as String?;
     _stay.addListener(() {
       if (mounted) setState(() {});
     });
@@ -58,34 +106,61 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
   }
 
   /// Pre-fill the check-in/out times from the listing. Best effort: dates still
-  /// work without it, and Generate asks again if this didn't land.
+  /// work without it, and Create asks again if this didn't land.
   Future<void> _loadDefaults() async {
+    final id = _homeId;
+    if (id == null) return;
     try {
-      final d = await GuestStayApi.defaults(widget.property['id'] as String);
-      if (!mounted) return;
+      final d = await GuestStayApi.defaults(id);
+      // Another home was picked meanwhile: these are not its times.
+      if (!mounted || id != _homeId) return;
       _defaults = d;
       _stay.fillTimes(d);
     } catch (_) {/* retried by _generate */}
   }
 
+  void _pickHome(String? id) {
+    if (id == null || id == _homeId) return;
+    setState(() {
+      _homeId = id;
+      _defaults = null;
+      _error = null;
+    });
+    // The times belong to the listing; the name and dates to the guest.
+    _stay.checkInTime.clear();
+    _stay.checkOutTime.clear();
+    _loadDefaults();
+    _maybeStartWalkthrough();
+  }
+
   Future<void> _maybeStartWalkthrough() async {
     if (widget.isDev) return;
     final seen = await WalkthroughPrefs.isGuestLinkWalkthroughSeen();
-    if (seen || !mounted) return;
+    // It needs a home to make the link for, so it waits for one to be picked.
+    if (seen || !mounted || _wtStarted || _homeId == null || _result != null) {
+      return;
+    }
     // The tip panel explaining each step is hidden below this width (see the
     // ValueListenableBuilder's own screenW < 1000 check below) — never start
-    // the walkthrough at all on a narrow viewport, rather than disabling
-    // Cancel/Done with no visible explanation of why.
+    // the walkthrough at all on a narrow viewport, rather than locking the
+    // window with no visible explanation of why.
     if (MediaQuery.sizeOf(context).width < 1000) return;
     final today = DateTime.now();
     setState(() {
+      _wtStarted = true;
       _wtActive = true;
-      _nameController.text = 'Test walkthrough';
-      // The walkthrough tip just says "hit Generate Link", so the dates it
+      if (_nameController.text.trim().isEmpty) {
+        _nameController.text = 'Test walkthrough';
+      }
+      // The walkthrough tip just says "hit Create link", so the dates it
       // would otherwise wait for are filled in too (today -> today + 2 days).
-      _stay.checkInDate.text = GuestStayController.formatDate(today);
-      _stay.checkOutDate.text =
-          GuestStayController.formatDate(today.add(const Duration(days: 2)));
+      if (_stay.checkInDate.text.isEmpty) {
+        _stay.checkInDate.text = GuestStayController.formatDate(today);
+      }
+      if (_stay.checkOutDate.text.isEmpty) {
+        _stay.checkOutDate.text =
+            GuestStayController.formatDate(today.add(const Duration(days: 2)));
+      }
     });
     _wtStepNotifier.value = 0;
   }
@@ -111,6 +186,7 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
         builder: (_, step, __) {
           final screenW = MediaQuery.of(overlayContext).size.width;
           if (step == null || screenW < 1000) return const SizedBox.shrink();
+          final l10n = AppLocalizations.of(overlayContext);
           return Positioned(
             width: 300,
             child: CompositedTransformFollower(
@@ -125,23 +201,16 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
               child: WalkthroughTipPanel(
                 stepIndex: step,
                 stepCount: 9,
-                title: step == 0 ? 'Generate a guest link' : null,
+                title: step == 0 ? l10n.r7TipTitle : null,
                 body: step == 0
-                    ? const TextSpan(
-                        text: "I've filled in a test name — hit Generate Link and "
-                            "I'll create real links you can use to message me "
-                            "myself, as a guest.")
+                    ? TextSpan(text: l10n.r7TipName)
                     : TextSpan(children: [
-                        const TextSpan(
-                            text: "You have up to three ways to reach your guest — "
-                                "web chat, WhatsApp, or Telegram. Send whichever you "
-                                "or your guest prefers; it's the same "),
-                        const TextSpan(
-                            text: 'Me',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
-                        const TextSpan(
-                            text: " either way, already briefed on this stay. One "
-                                "more thing to show you first →"),
+                        TextSpan(text: l10n.r7TipLinksStart),
+                        TextSpan(
+                            text: l10n.r7TipLinksMe,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.bold)),
+                        TextSpan(text: l10n.r7TipLinksEnd),
                       ]),
                 onNext: _wtNext,
                 onClose: _wtClose,
@@ -166,6 +235,7 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
     _wtOverlay = null;
     _wtStepNotifier.dispose();
     _nameController.dispose();
+    _shareFocus.dispose();
     _stay.dispose();
     super.dispose();
   }
@@ -173,56 +243,82 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
   /// [addLater] = make the link without dates (the backend gives it a
   /// provisional end; the host sets the dates later from the live chat).
   Future<void> _generate({bool addLater = false}) async {
-    if (_loading || (!addLater && !_stay.complete)) return;
-    setState(() => _loading = true);
-    final session = Supabase.instance.client.auth.currentSession;
-    final token = session?.accessToken;
-    // Was a raw http.post with a dotenv.env['BACKEND_URL'] ?? 'http://localhost:8000'
-    // fallback (bypassing ApiClient's fail-loud config guard) and no timeout —
-    // ApiClient.postJson resolves BACKEND_URL itself and times out/retries.
+    final home = _home;
+    if (_loading ||
+        home == null ||
+        _blocked(home) ||
+        (!addLater && !_stay.complete)) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final id = home['id'] as String;
+    final name = _nameController.text.trim();
+    final token = Supabase.instance.client.auth.currentSession?.accessToken;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    var sent = false; // once true, a lost answer can hide a created guest
     try {
       final body = <String, dynamic>{
-        'property_id': widget.property['id'],
-        'guest_name': _nameController.text.trim().isEmpty
-            ? 'Guest'
-            : _nameController.text.trim(),
+        'property_id': id,
+        'guest_name': name.isEmpty ? 'Guest' : name,
       };
+      var dates = l10n.r7NoDates;
       if (!addLater) {
-        _defaults ??= await GuestStayApi.defaults(widget.property['id'] as String);
+        if (_defaults == null) {
+          _defaults = await GuestStayApi.defaults(id);
+          if (mounted) _stay.fillTimes(_defaults!);
+        }
         final tz = _defaults!['timezone'] as String?;
         if (tz == null) {
-          throw const ServerException(422,
-              "Couldn't work out this listing's time zone. Use Add later, then set the dates in the chat.");
+          if (mounted) setState(() => _error = l10n.r7ErrorNoTimezone);
+          return;
         }
         body.addAll(_stay.toBody(tz));
+        dates = dayRange(
+            GuestStayController.parseDate(_stay.checkInDate.text)!,
+            GuestStayController.parseDate(_stay.checkOutDate.text)!,
+            l10n.localeName);
       }
-      final data = await ApiClient.postJson('/api/guests', body, bearer: token);
-      if (mounted) setState(() => _result = data);
-      if (_wtActive) _wtStepNotifier.value = 1;
+      sent = true;
+      final made = await ApiClient.postJson('/api/guests', body,
+          bearer: token, retryOnDrop: false);
       widget.onCreated?.call();
-    } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.userMessage, style: context.onFillStyle), backgroundColor: context.palette.danger),
-        );
-      }
+      if (!mounted) return;
+      setState(() {
+        _result = made;
+        _madeHome = home;
+        _madeFor = name;
+        _madeDates = dates;
+      });
+      if (_wtActive) _wtStepNotifier.value = 1;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        // Only then: without one it would just draw a focus ring on the button.
+        if (mounted && SemanticsBinding.instance.semanticsEnabled) {
+          _shareFocus.requestFocus();
+        }
+      });
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Something went wrong. Please try again.', style: context.onFillStyle),
-              backgroundColor: context.palette.danger),
-        );
-      }
+      if (mounted) setState(() => _error = _errorText(l10n, e, sent));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
+  String _errorText(AppLocalizations l10n, Object e, bool sent) {
+    if (e is ServerException && e.statusCode == 401) return l10n.r7ErrorSession;
+    // The backend (or the app) answered with a reason: nothing was created.
+    if (e is ServerException && e.statusCode < 500) return e.userMessage;
+    if (e is NotFoundException) return e.userMessage;
+    if (e is ConfigurationException) return e.userMessage;
+    return sent ? l10n.r7ErrorMaybeMade : l10n.r7ErrorNotSent;
+  }
+
   void _openHostChat() {
     final bookingId = _result!['booking_id'] as String;
-    final propertyId = widget.property['id'] as String;
-    final propertyName = widget.property['name'] as String? ?? '';
+    final propertyId = _madeHome['id'] as String;
+    final propertyName = _madeHome['name'] as String? ?? '';
     final continueWalkthrough = _wtActive;
     Navigator.of(context).pop();
     ChatLiveDialog.show(
@@ -234,167 +330,285 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
     );
   }
 
-  // During the walkthrough, only the intended next action is clickable —
-  // the alternate escape hatch (Cancel / Done) is disabled so a first-time
-  // host goes through the full sequence instead of bailing out early.
-  List<Widget> _actions(bool isMobile) {
-    if (_result == null) {
-      final addLater = Tooltip(
-        message: 'Creates the link now. Add the dates later from the chat.',
-        waitDuration: const Duration(milliseconds: 500),
-        child: TextButton(
-          onPressed: (_wtActive || _loading) ? null : () => _generate(addLater: true),
-          child: const Text('Add later'),
-        ),
-      );
-      final cancel = TextButton(
-        onPressed: _wtActive ? null : () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
-      );
-      final generate = WalkthroughHighlight(
-        active: _wtActive,
-        child: FilledButton(
-          onPressed: (_loading || !_stay.complete) ? null : _generate,
-          child: _loading
-              ? SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2.5, color: context.palette.textMuted))
-              : const Text('Generate Link'),
-        ),
-      );
-      // Desktop: Add later on the left, Cancel + Generate on the right.
-      // Mobile: Generate full width, Cancel and Add later share one row, so
-      // the form keeps its room while the keyboard is open.
-      return [
-        SizedBox(
-          width: double.infinity,
-          child: isMobile
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                      generate,
-                      const SizedBox(height: 4),
-                      Row(children: [
-                        Expanded(child: cancel),
-                        Expanded(child: addLater),
-                      ]),
-                    ])
-              : Row(children: [
-                  addLater,
-                  const Spacer(),
-                  cancel,
-                  const SizedBox(width: 8),
-                  generate,
-                ]),
-        ),
-      ];
+  Future<void> _copy(String channel, String url) async {
+    final ok = await copyText(url);
+    if (!mounted) return;
+    setState(() {
+      _copied = ok ? channel : null;
+      _failed = ok ? null : channel;
+    });
+    if (ok) {
+      Future.delayed(const Duration(seconds: 3), () {
+        if (mounted && _copied == channel) setState(() => _copied = null);
+      });
     }
-    // The gold buttons are the Copy buttons in the content. Open Host Chat
-    // stays a text button; Done is the quiet way out.
-    return [
-      WalkthroughHighlight(
-        active: _wtActive,
-        child: TextButton(
-          onPressed: _openHostChat,
-          child: const Text('Open Host Chat'),
-        ),
-      ),
-      OutlinedButton(
-        onPressed: _wtActive ? null : () => Navigator.of(context).pop(),
-        child: const Text('Done'),
-      ),
-    ];
   }
-
-  String get _titleText => _result != null
-      ? '✓  Links ready${_nameController.text.trim().isNotEmpty ? " for ${_nameController.text.trim()}" : ""}'
-      : 'New Guest Link';
 
   @override
   Widget build(BuildContext context) {
-    final screenW = MediaQuery.of(context).size.width;
-    final isMobile = screenW < 600;
-
-    // The LayerLink target must wrap a tightly-sized widget, not the whole
-    // AlertDialog — Dialog's own build() internally expands to fill the
-    // entire route (to center its card), so a target wrapping the whole
-    // AlertDialog reports the FULL SCREEN as its box, anchoring the docked
-    // panel off past the viewport edge. Wrapping just `content` (a real,
-    // dialog-sized widget) gives a sane box to anchor beside instead.
-    final content = CompositedTransformTarget(
-      link: _wtDockLink,
-      child: _result == null
-          ? _buildStep1(isMobile)
-          : WalkthroughHighlight(active: _wtActive, child: _buildStep2(isMobile)),
-    );
-
-    final dialog = AlertDialog(
-      insetPadding: isMobile
-          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 24)
-          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-      contentPadding: EdgeInsets.fromLTRB(
-          isMobile ? 14 : 24, 20, isMobile ? 14 : 24, 0),
-      actionsPadding: EdgeInsets.fromLTRB(
-          isMobile ? 14 : 16, 8, isMobile ? 14 : 16, isMobile ? 14 : 12),
-      actionsOverflowDirection: VerticalDirection.up,
-      actionsOverflowButtonSpacing: isMobile ? 8 : null,
-      // With the phone keyboard open the form is taller than the room left:
-      // let it scroll, or the buttons are painted over the fields.
-      scrollable: true,
-      title: Text(_titleText),
-      content: content,
-      actions: _actions(isMobile),
-    );
-
+    final l10n = AppLocalizations.of(context);
+    final made = _result != null;
     _ensureWtOverlayInserted();
-    return dialog;
+    return ListenableBuilder(
+      listenable: Listenable.merge([widget.data]),
+      builder: (context, _) => AppWindow(
+        title: !made
+            ? l10n.r7Title
+            : _madeFor.isEmpty
+                ? l10n.r7ReadyTitleNoName
+                : l10n.r7ReadyTitle(_madeFor),
+        quietLine: made ? '${_homeName(l10n, _madeHome)} · $_madeDates' : null,
+        closeOnOutsideTap: true,
+        locked: _wtLocks,
+        // 348 px of content: the 300 px tip still fits beside it at 1000.
+        maxWidth: 396,
+        // The LayerLink target wraps the content, a tightly sized box, so the
+        // tip docks beside it and not beside the whole route.
+        child: CompositedTransformTarget(
+          link: _wtDockLink,
+          child: made ? _wtRing(_links(l10n)) : _form(l10n),
+        ),
+      ),
+    );
   }
 
-  Widget _buildStep1(bool isMobile) {
-    return SizedBox(
-      width: isMobile ? double.maxFinite : 360,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: _nameController,
-            decoration: const InputDecoration(
-              labelText: 'Guest name (optional)',
-              hintText: 'e.g. Maria Garcia',
-              border: OutlineInputBorder(),
-            ),
-            autofocus: true,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _generate(),
+  // The walkthrough's ring takes room on all four sides. Without a walkthrough
+  // only its height is kept, so buttons and links are as wide as the fields.
+  Widget _wtRing(Widget child) => _wtActive
+      ? WalkthroughHighlight(active: true, child: child)
+      : Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: child);
+
+  Widget _form(AppLocalizations l10n) {
+    final p = context.palette;
+    final home = _home;
+    final blocked = home != null && _blocked(home);
+    final canCreate = !_loading && home != null && !blocked;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _picker(l10n, home),
+        if (blocked) ...[
+          const SizedBox(height: 4),
+          Text(notReadyReason(l10n, propertyPhase(home)),
+              style: GoogleFonts.manrope(fontSize: 13, color: p.textSecondary)),
+        ],
+        const SizedBox(height: 12),
+        TextField(
+          controller: _nameController,
+          decoration: InputDecoration(
+            labelText: l10n.r7GuestName,
+            hintText: l10n.r7GuestNameHint,
+            border: const OutlineInputBorder(),
           ),
-          const SizedBox(height: 10),
-          GuestStayFields(controller: _stay),
+          // On a phone the keyboard would cover the home picker.
+          autofocus: MediaQuery.sizeOf(context).width >= AppWindow.sheetBelow,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _generate(),
+        ),
+        const SizedBox(height: 12),
+        GuestStayFields(controller: _stay, tiles: true),
+        const SizedBox(height: 4),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Tooltip(
+            message: l10n.r7AddLaterTip,
+            waitDuration: const Duration(milliseconds: 500),
+            child: TextButton(
+              onPressed: (_wtLocks || !canCreate)
+                  ? null
+                  : () => _generate(addLater: true),
+              child: Text(l10n.r7AddLater),
+            ),
+          ),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 4),
+          Semantics(
+            liveRegion: true,
+            child: Text(_error!,
+                style: GoogleFonts.manrope(fontSize: 13, color: p.danger)),
+          ),
+        ],
+        const SizedBox(height: 8),
+        _wtRing(
+          FilledButton(
+            style:
+                FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: (canCreate && _stay.complete) ? _generate : null,
+            child: _loading
+                ? SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: p.textMuted,
+                        semanticsLabel: l10n.r7Create))
+                : Text(l10n.r7Create),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _picker(AppLocalizations l10n, Map<String, dynamic>? home) {
+    final p = context.palette;
+    // Ready homes first, the others greyed with the reason.
+    final homes = [
+      ..._homes.where((h) => !_blocked(h)),
+      ..._homes.where(_blocked),
+    ];
+    Widget name(Map<String, dynamic> h, Color color) => Text(
+          _homeName(l10n, h),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.manrope(fontSize: 14, color: color),
+        );
+    // The whole field opens the list; merged so the button is named after its
+    // label and the picked home.
+    return MergeSemantics(
+      child: DropdownButtonFormField<String>(
+        initialValue: home?['id'] as String?,
+        isExpanded: true,
+        itemHeight: null,
+        dropdownColor: p.surface,
+        decoration: InputDecoration(
+          labelText: l10n.dashProperty,
+          border: const OutlineInputBorder(),
+        ),
+        disabledHint: home == null ? null : name(home, p.textPrimary),
+        onChanged: (widget.data == null || _loading || homes.isEmpty)
+            ? null
+            : _pickHome,
+        selectedItemBuilder: (_) =>
+            [for (final h in homes) name(h, p.textPrimary)],
+        items: [
+          for (final h in homes)
+            DropdownMenuItem(
+              value: h['id'] as String,
+              enabled: !_blocked(h),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Explicit colours: the reason has to be readable.
+                    name(h, _blocked(h) ? p.textSecondary : p.textPrimary),
+                    if (_blocked(h))
+                      Text(notReadyReason(l10n, propertyPhase(h)),
+                          style: GoogleFonts.manrope(
+                              fontSize: 11, color: p.textSecondary)),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildStep2(bool isMobile) {
-    final guestUrl = _result!['guest_chat_url'] as String;
-    final telegramUrl = _result!['telegram_link'] as String?;
-    final whatsappUrl = _result!['whatsapp_link'] as String?;
-    // The host's own chat link is not listed any more: "Open Host Chat" below
-    // is the way in. Nothing else to copy but what the guest needs.
-    return SizedBox(
-      width: isMobile ? double.maxFinite : 360,
+  Widget _links(AppLocalizations l10n) {
+    final p = context.palette;
+    final links = [
+      (Icons.chat_outlined, 'WhatsApp', _result!['whatsapp_link'] as String?),
+      (Icons.send_outlined, 'Telegram', _result!['telegram_link'] as String?),
+      (
+        Icons.language_rounded,
+        l10n.r7WebChat,
+        _result!['guest_chat_url'] as String?
+      ),
+    ].where((l) => l.$3 != null && l.$3!.isNotEmpty).toList();
+    final message = shareMessage(l10n, _result!, _madeFor);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: p.border),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              for (final (i, (icon, channel, url)) in links.indexed) ...[
+                if (i > 0) Divider(height: 1, color: p.border),
+                _linkRow(l10n, icon, channel, url!),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (message != null)
+          FilledButton(
+            focusNode: _shareFocus,
+            style:
+                FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            // Opened straight from the tap, so no pop-up blocker steps in.
+            onPressed: () => web.window
+                .open(whatsappShareUrl(message), '_blank', 'noopener'),
+            child: Text(l10n.r7Share),
+          ),
+        const SizedBox(height: 10),
+        Text(
+          _madeFor.isEmpty ? l10n.r7AnswersNoName : l10n.r7Answers(_madeFor),
+          textAlign: TextAlign.center,
+          style: GoogleFonts.manrope(fontSize: 13, color: p.textSecondary),
+        ),
+        const SizedBox(height: 4),
+        Center(
+          child: _wtRing(
+            TextButton(
+              onPressed: _openHostChat,
+              child: Text(l10n.r7OpenChat),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _linkRow(
+      AppLocalizations l10n, IconData icon, String channel, String url) {
+    final p = context.palette;
+    final copied = _copied == channel;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GuestLinks(
-            webUrl: guestUrl,
-            whatsappUrl: whatsappUrl,
-            telegramUrl: telegramUrl,
-            gold: true,
+          Row(
+            children: [
+              Icon(icon, size: 18, color: p.textSecondary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(channel,
+                    style: GoogleFonts.manrope(
+                        fontSize: 14, color: p.textPrimary)),
+              ),
+              // "Copy" alone repeats three times, so the screen-reader label
+              // names the row.
+              Semantics(
+                button: true,
+                label: copied
+                    ? l10n.r7CopiedNamed(channel)
+                    : l10n.r7CopyNamed(channel),
+                onTap: () => _copy(channel, url),
+                excludeSemantics: true,
+                child: OutlinedButton(
+                  onPressed: () => _copy(channel, url),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: copied ? p.success : p.primary,
+                    side: BorderSide(color: copied ? p.success : p.border),
+                    minimumSize: const Size(88, 44),
+                  ),
+                  child: Text(copied ? l10n.r7Copied : l10n.r7Copy),
+                ),
+              ),
+            ],
           ),
+          if (_failed == channel) ManualCopy(url),
         ],
       ),
     );

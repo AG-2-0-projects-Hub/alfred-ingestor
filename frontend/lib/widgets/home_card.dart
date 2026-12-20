@@ -12,10 +12,38 @@ import 'attention_row.dart';
 import 'conversation_pill.dart';
 import 'property_card.dart';
 
+/// The home's own state in one line, here and on the Properties row; null when
+/// there is nothing to say about it.
+String? homeSetupLine(AppLocalizations l10n, Map<String, dynamic> home) {
+  final phase = propertyPhase(home);
+  if (phase == PropertyPhase.processing) return l10n.homeLineTraining;
+  return switch (setupNeed(home)) {
+    HomeNeed.conflict => l10n.homeLineConflict,
+    HomeNeed.failed => l10n.homeLineError,
+    HomeNeed.stopped => l10n.homeLineStalled,
+    HomeNeed.link => l10n.homeLineLink,
+    _ => phase == PropertyPhase.other ? l10n.homeLineOther : null,
+  };
+}
+
+/// The line for a guest who is waiting for the host, here and on the row.
+String needsHostLine(
+    AppLocalizations l10n, String guest, Map<String, dynamic>? message,
+    {required bool emergency}) {
+  if (!emergency) return l10n.homeLineWaiting(guest);
+  final said = messagePreview(l10n, message);
+  return switch (message?['message_type']) {
+    'image' => l10n.homeLinePhoto(guest),
+    'audio' => l10n.homeLineVoice(guest),
+    _ => said == null
+        ? l10n.homeLineUrgent(guest)
+        : l10n.homeLineSaid(guest, said),
+  };
+}
+
 /// A home on Home (restyle R1): photo, state tag, "N chats", name, the guest
-/// who matters most, one quiet line and one way in. Every other action stays on
-/// the full card in Properties. Phase and state come from the same rules as
-/// that card; which guest it speaks about is [cardGuest].
+/// who matters most, one quiet line and one way in. Every other action is on its
+/// row in Properties. Phase and state come from the same rules as that row; which guest it speaks about is [cardGuest].
 class HomeCard extends StatefulWidget {
   // Labels that sit on the photo are dark glass in both themes.
   static const _onPhoto = Color(0xBD160C24);
@@ -54,15 +82,7 @@ class _HomeCardState extends State<HomeCard> {
     final hint = data.showStep0Hint(home);
 
     // The home's own state speaks unless a guest is waiting for the host.
-    final setupLine = training
-        ? l10n.homeLineTraining
-        : switch (need) {
-            HomeNeed.conflict => l10n.homeLineConflict,
-            HomeNeed.failed => l10n.homeLineError,
-            HomeNeed.stopped => l10n.homeLineStalled,
-            HomeNeed.link => l10n.homeLineLink,
-            _ => phase == PropertyPhase.other ? l10n.homeLineOther : null,
-          };
+    final setupLine = homeSetupLine(l10n, home);
     final line = needsHost || setupLine == null
         ? _guestLine(l10n, convs, conv, guest.line, now)
         : setupLine;
@@ -311,16 +331,9 @@ class _HomeCardState extends State<HomeCard> {
 
     switch (line) {
       case CardLine.emergency:
-        final said = messagePreview(l10n, message);
-        return switch (message?['message_type']) {
-          'image' => l10n.homeLinePhoto(name),
-          'audio' => l10n.homeLineVoice(name),
-          _ => said == null
-              ? l10n.homeLineUrgent(name)
-              : l10n.homeLineSaid(name, said),
-        };
       case CardLine.needs:
-        return l10n.homeLineWaiting(name);
+        return needsHostLine(l10n, name, message,
+            emergency: line == CardLine.emergency);
       case CardLine.writing:
         return l10n.homeLineWriting(name);
       case CardLine.answering:

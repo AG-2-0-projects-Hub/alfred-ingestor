@@ -170,7 +170,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### A7. Delete account
 - **id:** auth-delete-account-01
-- **touches:** `frontend/lib/widgets/profile_dialog.dart`, `backend/routers/properties.py`, `backend/services/supabase_client.py` (`delete_host_account`)
+- **touches:** `frontend/lib/widgets/profile/`, `backend/routers/properties.py`, `backend/services/supabase_client.py` (`delete_host_account`)
 - **layer:** 2
 - **setup:** a **throwaway** host with at least one property and one guest conversation. **Never run this against a real account.**
 - **action:** Profile → **Delete account** → type `DELETE` → confirm
@@ -190,7 +190,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### A8. Profile dialog doesn't lose edits on outside-tap; load failure shows retry, not a blank form
 - **id:** auth-profile-guard-01
-- **touches:** `frontend/lib/widgets/profile_dialog.dart`
+- **touches:** `frontend/lib/widgets/profile/`
 - **layer:** 2
 - **setup:** logged-in host, Profile dialog open
 - **action:** (1) click outside the dialog (the dimmed barrier); (2) separately, simulate `host_profiles` fetch failing (network block) and reopen Profile
@@ -723,7 +723,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### D2. Escalation reflects on property pill across open dashboards
 - **id:** dash-pill-escalation-01
-- **touches:** `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/conversation_pill.dart`
+- **touches:** `frontend/lib/widgets/property_row.dart`, `frontend/lib/widgets/conversation_pill.dart`
 - **layer:** 2
 - **setup:** host has dashboard open. Two browser contexts: dashboard + a separate process triggering chat.
 - **action:** trigger emergency message in guest's chat (as in C3)
@@ -732,7 +732,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### D3. Resolution returns pill to neutral
 - **id:** dash-pill-resolve-01
-- **touches:** `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/conversation_pill.dart`
+- **touches:** `frontend/lib/widgets/property_row.dart`, `frontend/lib/widgets/conversation_pill.dart`
 - **layer:** 2
 - **setup:** property X has an active intervene-mode conversation, dashboard open
 - **action:** host clicks Resolve (or trigger via Supabase MCP update)
@@ -760,7 +760,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### D6. Settings dialog (Profile tab) holds the walkthrough replay toggle
 - **id:** dashboard-settings-menu-01
-- **touches:** `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/widgets/host_settings_dialog.dart`, `frontend/lib/widgets/property_detail_drawer.dart`, `frontend/lib/utils/walkthrough_prefs.dart`
+- **touches:** `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/widgets/profile/help_view.dart`, `frontend/lib/widgets/property_detail_drawer.dart`, `frontend/lib/utils/walkthrough_prefs.dart`
 - **layer:** 2 — `_tests/runner/scenarios/d6.ts`
 - **setup:** host logged in on the dashboard (any account state)
 - **action:** open the Profile tab and click its "Settings" row (R0; it was the top-bar gear before); click the "+ Show walkthrough again" switch
@@ -770,7 +770,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### D7. Ready card shows "Details" + an opaque status pill, still opens on tap
 - **id:** dashboard-card-ready-01
-- **touches:** `frontend/lib/widgets/property_card.dart`
+- **touches:** `frontend/lib/widgets/property_row.dart`
 - **layer:** 2 — `_tests/runner/scenarios/d7.ts`
 - **setup:** host logged in with at least one Ready (trained) property on the dashboard
 - **action:** none beyond loading the dashboard; then tap the card body
@@ -791,7 +791,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### D9. x on a Processing card cancels the run and soft-deletes the property
 - **id:** dashboard-delete-processing-01
-- **touches:** `frontend/lib/widgets/property_card.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `backend/services/supabase_client.py`
+- **touches:** `frontend/lib/widgets/property_row.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `backend/services/supabase_client.py`
 - **layer:** 2 — `_tests/runner/scenarios/d9.ts`
 - **setup:** a property actually in a Processing status (Ingesting/Training/Merging) on the dashboard
 - **action:** tap the x next to "Processing…", confirm "Delete Forever" on the resulting dialog
@@ -802,7 +802,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### D10. The guest who needs the host is tappable on the card; a failed load never reads as empty
 - **id:** dash-needs-you-01
-- **touches:** `frontend/lib/widgets/property_card.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`
+- **touches:** `frontend/lib/widgets/property_row.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`
 - **layer:** 2 — `_tests/runner/scenarios/d10.ts` (dashboard tables faked in the browser)
 - **setup:** host signed in
 - **action:** load with the property query failing, then "Try again"; show chats needing the host at 1280 and 400 wide, on a Ready and an error property, arriving and resolving while open; fail a later refresh; load a really empty account
@@ -816,7 +816,7 @@ unautomated ones manually before a `staging → main` merge.
 
 ### E1. Host with multiple properties sees scoped conversation lists
 - **id:** multi-scope-01
-- **touches:** `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/widgets/property_card.dart`
+- **touches:** `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/widgets/property_row.dart`
 - **layer:** 2
 - **setup:** host owns properties X, Y, Z (3 properties seeded via MCP), each with their own conversations
 - **action:** expand X, then Y, then Z
@@ -1098,7 +1098,7 @@ mobile breakpoints so the web/desktop layout is unchanged.
   - `frontend/lib/state/dashboard_data.dart`
   - `frontend/lib/screens/app_shell.dart`
   - `frontend/lib/widgets/chat_live_dialog.dart`
-  - `frontend/lib/widgets/property_card.dart`
+  - `frontend/lib/widgets/property_row.dart`
 - **layer:** 4
 - **runs_on:** [smart, full]
 - **setup:** host account with ≥1 ready property + a conversation; phone viewport (<500px wide) at default 100% zoom
@@ -1431,7 +1431,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 
 ### P1. Host connects Telegram via link/QR
 - **id:** tgh-connect-01
-- **touches:** `backend/routers/properties.py` (`/host/telegram/link-code`), `frontend/lib/widgets/profile_dialog.dart`
+- **touches:** `backend/routers/properties.py` (`/host/telegram/link-code`), `frontend/lib/widgets/profile/`
 - **layer:** 2 (Playwright — see `_tests/runner/scenarios/p1.ts`)
 - **setup:** a host account with no `telegram_chat_id` set
 - **action:** open profile dialog → "Connect Telegram" → tap the generated link (or scan QR) → tap Start in Telegram
@@ -1493,7 +1493,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 
 ### P8. Host disconnects Telegram
 - **id:** tgh-disconnect-01
-- **touches:** `frontend/lib/widgets/profile_dialog.dart` (`_confirmDisconnectTelegram`, `_disconnectTelegram`, `_buildTelegramSection`)
+- **touches:** `frontend/lib/widgets/profile/` (`_confirmDisconnectTelegram`, `_disconnectTelegram`, `_buildTelegramSection`)
 - **layer:** 2 (Playwright — see `_tests/runner/scenarios/p8.ts`)
 - **setup:** a host account force-linked to a fake `telegram_chat_id` via direct REST PATCH (no real Telegram client needed for this UI-only flow)
 - **action:** open profile dialog → tap "Disconnect" → confirm in the dialog
@@ -1502,7 +1502,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 
 ### P9. Host connects email alerts (double opt-in) — request, resend, cancel, confirm, connected, disconnect
 - **id:** host-esc-email-01
-- **touches:** `frontend/lib/widgets/profile_dialog.dart` (Email alerts section, the "How to use" panel now shared with Telegram), `backend/routers/messages.py` (`POST /host/escalation-email`, `GET|POST /host/escalation-email/confirm`, `_notify_host_escalation`), `backend/services/supabase_client.py` (`update_host_escalation_email`, `confirm_escalation_email`), `backend/services/email_client.py`
+- **touches:** `frontend/lib/widgets/profile/` (Email alerts section, the "How to use" panel now shared with Telegram), `backend/routers/messages.py` (`POST /host/escalation-email`, `GET|POST /host/escalation-email/confirm`, `_notify_host_escalation`), `backend/services/supabase_client.py` (`update_host_escalation_email`, `confirm_escalation_email`), `backend/services/email_client.py`
 - **layer:** 2 (Playwright — `_tests/runner/scenarios/p9.ts`)
 - **setup:** test host reset through the backend endpoint (a DB trigger ignores the host's own direct writes to these columns)
 - **action:** open the profile dialog → type an `@example.invalid` address → "Send escalation alerts via email" → press "Resend" at once → "Cancel" → request again → open the confirm link in a second tab and press its Confirm button → wait for the dialog to flip → open the Email "How to use" panel → "Disconnect"
@@ -1537,6 +1537,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **status:** passing — 2026-10-15 (136 s). Run on a LOCAL release build of the working tree served same-origin with `/api/*` proxied to the zero-traffic tagged staging backend revision that enforces ownership (`_tests/runner/lib/local-serve.ts`): 401 message PASS, resolve 401+token then 200+token, merge 200+token. Train Now's `/api/ingest` already sent the token and is covered by B1. Not covered: the real Vercel deploy (pending the push); the add-property screen's own Merge Now button (same code shape as Edit Property's, dev-only)
 
 ### P13. New Guest Link takes dates + times (listing zone); the live chat shows and edits the Stay
+- **changed by R7 (2026-12-20), read the lines below with this:** "dialog", "Generate" and "Add later" are now the sheet's Property picker and date/time tiles (hover a time tile), "Create link" and "Add dates later"
 - **id:** guest-stay-dates-ui-01
 - **touches:** `frontend/lib/widgets/guest_stay_fields.dart`, `frontend/lib/widgets/guest_stay_panel.dart`, `frontend/lib/widgets/generate_guest_link_dialog.dart`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/services/api_client.dart` (`getJson`, 422 detail), `backend/services/stay.py`, `backend/routers/messages.py`
 - **layer:** 2 (Playwright + REST ground truth — `_tests/runner/scenarios/p13.ts`)
@@ -1560,7 +1561,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 
 ### P15. Phone alerts (web push): the Profile switch, the push worker, one alert per device, sign-out
 - **id:** web-push-01
-- **touches:** `frontend/web/push_sw.js`, `frontend/web/manifest.json`, `frontend/web/icons/`, `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/screens/reset_password_screen.dart`, `frontend/lib/widgets/inactivity_wrapper.dart`, `frontend/lib/main.dart`, `backend/routers/push.py`, `backend/services/push_client.py`
+- **touches:** `frontend/web/push_sw.js`, `frontend/web/manifest.json`, `frontend/web/icons/`, `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile/`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/screens/reset_password_screen.dart`, `frontend/lib/widgets/inactivity_wrapper.dart`, `frontend/lib/main.dart`, `backend/routers/push.py`, `backend/services/push_client.py`
 - **layer:** 2 (Playwright — `_tests/runner/scenarios/p15.ts`; only `pushManager.subscribe`/`getSubscription` are stubbed, headless Chromium has no push service; pushes reach the real worker over CDP)
 - **setup:** QA host signed in, notifications granted
 - **action:** switch on → "Send a test alert" → off → on with the real backend answering `test_sent: false` → retry → deliver pushes (normal, same guest again, broken payload) and tap one → an escalation arrives on the open dashboard with phone alerts off, then on → blocked tab → unsupported tab → app start by the same host, then with another host's subscription on this browser → turn on again → Logout → sign in over another host's subscription
@@ -1579,7 +1580,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 
 ### P17. Device alerts when the browser refuses push: Brave steps + Copy, other browser, retry, Spanish
 - **id:** web-push-02
-- **touches:** `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/l10n/app_en.arb`, `frontend/lib/l10n/app_es.arb`
+- **touches:** `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile/`, `frontend/lib/l10n/app_en.arb`, `frontend/lib/l10n/app_es.arb`
 - **layer:** 2 (Playwright — `_tests/runner/scenarios/p17.ts`; `pushManager.subscribe` rejects, `navigator.brave` stubbed only in the Brave cases, `/api/push/**` answered in the browser; headless Chromium has no push service)
 - **setup:** QA host signed in once, session reused; its `ui_locale` set per case and left null
 - **action:** (Brave, en, desktop dark) switch on → note → Copy address → fix the "setting" (subscribe accepts) → switch on again; (no `navigator.brave`) switch on; (both, phone width light) switch on; (Brave, es-MX) switch on → Copiar dirección
@@ -1632,7 +1633,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 
 ### T2. Guest states on the dashboard: colours, Alfred-active glow, Daylight, and a steady chat order
 - **id:** guest-states-01
-- **touches:** `frontend/lib/utils/guest_state.dart`, `frontend/lib/widgets/conversation_pill.dart`, `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/property_expanded_view.dart`, `frontend/lib/widgets/alfred_writing.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/theme/app_theme.dart`
+- **touches:** `frontend/lib/utils/guest_state.dart`, `frontend/lib/widgets/conversation_pill.dart`, `frontend/lib/widgets/property_row.dart`, `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/property_expanded_view.dart`, `frontend/lib/widgets/alfred_writing.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/theme/app_theme.dart`
 - **layer:** 2 (Playwright — `_tests/runner/scenarios/t2.ts`; colours read from rendered pixels; dashboard tables faked in the browser, plus one live leg with a throwaway guest on staging)
 - **setup:** QA host; faked rows for emergency / needs-you / Alfred-active / in-stay / messaged / quiet, and one property with three chats of the same colour
 - **action:** open the dashboard dark and light; wait out the 30 s Alfred-active window; flip a stay into Daylight in place; poll several times with the conversation rows delivered in a different order each time; live leg: a real guest message turns a pill purple, then back to its stay colour
@@ -1642,8 +1643,9 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **status:** passing on staging 2026-12-09 (`14d7057`); R0 (2026-12-18): passes on the local release build (212 s) after two adjustments, the theme switch is now flipped from the Profile tab and the writing-dots check runs right after the first read; pending on deployed staging
 
 ### T3. One gold action at a time, and the "New guest link" menu
+- **changed by R7 (2026-12-20), read the lines below with this:** the "New guest link" menu / home list is gone; "+ New link" opens the sheet and its Property picker lists the homes
 - **id:** gold-ladder-01
-- **touches:** `frontend/lib/utils/guest_state.dart`, `frontend/lib/utils/property_phase.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/property_expanded_view.dart`
+- **touches:** `frontend/lib/utils/guest_state.dart`, `frontend/lib/utils/property_phase.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/widgets/property_row.dart`, `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/property_expanded_view.dart`
 - **layer:** 2 (Playwright — `_tests/runner/scenarios/t3.ts`; tables faked in the browser, colours read from pixels)
 - **setup:** QA host; faked properties covering calm / needs-you / conflicts / stalled / ingest error / only-processing / single property
 - **action:** open Home in each situation at desktop and phone width; open "+ New link"
@@ -1653,6 +1655,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **status:** rewritten for R0; passing on the local release build 2026-12-18 (139 s); pending on deployed staging (was passing on staging 2026-12-09, `4eca3a3`, for the old layout)
 
 ### T4. Guest Links: one Copy per channel, a fallback when the browser blocks copying
+- **changed by R7 (2026-12-20), read the lines below with this:** after a link is made the Copy buttons are outlined and the one gold button is "Share on WhatsApp"
 - **id:** guest-links-01
 - **touches:** `frontend/lib/widgets/guest_links.dart`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/widgets/generate_guest_link_dialog.dart`
 - **layer:** 2 (Playwright — `_tests/runner/scenarios/t4.ts`; staging backend, throwaway guest; one check uses the Qwen vision judge)
@@ -1674,6 +1677,7 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 - **status:** passing on staging 2026-12-09 (`14d7057`)
 
 ### T6. New Guest Link on a phone keyboard, tap-to-open calendar, gold Copy buttons only
+- **changed by R7 (2026-12-20), read the lines below with this:** "Links ready" is "Ready for {name}" with outlined Copy and gold "Share on WhatsApp" (no gold Copy buttons); the date fields to tap are the sheet's tiles
 - **id:** guest-link-dialog-01
 - **touches:** `frontend/lib/widgets/generate_guest_link_dialog.dart`, `frontend/lib/widgets/guest_links.dart`, `frontend/lib/widgets/guest_stay_fields.dart`, `frontend/lib/widgets/guest_stay_panel.dart`, `frontend/lib/theme/app_theme.dart` (`datePickerTheme`)
 - **layer:** 2 (Playwright + REST ground truth — `_tests/runner/scenarios/t6.ts`; `T6_THEME=dark` for dark)
@@ -1716,7 +1720,7 @@ rows, and the guide.html screenshot row (still open as a QUEUE item).
 
 ### R3. Scrape failsafe: retry once, then give up visibly
 - **id:** scrape-failsafe-01
-- **touches:** `scraper/main.py`, `backend/routers/ingest_worker.py` (`run_start`, `run_retry_scrape`), `backend/routers/ingest.py` (`/retry-scrape`), `frontend/lib/widgets/property_detail_drawer.dart`, `frontend/lib/widgets/property_card.dart`, `migrations/2026-09-17_scrape_retry.sql`
+- **touches:** `scraper/main.py`, `backend/routers/ingest_worker.py` (`run_start`, `run_retry_scrape`), `backend/routers/ingest.py` (`/retry-scrape`), `frontend/lib/widgets/property_detail_drawer.dart`, `frontend/lib/widgets/property_row.dart`, `migrations/2026-09-17_scrape_retry.sql`
 - **layer:** 2/3
 - **assertions:** the scraper always fetches with `max_age=0` and retries once on `Low`; a `Low`/unreachable result schedules one 5-minute background re-scrape while ingest proceeds on the files; a successful retry re-merges only if the status is Merged/Trained and clears a stale `scrape_retry`; still-Low/unreachable gives up → warning icon + fix-link dialog + glowing Settings button; the manual retry endpoint branches (trained → scrape-only, else resume); Ready never flashes before conflicts. The completeness label must stay in `High|Medium|Low` (enum, 2026-10-01) so the `Low` trigger can fire.
 - **status:** partial — root-cause (Firecrawl cache) fix verified live twice 2026-09-17; **B16** automates the clean link-retry; the give-up/unreachable UI was never exercised against a real flake (needs seeded state). **B1** asserts the label stays in vocabulary.
@@ -1724,7 +1728,7 @@ rows, and the guide.html screenshot row (still open as a QUEUE item).
 
 ### R4. A stopped first run leaves a recoverable "Training incomplete" card
 - **id:** ghost-recovery-01
-- **touches:** `frontend/lib/widgets/property_card.dart`, `frontend/lib/utils/setup_status.dart`, `frontend/lib/screens/edit_property_screen.dart`
+- **touches:** `frontend/lib/widgets/property_row.dart`, `frontend/lib/utils/setup_status.dart`, `frontend/lib/screens/edit_property_screen.dart`
 - **layer:** 2 (**D8**, **D9** cover the stop/cancel halves)
 - **assertions:** card shows "Training incomplete" (amber) with Resume Training + a delete ×; the drawer and Edit Property show the same banner and keep the Airbnb URL; Resume re-dispatches `/api/ingest` and shows the wait dialog.
 - **status:** passing (manual) — live-verified end to end on staging 2026-09-19 incl. a real network capture.
@@ -1759,7 +1763,7 @@ rows, and the guide.html screenshot row (still open as a QUEUE item).
 
 ### R9. User-mode view and the post-training walkthrough
 - **id:** walkthrough-user-mode-01
-- **touches:** `frontend/lib/state/dashboard_data.dart` (`_showStep0Hint`), `frontend/lib/widgets/property_detail_drawer.dart`, `frontend/lib/widgets/generate_guest_link_dialog.dart`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/utils/walkthrough_prefs.dart`, `frontend/lib/widgets/host_settings_dialog.dart`, `host_profiles.is_dev`
+- **touches:** `frontend/lib/state/dashboard_data.dart` (`_showStep0Hint`), `frontend/lib/widgets/property_detail_drawer.dart`, `frontend/lib/widgets/generate_guest_link_dialog.dart`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/utils/walkthrough_prefs.dart`, `frontend/lib/widgets/profile/help_view.dart`, `host_profiles.is_dev`
 - **layer:** 2/4 (**D6** automates the toggle + `flutter.*` flags)
 - **assertions:** `is_dev` gates Master JSON / manual Ingest+Merge / the Files tab; the Step 0 hint shows on exactly one Ready card; the drawer's 5-step panel docks once; the guest-link + host-chat sequence runs its local-only escalation demo and requires Send before Mark Resolved; Back/Next on steps 6–7 leave consistent state; the account-wide seen flags stop a second trained property re-showing it; the replay toggle resets both flags.
 - **status:** partial — Parts A/B/C and the replay toggle were live-verified via Playwright 2026-09-10; the Step 0 first-card fix (09-19) and steps 6–7 Back/Next (09-21) were never re-verified on deployed staging; **D6** (repaired 2026-10-01) covers the toggle only.
@@ -1778,7 +1782,7 @@ rows, and the guide.html screenshot row (still open as a QUEUE item).
 
 ### I1. The app's language follows the browser until the host picks one in Profile
 - **id:** i18n-profile-01
-- **touches:** `frontend/lib/services/locale_controller.dart`, `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/screens/auth_screen.dart`, `frontend/lib/main.dart`, `frontend/lib/l10n/`
+- **touches:** `frontend/lib/services/locale_controller.dart`, `frontend/lib/widgets/profile/`, `frontend/lib/screens/auth_screen.dart`, `frontend/lib/main.dart`, `frontend/lib/l10n/`
 - **layer:** 2 — `_tests/runner/scenarios/i1.ts`
 - **setup:** QA host with `host_profiles.ui_locale` null (the scenario sets and restores it)
 - **action:** Spanish browser: read sign-in, sign-up and reset forms, sign in; switch English/Español in Profile; open the date picker; reload; sign out; sign in from an English browser; open with a French browser
@@ -1821,6 +1825,39 @@ rows, and the guide.html screenshot row (still open as a QUEUE item).
 - **host_expected:** greeting with the first name (without it when there is none), one summary line, the month's line (hidden when the numbers fail); emergency first, each row with its own message; each card with one line and one way in; the bell has a gold dot only for a waiting chat or a broken home, lists chats, homes and ended stays, says "All quiet. Nothing pending." when empty; a failed Archive keeps the row with an error, a double tap sends one request and the row does not come back
 - **not covered:** how it looks (founder's eyes), a real phone, real push alerts, the hourly archive job
 - **status:** passing on deployed staging 2026-12-20 (`c2cc6f0`, backend `00068-m6h`) before the card-tap swap below; (see `_Context/R1_INICIO_PLAN_2026-12-19.md`)
+
+## New guest link sheet (R7)
+
+### S5. The new guest link sheet: pick the home, make one link, share it
+- **id:** new-link-sheet-01
+- **touches:** `frontend/lib/widgets/generate_guest_link_dialog.dart`, `frontend/lib/widgets/app_window.dart`, `frontend/lib/widgets/guest_stay_fields.dart`, `frontend/lib/widgets/guest_links.dart`, `frontend/lib/utils/guest_link_sheet.dart`, `frontend/lib/screens/app_shell.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/services/api_client.dart`
+- **layer:** 2 (Playwright: `_tests/runner/scenarios/r7.ts`; homes, listing times and the create call are answered in the browser, so no guest is written)
+- **setup:** QA host signed in; `ui_locale` set to `en`, then `es`, and put back to what it was
+- **action:** open the sheet at 390, 360, 932x340, 1000 and 1440 from the gold button and from a home card's popup; pick a home while another's times are still loading; create with a double tap, with a dropped connection, a 500, a 422 and no time zone; copy, share; Back, Esc, outside tap, drag down, resize; the walkthrough's first step; Spanish
+- **host_expected:** several ready homes start unpicked and the late times are ignored; one create per tap, never repeated after a dropped answer, and the line says to check Chats; "Ready for {name}" with home and dates, a Copy per channel, one gold Share that opens WhatsApp with the message and no contact
+- **not covered:** a real phone and its keyboard, the real WhatsApp app, how it looks (founder's eyes)
+- **last_tested:** 2026-12-20 — PASS on a local release build (`/api` proxied to the staging backend)
+- **status:** passing locally; not yet run on deployed staging
+
+---
+
+### S3. Properties is a list: every home says its state and offers the action that moves it forward
+- layer: 2 (`r3.ts`, invented rows, nothing written)
+- touches: `frontend/lib/screens/tabs/properties_tab.dart`, `frontend/lib/widgets/property_row.dart`, `frontend/lib/utils/row_rules.dart`, `frontend/lib/widgets/property_card.dart`, `frontend/lib/widgets/home_card.dart`
+- steps: open Properties with a home in every state (ready with a stay now / later / none, guest waiting or urgent, training, stopped, failed, conflict, unreadable link, link being re-read, unfinished); open each ⋮ item; Delete (cancel, failing, working); change the state while the menu or dialog is open; 0 and 30 homes; Spanish at 360; landscape; desktop; both themes.
+- expect: one row per home with its line and only its own actions; Delete only on unfinished homes; a tap opens the details except during training; ⋮ only on ready homes (Guest link, Reservations, Chat history, Chats and links); two columns on desktop; text 4.5:1.
+
+## Profile tab (R6)
+
+### S4. Perfil: who the host is, Sebastian's numbers, and four rows that open windows
+- **id:** perfil-01
+- **touches:** `frontend/lib/screens/tabs/profile_tab.dart`, `frontend/lib/widgets/profile/`, `frontend/lib/widgets/app_window.dart`, `frontend/lib/services/push_notification_service.dart`, `frontend/lib/l10n/app_en.arb`, `frontend/lib/l10n/app_es.arb`
+- **layer:** 2 (Playwright: `_tests/runner/scenarios/r6.ts`; host_profiles, the numbers, the alert endpoints, the password update and the account delete are answered in the browser, so nothing on staging changes)
+- **setup:** QA host signed in
+- **action:** fail the first load; switch This month / All time, then without the month function and with both failing; type a name and leave by the X, Back, another tab and a resize; save with a failure and with a request that never answers; turn the Telegram and email switches off (cancel, then a failing disconnect); wait for Telegram and close Settings; notifications blocked; change the password with a wrong and a right current one; open Delete my account and type the word partly; log out with unsaved text and sign in again; send the email with the row unreadable afterwards; let a Telegram link expire (clock moved 10 minutes); delete the account (faked) with the sign-out failing
+- **host_expected:** no empty fields when the profile did not load; typed text survives every way out and every failure, and the page says "Unsaved changes"; the save writes name and nickname only, never bio; a click beside the window does not close it; a switch off asks first and stays on when it fails; no polling after Settings closes; the blocked notice is on the page and, once dismissed, the Settings row says so; a wrong password keeps the session; delete is locked until the word is typed; after logout the draft is gone; a sent email shows as pending; an expired link gives Connect back; a done delete lands on sign-in even if sign-out fails
+- **not covered:** how it looks (founder's eyes), a real phone, the photo upload, a real password change (the QA account is shared), a real account deletion
+- **status:** pending (not yet run on deployed staging)
 
 ---
 
@@ -1916,7 +1953,7 @@ sections above, then delete the row.
 | 2026-12-19 | `c2cc6f0` R1 Home + bell | Home: greeting, attention rows, home cards; bell: chats, homes, ended stays, Archive | Covered by S2 (`home-01`, `r1.ts`) when it is run on deployed staging; scenarios that used Home's full cards now open the Properties tab | S1, S2 |
 | 2026-12-20 | Butler renamed to Sebastian / Sebastián, app called Larium (`c2cc6f0`) | Every visible "Alfred"/"James": app strings, welcome, guest notices, WhatsApp pre-fill, emails, prompts, tab title | Words asserted by r1, t2, t4, t5, b18, b19, d10, q1. Deployed staging 2026-12-20: one real ES and one real EN guest chat PASS (the WhatsApp lookup only uses the booking code); old chats with "Alfred has resumed" still turn green | S2, T4, C17 |
 | 2026-12-20 | Listing photos from the page's own data (`cb6ead4`, PR #14 to `main`) | Train Now: cover + curated photos when the markdown has no gallery | B1 on deployed staging PASS (scraper `00015-rht`); offline `_tests/scraper_page_photos.py` + `scraper_photo_cap.py` PASS. touches: `scraper/main.py` | B1 |
-| 2026-12-20 | Card tap swapped | Home card / "Open" -> chats + New Guest Link popup (a setup step or the first tip still opens the details); Properties card -> details panel, also for stopped, failed and conflict homes, never while first training | r1 (4 ways in), d7 (judge now expects the panel), p13 (popup now reached from Home). touches: `frontend/lib/widgets/home_card.dart`, `frontend/lib/widgets/property_card.dart` | S2, D7 |
+| 2026-12-20 | Card tap swapped | Home card / "Open" -> chats + New Guest Link popup (a setup step or the first tip still opens the details); Properties card -> details panel, also for stopped, failed and conflict homes, never while first training | r1 (4 ways in), d7 (judge now expects the panel), p13 (popup now reached from Home). touches: `frontend/lib/widgets/home_card.dart`, `frontend/lib/widgets/property_row.dart` | S2, D7 |
 | 2026-12-18 | `83bcc82` (F1 Brave push) | Device alerts: browser refuses `pushManager.subscribe` | Brave -> 3-step note + Copy, never "Check your connection"; other browser -> "try Chrome or Edge"; switch stays usable; retry works; whole section in en + es, no "Phone alerts". Deployed staging: P17, P15 PASS. Local build: P1/P8/P9 PASS. touches: `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/l10n/app_en.arb`, `frontend/lib/l10n/app_es.arb` | P15, P17 |
 | 2026-12-17 | B2 i18n (backend rev `00067-q5q`) | Host alerts + Telegram bot replies follow `host_profiles.ui_locale` | Host set to es: escalation gives Telegram text + "✅ Marcar como resuelto" button, e-mail subject/body and push in Spanish, reason as one plain sentence (no raw code); tap answers "Resuelto ✓"; Telegram reply → "✓ Enviado a …"; `ui_locale` null/unknown → English; guest reply unchanged. Offline: `_tests/host_texts.py` 56/56. touches: `backend/services/host_texts.py`, `backend/routers/messages.py`, `backend/routers/telegram.py`, `backend/routers/push.py` | P16, P14/P15, I1 |
 

@@ -165,9 +165,11 @@ export async function runT1(): Promise<ScenarioResult> {
       }
 
       await openTab(page, 'properties');
-      await page.getByRole('button', { name: '+ Guest', exact: true }).first().click();
+      await page.getByRole('button', { name: /^More options: / }).first().click();
+      await page.waitForTimeout(800);
+      await page.getByRole('menuitem', { name: 'Guest link', exact: true }).click();
       await page.waitForTimeout(2_500);
-      const target = (await page.getByRole('button', { name: 'Generate Link' }).boundingBox())!;
+      const target = (await page.getByRole('button', { name: 'Create link' }).boundingBox())!;
       const around = { x: target.x - 18, y: target.y - 18, width: target.width + 36, height: target.height + 36 };
       await shot(page, `walkthrough-${v.label.replace(' ', '-')}`);
       const gold = (await pixels(page, around)).filter((p) => near(p, GOLD, 30)).length;

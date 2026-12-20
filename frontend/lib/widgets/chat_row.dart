@@ -39,13 +39,17 @@ class ChatRow extends StatelessWidget {
           ),
           Align(
             alignment: Alignment.centerLeft,
-            child: ConversationPill(
-              conv: conv,
-              compact: false,
-              onTap: () {
-                onBeforeOpen?.call();
-                data.openChatLive(bid, pid);
-              },
+            // Its own node: the home's name above is read on its own, not inside the button.
+            child: Semantics(
+              container: true,
+              child: ConversationPill(
+                conv: conv,
+                compact: false,
+                onTap: () {
+                  onBeforeOpen?.call();
+                  data.openChatLive(bid, pid);
+                },
+              ),
             ),
           ),
         ],

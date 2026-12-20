@@ -1,5 +1,5 @@
 import { chromium, type BrowserContext, type Page, type Route } from 'playwright';
-import { hydratePage, loginAs, qaHost, recorder, screenText, sees, semantics, openTab } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, qaHost, recorder, screenText, sees, semantics, tapFirstCardBody } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // B18 — knowledge-tab-minimal-01
@@ -110,9 +110,8 @@ export async function runB18(): Promise<ScenarioResult> {
     return { ctx, p };
   };
   const openKnowledge = async (p: Page) => {
-    await openTab(p, 'properties');
-    await p.getByRole('button', { name: 'Details', exact: true }).first().click({ timeout: 15_000 });
-    await p.waitForTimeout(2_500);
+    await tapFirstCardBody(p);
+    await p.waitForTimeout(1_000);
     await p.getByRole('tab', { name: 'Knowledge', exact: true }).last().click({ timeout: 8_000 });
     await p.waitForTimeout(2_000);
   };
@@ -206,7 +205,8 @@ export async function runB18(): Promise<ScenarioResult> {
       await ask.click();
       await p.keyboard.type('How many guests can stay?', { delay: 20 });
       await p.getByRole('button', { name: 'Ask', exact: true }).click();
-      need('the question appears', await sees(p, 'How many guests can stay?', 8_000));
+      // A fast, long answer scrolls the question out of view; then the emptied box shows it was sent.
+      need('the question appears', (await sees(p, 'How many guests can stay?', 8_000)) || (await ask.inputValue()) === '');
       let thinking = true;
       for (let i = 0; i < 90 && thinking; i++) { await p.waitForTimeout(1_000); thinking = (await screenText(p)).includes('Sebastian is thinking'); }
       need('Sebastian answers', !thinking);
@@ -246,8 +246,7 @@ export async function runB18(): Promise<ScenarioResult> {
     {
       const { ctx, p } = await newPage(1280, 900, session, { walkthrough: true });
       page = p;
-      await openTab(p, 'properties');
-      await p.getByRole('button', { name: 'Details', exact: true }).first().click({ timeout: 15_000 });
+      await tapFirstCardBody(p);
       need('walkthrough starts when the drawer opens', await sees(p, '1 of 5', 10_000));
       const next = p.getByRole('button', { name: 'Next', exact: true });
       await next.click(); await p.waitForTimeout(1_200);

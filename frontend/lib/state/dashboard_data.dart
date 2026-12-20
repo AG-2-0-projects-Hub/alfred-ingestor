@@ -14,10 +14,10 @@ import '../utils/home_summary.dart';
 import '../utils/property_phase.dart';
 import '../utils/walkthrough_prefs.dart';
 import '../widgets/alfred_writing.dart';
+import '../widgets/app_window.dart';
 import '../widgets/archived_chats_dialog.dart';
 import '../widgets/chat_live_dialog.dart';
 import '../widgets/generate_guest_link_dialog.dart';
-import '../widgets/profile_dialog.dart';
 import '../widgets/property_detail_drawer.dart';
 import '../widgets/property_expanded_view.dart';
 import '../widgets/training_result_dialogs.dart';
@@ -43,8 +43,6 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
 
   // Read-only views for the tabs.
   List<Map<String, dynamic>> get properties => _properties;
-  Map<String, bool> get hasEscalation => _hasEscalation;
-  Map<String, bool> get hasEmergency => _hasEmergency;
   Map<String, List<Map<String, dynamic>>> get conversationPreviews =>
       _conversationPreviews;
   bool get loading => _loading;
@@ -89,8 +87,6 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
   String propertyNameOf(String propertyId) => _resolvePropertyName(propertyId);
 
   List<Map<String, dynamic>> _properties = [];
-  Map<String, bool> _hasEscalation = {};
-  Map<String, bool> _hasEmergency = {};
   Map<String, List<Map<String, dynamic>>> _conversationPreviews = {};
   // booking_id -> guests row (name + stay dates), for the pills and card states.
   Map<String, Map<String, dynamic>> _guestsByBooking = {};
@@ -236,8 +232,6 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
 
       final properties = List<Map<String, dynamic>>.from(data);
 
-      Map<String, bool> hasEscalation = {};
-      Map<String, bool> hasEmergency = {};
       Map<String, List<Map<String, dynamic>>> previews = {};
       Map<String, Map<String, dynamic>> guestNames = {};
       if (properties.isNotEmpty) {
@@ -263,7 +257,7 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
 
         _justArchived.removeWhere(
             (id, _) => !convRows.any((c) => c['id'] == id));
-        _processConversations(convRows, guestNames, hasEscalation, hasEmergency, previews);
+        _processConversations(convRows, guestNames, previews);
         await _catchUpActivity(convRows);
       }
 
@@ -287,8 +281,6 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
         final first = !_loadedOnce;
         setState(() {
           _properties = properties;
-          _hasEscalation = hasEscalation;
-          _hasEmergency = hasEmergency;
           _conversationPreviews = previews;
           _guestsByBooking = guestNames;
           _loadedOnce = true;
@@ -356,8 +348,6 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
   void _processConversations(
     List<dynamic> convRows,
     Map<String, Map<String, dynamic>> guests,
-    Map<String, bool> esc,
-    Map<String, bool> emer,
     Map<String, List<Map<String, dynamic>>> previews,
   ) {
     for (final c in convRows) {
@@ -372,13 +362,6 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
       }
       final pid = c['property_id'] as String;
       final bid = c['booking_id'] as String? ?? '';
-      if (c['requires_attention'] == true) {
-        esc[pid] = true;
-        final reason = c['escalation_reason'] as String?;
-        if (reason != null && reason.startsWith('emergency_')) {
-          emer[pid] = true;
-        }
-      }
       final merged = <String, dynamic>{
         ...withStay(Map<String, dynamic>.from(c), guests[bid]),
         'guestName': guests[bid]?['name'] as String? ?? 'Guest',
@@ -641,13 +624,9 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
         .inFilter('property_id', ids)
         .listen((rows) {
           if (!mounted) return;
-          final Map<String, bool> esc = {};
-          final Map<String, bool> emer = {};
           final Map<String, List<Map<String, dynamic>>> previews = {};
-          _processConversations(rows, _guestsByBooking, esc, emer, previews);
+          _processConversations(rows, _guestsByBooking, previews);
           setState(() {
-            _hasEscalation = esc;
-            _hasEmergency = emer;
             _conversationPreviews = previews;
           });
           if (needsHostChats
@@ -861,12 +840,6 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
     return firstReady['id'] == property['id'];
   }
 
-  Future<void> openProfile() async {
-    await ProfileDialog.show(context, propertyCount: _properties.length);
-    // The host may have changed their avatar — refresh the app-bar glyph.
-    loadHostAvatar();
-  }
-
   Future<void> logout() async {
     await PushNotificationService.disablePushForSignOut();
     await Supabase.instance.client.auth.signOut();
@@ -985,10 +958,12 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
     openGuestLink(property);
   }
 
-  void openGuestLink(Map<String, dynamic> property) {
-    showDialog(
-      context: context,
-      builder: (_) => GenerateGuestLinkDialog(property: property, isDev: _isDev),
+  /// The new-link sheet, on [property] when the host came from a home.
+  void openGuestLink([Map<String, dynamic>? property]) {
+    AppWindow.show<void>(
+      context,
+      (_) => GenerateGuestLinkDialog(
+          property: property, isDev: _isDev, data: this),
     ).then((_) => loadWalkthroughSeenIds());
   }
 

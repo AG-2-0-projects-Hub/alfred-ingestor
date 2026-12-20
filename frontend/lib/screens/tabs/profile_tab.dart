@@ -1,215 +1,191 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/push_notification_service.dart';
 import '../../state/dashboard_data.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_controller.dart';
-import '../../widgets/feedback_dialog.dart';
 import '../../widgets/glass_panel.dart';
-import '../../widgets/host_settings_dialog.dart';
+import '../../widgets/profile/about_view.dart';
+import '../../widgets/profile/account_view.dart';
+import '../../widgets/profile/appearance_view.dart';
+import '../../widgets/profile/help_view.dart';
+import '../../widgets/profile/profile_header.dart';
+import '../../widgets/profile/profile_model.dart';
+import '../../widgets/profile/profile_parts.dart';
+import '../../widgets/profile/settings_view.dart';
+import '../../widgets/profile/stats_card.dart';
 import 'tab_title.dart';
 
-/// Profile, for now (R0): one row for everything the old top bar opened, so
-/// nothing is lost until R6 builds the real screen. The device-alerts section
-/// stays inside the profile dialog, untouched.
-class ProfileTab extends StatelessWidget {
+/// The host's own tab: who they are and Sebastian's numbers on top, then the
+/// rows that open everything else. One column at every width.
+class ProfileTab extends StatefulWidget {
   final DashboardData data;
   const ProfileTab({super.key, required this.data});
 
   @override
+  State<ProfileTab> createState() => _ProfileTabState();
+}
+
+class _ProfileTabState extends State<ProfileTab> {
+  late final _model = ProfileModel(
+    onSaved: () {
+      widget.data.loadHostAvatar(); // Home's greeting and the bar's photo
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppLocalizations.of(context).r6Saved)));
+      }
+    },
+    onPhoto: () => widget.data.loadHostAvatar(),
+  );
+  bool? _shown;
+
+  @override
+  void initState() {
+    super.initState();
+    _model.load();
+    _model.loadStats();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The shell turns tickers off on hidden tabs: true again = shown again.
+    final shown = TickerMode.valuesOf(context).enabled;
+    if (shown && _shown == false) {
+      _model.load();
+      _model.loadStats();
+    }
+    _shown = shown;
+  }
+
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
+  }
+
+  /// Opens a view and redraws after it: the blocked status may have changed.
+  void _open(Future<void> view) => view.then((_) {
+        if (mounted) setState(() {});
+      });
+
+  @override
   Widget build(BuildContext context) {
+    final data = widget.data;
     final pad = MediaQuery.paddingOf(context);
-    final palette = context.palette;
+    final p = context.palette;
     final l10n = AppLocalizations.of(context);
     final email = Supabase.instance.client.auth.currentUser?.email ?? '';
-    return ListView(
-      padding:
-          EdgeInsets.fromLTRB(16, pad.top, 16, pad.bottom < 24 ? 24 : pad.bottom),
-      children: [
-        TabTitle(l10n.shellNavProfile),
-        if (data.notifPermission == 'denied' && data.showNotifChip)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-              decoration: BoxDecoration(
-                color: palette.warningContainer,
-                borderRadius: BorderRadius.circular(14),
-                border:
-                    Border.all(color: palette.warning.withValues(alpha: 0.35)),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.notifications_off_rounded,
-                      size: 18, color: palette.warning),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      l10n.profileNotifBlocked,
-                      style: GoogleFonts.manrope(
-                          fontSize: 13, color: palette.textPrimary),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: data.dismissNotifChip,
-                    child: Text(l10n.profileNotifDismiss),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        if (email.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.profileEmailLabel,
-                    style: GoogleFonts.manrope(
-                        fontSize: 12, color: palette.textSecondary)),
-                const SizedBox(height: 2),
-                Text(email,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.manrope(
-                        fontSize: 15, color: palette.textPrimary)),
-              ],
-            ),
-          ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: GlassPanel(
-            child: AnimatedBuilder(
-              animation: themeController,
-              builder: (context, _) => Column(
-                children: [
-                  _Row(
-                    leading: ProfileGlyph(data: data, size: 22),
-                    label: l10n.profileRowEdit,
-                    onTap: data.openProfile,
-                  ),
-                  _Row(
-                    icon: Icons.settings_outlined,
-                    label: l10n.profileRowSettings,
-                    onTap: () => HostSettingsDialog.show(context)
-                        .then((_) => data.loadWalkthroughSeenIds()),
-                  ),
-                  _Row(
-                    icon: Icons.help_outline_rounded,
-                    label: l10n.profileRowGuide,
-                    onTap: () => launchUrl(
-                      Uri.base.resolve('guide.html'),
-                      mode: LaunchMode.externalApplication,
-                    ),
-                  ),
-                  _Row(
-                    icon: Icons.feedback_outlined,
-                    label: l10n.profileRowFeedback,
-                    onTap: () => FeedbackDialog.show(context, route: 'dashboard'),
-                  ),
-                  _Row(
-                    icon: themeController.isDark
-                        ? Icons.light_mode_rounded
-                        : Icons.dark_mode_rounded,
-                    label: themeController.isDark
-                        ? l10n.profileRowToDaylight
-                        : l10n.profileRowToMidnight,
-                    onTap: themeController.toggle,
-                  ),
-                  _Row(
-                    icon: Icons.logout_rounded,
-                    label: l10n.profileRowLogout,
-                    danger: true,
-                    last: true,
-                    onTap: data.logout,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
+    final blocked = PushNotificationService.permissionState == 'denied';
+    final notice = blocked && data.showNotifChip;
 
-/// The host's avatar, or a person glyph.
-class ProfileGlyph extends StatelessWidget {
-  final DashboardData data;
-  final double size;
-  const ProfileGlyph({super.key, required this.data, required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    final url = data.hostAvatarUrl;
-    if (url != null && url.isNotEmpty) {
-      return CircleAvatar(
-        radius: size / 2,
-        backgroundColor: Colors.transparent,
-        backgroundImage: NetworkImage(url),
-      );
-    }
-    return Icon(Icons.person_outline_rounded,
-        size: size, color: context.palette.textSecondary);
-  }
-}
-
-class _Row extends StatelessWidget {
-  final IconData? icon;
-  final Widget? leading;
-  final String label;
-  final VoidCallback onTap;
-  final bool danger;
-  final bool last;
-  const _Row({
-    this.icon,
-    this.leading,
-    required this.label,
-    required this.onTap,
-    this.danger = false,
-    this.last = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final ink = danger ? palette.danger : palette.textPrimary;
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            border: last
-                ? null
-                : Border(bottom: BorderSide(color: palette.border)),
-          ),
-          child: Row(
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+          16, pad.top, 16, pad.bottom < 24 ? 24 : pad.bottom),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                width: 24,
-                child: Center(
-                  child: leading ??
-                      Icon(icon, size: 20, color: danger ? ink : palette.textSecondary),
-                ),
+              TabTitle(l10n.shellNavProfile),
+              ProfileHeader(
+                model: _model,
+                email: email,
+                onTap: () => _open(showAboutView(context, _model,
+                    email: email,
+                    homes: data.loadedOnce ? data.properties.length : null)),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.manrope(
-                      fontSize: 15, fontWeight: FontWeight.w500, color: ink),
+              const SizedBox(height: 12),
+              StatsCard(model: _model),
+              const SizedBox(height: 12),
+              if (notice) ...[
+                _BlockedNotice(
+                  onOpen: () => _open(showSettingsView(context)),
+                  onDismiss: data.dismissNotifChip,
+                ),
+                const SizedBox(height: 12),
+              ],
+              GlassPanel(
+                child: Column(
+                  children: [
+                    SectionRow(
+                      icon: Icons.settings_outlined,
+                      label: l10n.profileRowSettings,
+                      status: blocked && !notice ? l10n.r6BlockedStatus : null,
+                      statusColor: p.warning,
+                      onTap: () => _open(showSettingsView(context)),
+                    ),
+                    SectionRow(
+                      icon: themeController.isDark
+                          ? Icons.dark_mode_outlined
+                          : Icons.light_mode_outlined,
+                      label: l10n.r6Appearance,
+                      status:
+                          themeController.isDark ? l10n.r6Dark : l10n.r6Light,
+                      onTap: () => _open(showAppearanceView(context)),
+                    ),
+                    SectionRow(
+                      icon: Icons.help_outline_rounded,
+                      label: l10n.r6Help,
+                      onTap: () => _open(showHelpView(context)
+                          .then((_) => data.loadWalkthroughSeenIds())),
+                    ),
+                    SectionRow(
+                      icon: Icons.manage_accounts_outlined,
+                      label: l10n.r6Account,
+                      last: true,
+                      onTap: () => _open(showAccountView(context, data)),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "Notifications blocked", on the page so it is seen without opening a row.
+class _BlockedNotice extends StatelessWidget {
+  final VoidCallback onOpen;
+  final VoidCallback onDismiss;
+  const _BlockedNotice({required this.onOpen, required this.onDismiss});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      decoration: BoxDecoration(
+        color: p.warningContainer,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.warning.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.notifications_off_rounded, size: 18, color: p.warning),
+          const SizedBox(width: 10),
+          Expanded(
+            child: InkWell(
+              onTap: onOpen,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(l10n.profileNotifBlocked,
+                    style: GoogleFonts.manrope(
+                        fontSize: 13, color: p.textPrimary)),
+              ),
+            ),
+          ),
+          TextButton(
+              onPressed: onDismiss, child: Text(l10n.profileNotifDismiss)),
+        ],
       ),
     );
   }

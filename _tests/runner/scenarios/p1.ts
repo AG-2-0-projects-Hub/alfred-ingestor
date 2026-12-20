@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import { env } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, openProfileDialog, scrollPastPhoneAlerts, VP } from '../lib/playwright-helpers.ts';
+import { closeWindow, hydratePage, loginAs, openProfileSection, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P1 — tgh-connect-01
@@ -82,24 +82,19 @@ export async function runP1(): Promise<ScenarioResult> {
     await loginAs(page);
     notes.push('logged in');
 
-    const vp = page.viewportSize() ?? VP;
-
-    // Profile icon -- immediately left of the top-bar Settings gear
-    // (DASHBOARD.settingsIconX/Y, one IconButton-width over). No prior
-    // calibrated constant existed for this icon; measured live against a
-    // real 1440x900 screenshot this session.
-    // R0 shell: the Profile editor is the "Edit profile" row of the Profile tab.
-    await openProfileDialog(page);
-    await scrollPastPhoneAlerts(page);
+    await openProfileSection(page, 'settings'); // Profile tab > Settings (R6)
+    // The row spins until the host's settings arrive.
+    await page.getByRole('button', { name: 'Connect Telegram' }).or(page.getByRole('switch', { name: /Telegram/ }))
+      .first().waitFor({ timeout: 15_000 });
 
     const profileShot = await page.screenshot({ fullPage: true });
     artifacts.profileScreenshot = profileShot.toString('base64');
     const profileVerdict = await judgeScreenshot(
       profileShot,
-      'A "Your profile" dialog with a "Telegram alerts" section, showing either a "Connect Telegram" button or a "Telegram connected" message, and a "How to use" link near it.',
+      'A window titled "Settings" with a card "How we alert you" whose "Telegram" row shows either a "Connect" button or a green "Connected" with a switch, and a "How to use" link under the row.',
     );
     notes.push(`profile-dialog judge: ${profileVerdict.pass ? 'PASS' : 'FAIL'} — ${profileVerdict.notes}`);
-    if (!profileVerdict.pass) throw new Error('Profile dialog with Telegram section did not render as expected');
+    if (!profileVerdict.pass) throw new Error('Settings window with the Telegram row did not render as expected');
 
     // Handle both states: click Connect Telegram only if not already linked.
     // Read the link state from the DB (deterministic) rather than asking the
@@ -108,19 +103,9 @@ export async function runP1(): Promise<ScenarioResult> {
     const alreadyLinked = profileBefore?.telegram_chat_id != null;
     notes.push(`already linked (DB telegram_chat_id): ${alreadyLinked ? 'YES' : 'NO'}`);
 
-    // "How to use" sits at a different height depending on whether the QR/link
-    // block is showing: the profile dialog is capped to the viewport height and
-    // scrolls inside, so after Connect Telegram it auto-scrolls ~25px to reveal
-    // the deep link and the "How to use" row moves up. Re-measured 2026-10-01
-    // (the Email alerts section made the dialog taller): 0.612 before connect,
-    // 0.583 once the dialog has settled (needs ~3s -- at 1.5s it is mid-scroll).
-    let howToUseY = 0.612;
-
     if (!alreadyLinked) {
-      // Connect Telegram button -- centered button below the Telegram alerts row.
-      await page.mouse.click(vp.width * 0.5, vp.height * 0.643);
+      await page.getByRole('button', { name: 'Connect Telegram' }).click();
       await page.waitForTimeout(3000);
-      howToUseY = 0.583;
 
       const qrShot = await page.screenshot({ fullPage: true });
       artifacts.qrScreenshot = qrShot.toString('base64');
@@ -129,8 +114,8 @@ export async function runP1(): Promise<ScenarioResult> {
       // its instruction; the link code itself is asserted via the DB below.
       const qrVerdict = await judgeScreenshot(
         qrShot,
-        'The "Your profile" dialog showing, under the "Telegram alerts" heading, the instruction ' +
-        '"Open this link on your phone, or scan the QR code" and a black-and-white square QR code image.',
+        'The "Settings" window showing, under the "Telegram" row (marked "Waiting"), the instruction ' +
+        '"Open this link where you use Telegram, or scan the QR code" and a black-and-white square QR code image.',
       );
       notes.push(`qr judge: ${qrVerdict.pass ? 'PASS' : 'FAIL'} — ${qrVerdict.notes}`);
       if (!qrVerdict.pass) throw new Error('QR code did not render after clicking Connect Telegram');
@@ -141,30 +126,26 @@ export async function runP1(): Promise<ScenarioResult> {
       if (!code) throw new Error('Connect Telegram did not generate a link code');
     }
 
-    // How to use -- docks a side panel via CompositedTransformFollower.
-    await page.mouse.click(vp.width * 0.614, vp.height * howToUseY);
+    // How to use: its own window, over Settings.
+    await page.getByRole('button', { name: 'How to use: Telegram' }).click();
     await page.waitForTimeout(800);
 
     const helpShot = await page.screenshot({ fullPage: true });
     artifacts.helpScreenshot = helpShot.toString('base64');
     const helpVerdict = await judgeScreenshot(
       helpShot,
-      'A panel titled "How Telegram replies work" with several bullet points, docked beside the "Your profile" dialog (not covering it), with some bold text within the bullets and a close (X) button.',
+      'A window titled "How Telegram replies work" with several bullet points, some bold text within the bullets and a close (X) button.',
     );
     notes.push(`help-panel judge: ${helpVerdict.pass ? 'PASS' : 'FAIL'} — ${helpVerdict.notes}`);
     if (!helpVerdict.pass) throw new Error('How-to-use help panel did not render as expected');
 
-    // Close the help panel by clicking "How to use" again (toggle off).
-    await page.mouse.click(vp.width * 0.614, vp.height * howToUseY);
-    await page.waitForTimeout(500);
+    await closeWindow(page);
 
     const closedShot = await page.screenshot({ fullPage: true });
     artifacts.closedScreenshot = closedShot.toString('base64');
     const closedVerdict = await judgeScreenshot(
       closedShot,
-      'The "Your profile" dialog with NO separate side panel beside it: there is no box titled ' +
-      '"How Telegram replies work" and no bullet-point list outside the dialog. (A small purple ' +
-      '"How to use" text link inside the dialog is normal and expected -- it is not the panel.)',
+      'The "Settings" window with the "How we alert you" card. There is NO window titled "How Telegram replies work" and no list of bullet points.',
     );
     notes.push(`help-panel-closed judge: ${closedVerdict.pass ? 'PASS' : 'FAIL'} — ${closedVerdict.notes}`);
 

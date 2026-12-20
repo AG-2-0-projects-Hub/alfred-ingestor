@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:web/web.dart' as web;
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 
 /// Telegram deep link for a booking, built from the bot username env var.
@@ -70,7 +71,7 @@ class ManualCopy extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "Couldn't copy automatically. Select the link and copy it:",
+            AppLocalizations.of(context).r7ManualCopy,
             style: GoogleFonts.manrope(fontSize: 11, color: p.textSecondary),
           ),
           const SizedBox(height: 4),
@@ -86,20 +87,16 @@ class ManualCopy extends StatelessWidget {
 
 /// The three ways a guest can reach Alfred, as one list of copy buttons: no raw
 /// URLs on screen. A row whose channel is not configured is left out. Used by
-/// both live-chat views and the "Links ready" dialog.
+/// both live-chat views (the new-link sheet draws its own rows).
 class GuestLinks extends StatefulWidget {
   final String? webUrl;
   final String? whatsappUrl;
   final String? telegramUrl;
-  /// Gold Copy buttons: only where copying is the thing to do (Links ready).
-  /// In a live chat the gold action belongs to Send / Mark as Resolved.
-  final bool gold;
   const GuestLinks({
     super.key,
     this.webUrl,
     this.whatsappUrl,
     this.telegramUrl,
-    this.gold = false,
   });
 
   static const line =
@@ -165,14 +162,8 @@ class _GuestLinksState extends State<GuestLinks> {
                   ),
                   label: Text(copied ? 'Copied!' : 'Copy'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: copied
-                        ? p.success
-                        : (widget.gold ? p.onHand : p.primary),
-                    backgroundColor: widget.gold && !copied ? p.hand : null,
-                    side: BorderSide(
-                        color: copied
-                            ? p.success
-                            : (widget.gold ? p.hand : p.border)),
+                    foregroundColor: copied ? p.success : p.primary,
+                    side: BorderSide(color: copied ? p.success : p.border),
                     minimumSize: const Size(88, 36),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     textStyle: GoogleFonts.manrope(
