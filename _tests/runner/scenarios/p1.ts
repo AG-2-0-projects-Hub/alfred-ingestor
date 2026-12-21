@@ -115,7 +115,7 @@ export async function runP1(): Promise<ScenarioResult> {
       const qrVerdict = await judgeScreenshot(
         qrShot,
         'The "Settings" window showing, under the "Telegram" row (marked "Waiting"), the instruction ' +
-        '"Open this link where you use Telegram, or scan the QR code" and a black-and-white square QR code image.',
+        '"Tap Open Telegram, or scan the QR code from another device", an "Open Telegram" button and a black-and-white square QR code image.',
       );
       notes.push(`qr judge: ${qrVerdict.pass ? 'PASS' : 'FAIL'} — ${qrVerdict.notes}`);
       if (!qrVerdict.pass) throw new Error('QR code did not render after clicking Connect Telegram');

@@ -45,6 +45,12 @@ const fakePush = (endpoint: string, p256dh: string, auth: string) => `
       unsubscribe: () => { localStorage.removeItem('qa_p15_sub'); return Promise.resolve(true); },
     });
     PushManager.prototype.subscribe = (options) => {
+      // qa_p15_refuse = how many more times the browser refuses (Chrome on a phone did, 2026-12-21).
+      const refuse = Number(localStorage.getItem('qa_p15_refuse') || '0');
+      if (refuse > 0) {
+        localStorage.setItem('qa_p15_refuse', String(refuse - 1));
+        return Promise.reject(new DOMException('Registration failed - push service error', 'AbortError'));
+      }
       window.__subscribeOptions = { visible: options.userVisibleOnly, keyBytes: options.applicationServerKey.byteLength };
       localStorage.setItem('qa_p15_sub', '1');
       return Promise.resolve(sub());
@@ -209,6 +215,26 @@ export async function runP15(): Promise<ScenarioResult> {
     await flip();
     need('retry turns it on', (await waitCalls('subscribe', 4)) && (await checked()) === 'true');
 
+    // ── The browser refuses its own sign-up (no request reaches us) ──
+    const refuse = (n: number) => page!.evaluate((k) => localStorage.setItem('qa_p15_refuse', String(k)), n);
+    await flip();
+    need('off again', await waitCalls('unsubscribe', 3));
+    await refuse(1);
+    await flip();
+    need('one refusal: old sign-up dropped, asked again, switch on',
+      (await waitCalls('subscribe', 5)) && (await checked()) === 'true' && (await page.evaluate(() => localStorage.getItem('qa_p15_refuse'))) === '0');
+    await flip();
+    need('off again (2)', await waitCalls('unsubscribe', 4));
+    await refuse(2);
+    await flip();
+    await page.waitForTimeout(3_000);
+    need('two refusals: nothing sent, switch off, "This browser couldn\'t turn on alerts"',
+      mine('subscribe').length === 5 && (await checked()) === 'false' && (await sees(page, "This browser couldn't turn on alerts.")));
+    await shot(page, 'browser-refused');
+    await refuse(0);
+    await flip();
+    need('and the switch still works after that', (await waitCalls('subscribe', 6)) && (await checked()) === 'true');
+
     // ── The push worker itself (rows 13, 15) ──
     const cdp = await ctx.newCDPSession(page);
     let registrationId = '';
@@ -314,7 +340,7 @@ export async function runP15(): Promise<ScenarioResult> {
     await openProfile(page);
     need('...and their switch reads Off', (await checked()) === 'false');
     await flip();
-    need('they can turn it on for themselves', (await waitCalls('subscribe', 5)) && (await checked()) === 'true' && (await owner()) === hostId);
+    need('they can turn it on for themselves', (await waitCalls('subscribe', 7)) && (await checked()) === 'true' && (await owner()) === hostId);
     await closeWindow(page);
 
     // ── Sign-out stops this device (row 17) ──

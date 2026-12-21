@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'package:flutter/foundation.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:web/web.dart' as web;
 import 'api_client.dart';
@@ -117,8 +118,9 @@ class PushNotificationService {
             '/push_sw.js'.toJS, web.RegistrationOptions(scope: _pushScope))
         .toDart;
     // navigator.serviceWorker.ready only covers the page's own scope, so wait
-    // for this registration's worker ourselves.
-    for (var i = 0; i < 50 && reg.active == null; i++) {
+    // for this registration's worker ourselves. Up to 15 s: a phone can take
+    // longer than 5 s, and subscribing without an active worker fails.
+    for (var i = 0; i < 150 && reg.active == null; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
     // Decoded before the try below: a bad key from our server is a plain
@@ -127,21 +129,43 @@ class PushNotificationService {
       userVisibleOnly: true,
       applicationServerKey: base64Url.decode(base64Url.normalize(key)).toJS,
     );
-    final web.PushSubscription sub;
-    try {
-      sub = await reg.pushManager.subscribe(options).toDart;
-    } catch (_) {
-      // The browser's own push sign-up refused (Brave does while "Use Google
-      // services for push messaging" is off). Brave's user agent looks like
-      // Chrome's, so ask for navigator.brave.
-      throw PushSubscribeBlocked(isBrave: web.window.navigator.has('brave'));
-    }
+    final sub = await _browserSubscribe(reg, options);
     try {
       if (!await _save(sub)) throw StateError('The test alert was not sent.');
       if (owner != null) web.window.localStorage.setItem(_ownerKey, owner);
     } catch (_) {
       await disablePush();
       rethrow;
+    }
+  }
+
+  /// The browser's own push sign-up. When it refuses, a sign-up this browser
+  /// still holds (e.g. made with an earlier key) is dropped and it is asked once
+  /// more. A second refusal is reported with the browser's own reason (Chrome
+  /// on a phone refused with permission granted, cause unknown, 2026-12-21)
+  /// and thrown as [PushSubscribeBlocked].
+  static Future<web.PushSubscription> _browserSubscribe(
+      web.ServiceWorkerRegistration reg,
+      web.PushSubscriptionOptionsInit options) async {
+    try {
+      return await reg.pushManager.subscribe(options).toDart;
+    } catch (first) {
+      try {
+        final old = await reg.pushManager.getSubscription().toDart;
+        if (old != null) await old.unsubscribe().toDart;
+        return await reg.pushManager.subscribe(options).toDart;
+      } catch (second) {
+        final agent = web.window.navigator.userAgent;
+        unawaited(Sentry.captureMessage(
+          'push subscribe refused: $first | retry: $second | '
+          'worker active: ${reg.active != null} | '
+          '${agent.length > 200 ? agent.substring(0, 200) : agent}',
+          level: SentryLevel.warning,
+        ).then((_) {}, onError: (_) {}));
+        // Brave refuses while "Use Google services for push messaging" is
+        // off. Its user agent looks like Chrome's, so ask for navigator.brave.
+        throw PushSubscribeBlocked(isBrave: web.window.navigator.has('brave'));
+      }
     }
   }
 

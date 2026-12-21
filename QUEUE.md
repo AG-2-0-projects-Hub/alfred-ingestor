@@ -14,6 +14,26 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
+- [ ] 🔴 **Re-training wipes what the host told Sebastian by hand** (found by restyle R4, 2026-12-21; first fix after
+      the restyle, founder). `/ingest/add-knowledge` (`routers/ingest.py:236-278`) writes only into `master_json`, and a
+      re-train rebuilds `master_json` from listing + files + photos only (`run_merge_and_save`), so hand-added facts
+      are likely lost (read in code, not yet run: prove it first with a real re-train on a staging test home).
+      Founder's fix: keep the hand-added facts in their own store, and when the host re-trains, ask: keep what you
+      told Sebastian, or start from scratch. Keep = re-apply them after the merge. Lives on the re-train screen
+      (R8's look). FIX_VERIFY.
+      touches: `backend/routers/ingest.py`, `backend/services/gemini_merge_resolve.py`, `frontend/lib/screens/edit_property_screen.dart`
+- [ ] 🟠 **Guest link: new share message, short link, host picks the message** (founder, 2026-12-21, from the phone
+      check; one small step right after restyle round 2). (1) Message = option A, "asistente", never "concierge":
+      ES "¡Hola {nombre}! Te presento a Sebastián, mi asistente. Está disponible a cualquier hora para lo que
+      necesites durante tu estancia: llegada, wifi, recomendaciones… Escríbele aquí: {link}" + quiet line "Solo envía
+      el mensaje que aparece al abrirlo."; EN "Hi {name}! Meet Sebastian, my assistant. He's available any time for
+      anything you need during your stay: check-in, Wi-Fi, local tips… Message him here: {link}" + "Just send the
+      message that appears when it opens." (2) Short link on our own domain that opens wa.me with the prefilled
+      "Hola Sebastián, mi reserva es {booking_id}" (a static redirect page needs no lookup: the booking id is in the
+      path), with Larium/Sebastián preview tags instead of WhatsApp's generic card; booking ids carry the whole home
+      name, so check whether shorter new ids are worth it. (3) First time a host creates a link, the sheet shows the
+      message and asks "¿Te gusta este mensaje?" with "Cambiar" (other style or own text), saved per host.
+      touches: `frontend/lib/widgets/guest_links.dart`, `frontend/lib/utils/guest_link_sheet.dart`, `backend/routers/messages.py`
 - [ ] 🟠 **"Ask Sebastian a question" offers what it can't do, and its answers are too long** (founder, 2026-12-20,
       Knowledge tab on staging; kept out of the restyle on purpose). It said "tell me the maximum number of pets and
       I'll add it to the records"; the host told it, it said "noted", and after reopening the panel it didn't know:

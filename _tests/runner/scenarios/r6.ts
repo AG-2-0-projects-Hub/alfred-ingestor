@@ -418,6 +418,7 @@ export async function runR6(): Promise<ScenarioResult> {
       await p.clock.install();
       await button(p, 'Connect Telegram').click();
       need('waiting for Telegram', await sees(p, 'Waiting'));
+      need('one-tap Open Telegram button (phone: QR not scannable)', (await p.getByRole('button', { name: 'Open Telegram' }).count()) === 1);
       await p.clock.fastForward(601_000);
       await p.waitForTimeout(2_000);
       need('after 10 minutes the link is gone and Connect is back',

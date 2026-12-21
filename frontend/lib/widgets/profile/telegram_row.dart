@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/api_client.dart';
 import '../../theme/app_theme.dart';
@@ -260,6 +261,17 @@ class _TelegramRowState extends State<TelegramRow> {
           Text(l10n.r6TelegramScan,
               style:
                   GoogleFonts.manrope(fontSize: 12, color: p.textSecondary)),
+          const SizedBox(height: 10),
+          // On a phone the QR can't be scanned by the same device: one tap
+          // opens the link in the Telegram app (founder, 2026-12-21).
+          Center(
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.send_rounded, size: 18),
+              label: Text(l10n.r6OpenTelegram),
+              onPressed: () => launchUrl(Uri.parse(_link!),
+                  mode: LaunchMode.externalApplication),
+            ),
+          ),
           const SizedBox(height: 10),
           Center(
             key: _linkKey,
