@@ -9,6 +9,7 @@ import '../screens/edit_property_screen.dart';
 import '../services/api_client.dart';
 import '../services/push_notification_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/chat_list.dart';
 import '../utils/guest_state.dart';
 import '../utils/home_summary.dart';
 import '../utils/property_phase.dart';
@@ -18,8 +19,8 @@ import '../widgets/app_window.dart';
 import '../widgets/archived_chats_dialog.dart';
 import '../widgets/chat_live_dialog.dart';
 import '../widgets/generate_guest_link_dialog.dart';
-import '../widgets/property_detail_drawer.dart';
 import '../widgets/property_expanded_view.dart';
+import '../widgets/shell_nav.dart';
 import '../widgets/training_result_dialogs.dart';
 import '../widgets/welcome_walkthrough_dialog.dart';
 
@@ -225,7 +226,7 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
       final data = await Supabase.instance.client
           .from('properties')
           .select(
-              'id, name, status, airbnb_url, created_at, master_json, file_fingerprints, Conflict_status, ingest_heartbeat_at, scrape_retry')
+              'id, name, status, airbnb_url, created_at, master_json, file_fingerprints, Conflict_status, ingest_heartbeat_at, scrape_retry, main_photo_url')
           .isFilter('deleted_at', null)
           .order('created_at', ascending: false)
           .timeout(_loadTimeout);
@@ -629,8 +630,7 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
           setState(() {
             _conversationPreviews = previews;
           });
-          if (needsHostChats
-              .any((c) => !_lastGuestMessages.containsKey(c['id']))) {
+          if (_chatsToQuote.any((id) => !_quoteAsked.contains(id))) {
             _loadLastGuestMessages();
           }
           _loadArchivedBookings();
@@ -675,12 +675,19 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  // One query for every chat whose newest guest message is shown: the ones
-  // that need the host, and a home card's "wrote 2 h ago". A failure keeps what
-  // was there; the next load tries again.
+  // The chats the Chats tab quotes a message for: the newest 50 in its order
+  // (the ones that need the host come first, so they are always inside).
+  List<String> get _chatsToQuote => chatsToQuote(allChats);
+  // Chats already asked for, so a chat with no guest message yet does not
+  // trigger a query on every realtime event (the 10 s poll refreshes the rest).
+  Set<String> _quoteAsked = {};
+
+  // One query for every chat whose newest guest message is shown: the Chats
+  // tab's newest 50 (and so those that need the host), and a home card's
+  // "wrote 2 h ago". A failure keeps what was there; the next load tries again.
   Future<void> _loadLastGuestMessages() async {
     final now = DateTime.now();
-    final ids = <String>{for (final c in needsHostChats) c['id'] as String};
+    final ids = <String>{..._chatsToQuote};
     for (final convs in _conversationPreviews.values) {
       final guest = cardGuest(convs,
           alfredActive: (id) => AlfredActivity.instance.isActive(id, now),
@@ -688,6 +695,7 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
       if (guest.line == CardLine.wrote) ids.add(guest.conv!['id'] as String);
     }
     if (ids.isEmpty) return;
+    _quoteAsked = {...ids};
     try {
       final rows = await Supabase.instance.client
           .from('conversations')
@@ -874,35 +882,20 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// The home whose page is open in the Properties tab (R4; was the drawer).
+  String? _openPropertyId;
+  String? get openPropertyId => _openPropertyId;
+
+  /// Set by the shell: switches to a tab (so the page opens from any tab).
+  void Function(int tab)? showTab;
+
   void openDrawer(Map<String, dynamic> property) {
-    showGeneralDialog(
-      context: context,
-      // Was dismissible by tapping outside -- the drawer holds editable
-      // state (the Knowledge text field, in-progress conflict-questionnaire
-      // answers) that a stray outside tap would silently discard, the same
-      // data-loss class fixed for ProfileDialog. The drawer's own explicit
-      // close (X) button is still the way out.
-      barrierDismissible: false,
-      barrierLabel: 'Close',
-      barrierColor: Colors.black38,
-      transitionDuration: const Duration(milliseconds: 250),
-      pageBuilder: (_, __, ___) => Align(
-        alignment: Alignment.centerRight,
-        child: PropertyDetailDrawer(
-          property: property,
-          onRefresh: loadProperties,
-          isDev: _isDev,
-        ),
-      ),
-      transitionBuilder: (_, anim, __, child) => SlideTransition(
-        position: Tween(begin: const Offset(1, 0), end: Offset.zero)
-            .animate(CurvedAnimation(parent: anim, curve: AppTheme.standardEasing)),
-        child: child,
-      ),
-      // The drawer's own Part B walkthrough (User mode) may mark the shared
-      // post-training flag seen while open — refresh so Step 0's dashboard
-      // hint (Part A) stops showing for this property without a full reload.
-    ).then((_) => loadWalkthroughSeenIds());
+    setState(() => _openPropertyId = property['id'] as String?);
+    showTab?.call(shellTabProperties);
+  }
+
+  void closePropertyPage() {
+    if (_openPropertyId != null) setState(() => _openPropertyId = null);
   }
 
   void openExpandedView(Map<String, dynamic> property) {
@@ -1021,9 +1014,9 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void openArchivedChats(Map<String, dynamic> property) {
-    showDialog(
-      context: context,
-      builder: (_) => ArchivedChatsDialog(
+    AppWindow.show<void>(
+      context,
+      (_) => ArchivedChatsDialog(
         propertyId: property['id'] as String,
         propertyName: property['name'] as String? ??
             AppLocalizations.of(context).dashProperty,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 
 class SetupStep {
@@ -42,13 +43,16 @@ SetupStep? nextStepFor(
   // raw internal pipeline words (Ingest/Merge). Dev keeps the literal stage
   // names since those map directly to the separate manual buttons it shows.
   bool isDev = false,
+  // Strings (restyle R8). Null keeps English so a caller that has not been
+  // updated yet (the drawer) still compiles; pass AppLocalizations.of(context).
+  AppLocalizations? l10n,
 }) {
+  final l = l10n ?? lookupAppLocalizations(const Locale('en'));
   if (isStalled && _liveStatuses.contains(status)) {
     return SetupStep(
-      headline: 'Taking longer than usual',
-      subtext: "Sebastian's still working on this, but it's running longer "
-          'than expected. You can resume it now instead of waiting.',
-      actionLabel: 'Resume Training',
+      headline: l.r8SetupStalledHead,
+      subtext: l.r8SetupStalledSub,
+      actionLabel: l.r8SetupResume,
       icon: Icons.refresh_rounded,
       accent: (ctx) => ctx.palette.warning,
     );
@@ -59,9 +63,10 @@ SetupStep? nextStepFor(
   // forever with no way to trigger the retrain that would pick it up.
   if (hasQueuedFiles && _trainedStatuses.contains(status)) {
     return SetupStep(
-      headline: 'New files added',
-      subtext: "Update Sebastian so it learns what you just uploaded.",
-      actionLabel: isDev ? 'Update Training' : 'Retrain',
+      headline: l.r8SetupNewHead,
+      subtext: l.r8SetupNewSub,
+      // dev-only: the literal stage name
+      actionLabel: isDev ? 'Update Training' : l.r8SetupRetrain,
       icon: Icons.sync_rounded,
       accent: (ctx) => Theme.of(ctx).colorScheme.primary,
     );
@@ -69,17 +74,18 @@ SetupStep? nextStepFor(
   switch (status) {
     case 'Scraped':
       return SetupStep(
-        headline: 'Add property files to train Sebastian',
-        subtext: 'Upload PDFs, photos, voice notes — anything Sebastian should know.',
-        actionLabel: isDev ? 'Continue Setup' : 'Train Now',
+        headline: l.r8SetupScrapedHead,
+        subtext: l.r8SetupScrapedSub,
+        // dev-only: the literal stage name
+        actionLabel: isDev ? 'Continue Setup' : l.r8SetupTrain,
         icon: Icons.upload_file_rounded,
         accent: (ctx) => Theme.of(ctx).colorScheme.primary,
       );
     case 'Ingesting':
     case 'Training':
       return SetupStep(
-        headline: 'Processing files…',
-        subtext: 'Sebastian is reading your files. This usually takes 30–60 seconds.',
+        headline: l.r8SetupProcessingHead,
+        subtext: l.r8SetupProcessingSub,
         actionLabel: '',
         icon: Icons.hourglass_top_rounded,
         accent: (ctx) => Theme.of(ctx).colorScheme.secondary,
@@ -91,8 +97,8 @@ SetupStep? nextStepFor(
       // processing rather than as a separate actionable "Merge Now" step.
       if (!isDev) {
         return SetupStep(
-          headline: 'Training Sebastian…',
-          subtext: 'Building the master profile. This usually takes a moment.',
+          headline: l.r8SetupTrainingHead,
+          subtext: l.r8SetupTrainingSub,
           actionLabel: '',
           icon: Icons.hourglass_top_rounded,
           accent: (ctx) => Theme.of(ctx).colorScheme.secondary,
@@ -100,6 +106,7 @@ SetupStep? nextStepFor(
         );
       }
       return SetupStep(
+        // dev-only: the manual merge step
         headline: 'Build the master profile',
         subtext: 'Merge the file data into one profile so Sebastian can use it.',
         actionLabel: 'Merge Now',
@@ -113,8 +120,8 @@ SetupStep? nextStepFor(
     // before merge became server-driven.
     case 'Merging':
       return SetupStep(
-        headline: 'Building the master profile…',
-        subtext: 'Merging your data into one profile. This can take a moment.',
+        headline: l.r8SetupMergingHead,
+        subtext: l.r8SetupMergingSub,
         actionLabel: '',
         icon: Icons.hourglass_top_rounded,
         accent: (ctx) => Theme.of(ctx).colorScheme.secondary,
@@ -122,18 +129,17 @@ SetupStep? nextStepFor(
       );
     case 'Ingest_Error':
       return SetupStep(
-        headline: "Some files didn't finish processing",
-        subtext: 'Sebastian hit a snag partway through — files that already '
-            'succeeded are saved. Retry to pick up the rest.',
-        actionLabel: 'Retry',
+        headline: l.r8SetupErrHead,
+        subtext: l.r8SetupErrSub,
+        actionLabel: l.r8Retry,
         icon: Icons.refresh_rounded,
         accent: (ctx) => ctx.palette.warning,
       );
     case 'Conflict_Pending':
       return SetupStep(
-        headline: 'Some details need your review',
-        subtext: 'A few items disagree between your files. Pick the right answers.',
-        actionLabel: 'Resolve',
+        headline: l.r8SetupConflictHead,
+        subtext: l.r8SetupConflictSub,
+        actionLabel: l.r8SetupResolve,
         icon: Icons.warning_amber_rounded,
         accent: (ctx) => ctx.palette.warning,
       );
@@ -142,9 +148,10 @@ SetupStep? nextStepFor(
       // Non-dev shouldn't reach this state at all (Ingested auto-chains
       // straight through merge), but keep a safe, on-vocabulary fallback.
       return SetupStep(
-        headline: 'Train Sebastian to enable AI replies',
-        subtext: 'Final step — Sebastian learns your property and starts answering guests.',
-        actionLabel: isDev ? 'Train Sebastian' : 'Train Now',
+        headline: l.r8SetupMergedHead,
+        subtext: l.r8SetupMergedSub,
+        // dev-only: the literal stage name
+        actionLabel: isDev ? 'Train Sebastian' : l.r8SetupTrain,
         icon: Icons.auto_awesome_rounded,
         accent: (ctx) => Theme.of(ctx).colorScheme.primary,
       );
@@ -155,10 +162,9 @@ SetupStep? nextStepFor(
       // path instead of silently falling through with no banner at all.
       if (status.isEmpty && !hasMasterJson) {
         return SetupStep(
-          headline: 'Training incomplete',
-          subtext: 'Training was stopped before it finished. Resume to pick '
-              'up where you left off, or delete this property to start over.',
-          actionLabel: 'Resume Training',
+          headline: l.r8SetupIncompleteHead,
+          subtext: l.r8SetupIncompleteSub,
+          actionLabel: l.r8SetupResume,
           icon: Icons.pause_circle_outline_rounded,
           accent: (ctx) => ctx.palette.warning,
         );

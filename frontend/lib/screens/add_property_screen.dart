@@ -1,24 +1,28 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/app_localizations.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../widgets/aurora_background.dart';
 import '../widgets/drop_zone.dart';
 import '../widgets/glass_panel.dart';
 import '../widgets/voice_recorder.dart';
-import '../widgets/file_status_list.dart';
 import '../widgets/conflict_questionnaire.dart';
 import '../widgets/add_property_walkthrough_panel.dart';
 import '../widgets/walkthrough_highlight.dart';
 import '../widgets/training_wait_dialog.dart';
 import '../widgets/training_result_dialogs.dart';
+import '../widgets/training/file_row.dart';
+import '../widgets/training/flow_page.dart';
+import '../widgets/training/tips_card.dart';
+import '../widgets/training/training_steps.dart';
+import '../widgets/training/training_view.dart';
 
 class AddPropertyScreen extends StatefulWidget {
   final bool showWalkthrough;
@@ -116,6 +120,18 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
   // degraded and Alfred has given up auto-retrying. See
   // migrations/2026-09-17_scrape_retry.sql.
   Map<String, dynamic> _scrapeRetry = {};
+  // Restyle R8 (UI only): the real steps of the run, for the wait dialog (its
+  // own route, so it listens to this) and for the page.
+  final _progress = ValueNotifier<TrainingProgress>(const TrainingProgress());
+  // The listing text has landed on the row (first step done).
+  bool _hasListing = false;
+  // Two polls in a row failed: this screen cannot see the run.
+  int _pollFails = 0;
+  bool _offline = false;
+  // How many questions the host answered (for the done line).
+  int _answersGiven = 0;
+  // Size in bytes of a file just dropped, until its row exists.
+  final Map<String, int> _pendingSizes = {};
 
   static const _postMergeStatuses = {
     'Merged',
@@ -193,10 +209,20 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
             .eq('id', propertyId)
             .maybeSingle();
         if (row != null) _applyPropertyRow(row);
+        _pollFails = 0;
+        if (_offline && mounted) {
+          setState(() => _offline = false);
+          _syncProgress();
+        }
       } catch (_) {
         // Best-effort backstop only — realtime remains the primary path,
         // and a single failed poll isn't worth surfacing; the next tick
-        // retries.
+        // retries. After two in a row, only a note on screen (R8, UI only).
+        _pollFails++;
+        if (_pollFails >= 2 && !_offline && mounted) {
+          setState(() => _offline = true);
+          _syncProgress();
+        }
       }
     });
   }
@@ -219,6 +245,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
           (row['master_json'] as Map<String, dynamic>?) ?? _masterJson;
       _isStalled = stalled;
       _scrapeRetry = (row['scrape_retry'] as Map<String, dynamic>?) ?? {};
+      if (scraped != null && scraped.isNotEmpty) _hasListing = true;
       _applyIngestFiles(ingestFiles);
       if (!stillLive) _isIngesting = false;
     });
@@ -298,7 +325,19 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
       _flowCompleter!.complete();
       _pollTimer?.cancel();
     }
+    _syncProgress();
   }
+
+  // Restyle R8 (UI only): the steps the host sees, from facts this screen
+  // already holds. Reads state; changes none of it.
+  TrainingProgress _computeProgress() => trainingProgress(
+        status: _propertyStatus,
+        hasListing: _hasListing,
+        fileStatuses: _filesToIngest.map((f) => f['status'] ?? ''),
+        stalled: _isStalled,
+      ).copyWith(offline: _offline, resuming: _resuming);
+
+  void _syncProgress() => _progress.value = _computeProgress();
 
   // Replaces each _filesToIngest entry with its authoritative state from the
   // backend's ingest_files map. Entries not yet present in ingest_files
@@ -318,13 +357,16 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
         'failed' => 'error',
         _ => 'queued',
       };
+      final l10n = AppLocalizations.of(context);
       final message = switch (state) {
-        'failed' => error ?? "Couldn't be processed — try again",
-        'running' when attempts > 1 => 'Retrying (attempt $attempts)…',
+        'failed' => error ?? l10n.r8FileFailed,
+        'running' when attempts > 1 => l10n.r8FileRetrying(attempts),
         _ => '',
       };
       final idx = _filesToIngest.indexWhere((f) => f['file'] == name);
       final row = {'file': name, 'status': status, 'message': message};
+      final size = idx >= 0 ? _filesToIngest[idx]['size'] : null;
+      if (size != null) row['size'] = size;
       if (idx >= 0) {
         _filesToIngest[idx] = row;
       } else {
@@ -347,6 +389,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
   Future<void> _resumeTraining() async {
     if (_resuming) return;
     setState(() => _resuming = true);
+    _syncProgress();
     final id = _resolvedPropertyId ?? _propertyId;
     try {
       final session = Supabase.instance.client.auth.currentSession;
@@ -361,9 +404,13 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     } on ApiException catch (e) {
       _showError(e.userMessage, onRetry: e.retry ? _resumeTraining : null);
     } catch (e) {
-      _showError('Resume failed: $e', onRetry: _resumeTraining);
+      _showError(AppLocalizations.of(context).r8ErrResume,
+          onRetry: _resumeTraining);
     } finally {
-      if (mounted) setState(() => _resuming = false);
+      if (mounted) {
+        setState(() => _resuming = false);
+        _syncProgress();
+      }
     }
   }
 
@@ -411,7 +458,14 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
 
   void _onFileAdded(String filename) {
     setState(() {
-      _filesToIngest.add({'file': filename, 'status': 'processing', 'message': ''});
+      _filesToIngest.add({
+        'file': filename,
+        'status': 'processing',
+        'message': '',
+        if (_pendingSizes[filename] != null)
+          'size': '${_pendingSizes[filename]}',
+      });
+      _pendingSizes.remove(filename);
     });
   }
 
@@ -422,7 +476,10 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
         _filesToIngest[idx] = {
           'file': filename,
           'status': success ? 'queued' : 'error',
-          'message': success ? '' : 'Upload failed',
+          'message':
+              success ? '' : AppLocalizations.of(context).r8FileUploadFailed,
+          if (_filesToIngest[idx]['size'] != null)
+            'size': _filesToIngest[idx]['size']!,
         };
       }
     });
@@ -443,7 +500,11 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
       _propertyStatus = null;
       _masterJson = null;
       _ingestedDialogShown = false;
+      _hasListing = false;
+      _offline = false;
+      _pollFails = 0;
     });
+    _syncProgress();
 
     // Start watching the row immediately, using the ID this client already
     // generated (initState) — the dispatcher resolves the canonical
@@ -465,6 +526,9 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
         barrierColor: AppTheme.trainingBarrierColor,
         builder: (_) => TrainingWaitDialog(
           onRunInBackground: () => setState(() => _waitDialogDismissed = true),
+          progress: _progress,
+          name: _nicknameController.text.trim(),
+          onGoHome: _leave,
         ),
       );
     }
@@ -503,7 +567,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     } on ApiException catch (e) {
       _showError(e.userMessage, onRetry: e.retry ? _startIngest : null);
     } catch (e) {
-      _showError("Couldn't reach Larium. Check your connection and try again.",
+      _showError(AppLocalizations.of(context).r8ErrNoReach,
           onRetry: _startIngest);
     } finally {
       if (showWaitDialog && mounted && !_waitDialogDismissed) {
@@ -518,8 +582,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
         await pendingDialog();
       }
       if (_isStalled && mounted) {
-        _showInfo(
-            "This is taking longer than usual. Sebastian is still working -- you can resume it from this screen or check back on the dashboard.");
+        _showInfo(AppLocalizations.of(context).r8SlowAdd);
       }
       setState(() => _isIngesting = false);
     }
@@ -658,9 +721,8 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
   String? get _scrapeRetryCaveat {
     if (_scrapeRetry['attempts'] == null) return null;
     final gaveUp = _scrapeRetry['next_retry_at'] == null;
-    return gaveUp
-        ? "Sebastian couldn't fully read your Airbnb listing after a couple of tries — the link may be outdated or private. Check it from the property's Overview tab."
-        : "Sebastian couldn't fully read your Airbnb listing this time. We'll try again automatically shortly.";
+    final l10n = AppLocalizations.of(context);
+    return gaveUp ? l10n.scrapeCaveatGaveUp : l10n.scrapeCaveatRetry;
   }
 
   // Phase 3 (2026-09-16) — item 2's "request never reaches the backend"
@@ -680,7 +742,9 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
       action: onRetry == null
           ? null
           : SnackBarAction(
-              label: 'Retry', textColor: context.palette.onFill, onPressed: onRetry),
+              label: AppLocalizations.of(context).r8Retry,
+              textColor: context.palette.onFill,
+              onPressed: onRetry),
     ));
   }
 
@@ -810,166 +874,339 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     );
   }
 
-  Widget _buildTrainingTipsCard(BuildContext context) {
+  // Restyle R8: the confirm that used to sit inside the BackButton's closure,
+  // unchanged except the words. Used by Cancel / Go to home and by the wait
+  // dialog's "Go to home".
+  bool get _trainingInProgress =>
+      _isIngesting || (!widget.isDev && _isMerging);
+
+  Future<void> _leave() async {
+    if (!_trainingInProgress) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    // Previously abandoned an in-progress ingest/merge with zero confirmation,
+    // likely leaving the property half-created.
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: context.palette.surface,
+        title: Text(l10n.r8LeaveTitle),
+        content: Text(l10n.r8LeaveBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.r8LeaveStay),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.r8LeaveLeave),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  // The walkthrough card, in the page flow above its section when the screen is
+  // narrower than 1000 px (docked beside the form from 1000 px, as before).
+  Widget _inlineWalkthrough(WalkthroughScreen screen, bool docked) {
+    if (_walkthroughScreen != screen || docked) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: AddPropertyWalkthroughPanel(
+        current: screen,
+        onScreenChange: _goToWalkthroughScreen,
+        onDismiss: _dismissWalkthrough,
+      ),
+    );
+  }
+
+  Widget _sectionTitle(String text) => Semantics(
+        header: true,
+        child: Text(text,
+            style: GoogleFonts.manrope(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: context.palette.textPrimary)),
+      );
+
+  Widget _buildForm(AppLocalizations l10n, bool docked) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildTipsGroup(
-          context,
-          label: 'Gold for Sebastian',
-          icon: Icons.star_rounded,
-          color: context.palette.warning,
-          containerColor: context.palette.warningContainer,
-          tips: kAlfredGoldTips,
+        FlowTitle(title: l10n.r8AddTitle, quiet: l10n.r8AddQuiet),
+        const SizedBox(height: 24),
+        _inlineWalkthrough(WalkthroughScreen.url, docked),
+        _walkthroughHighlight(
+          screen: WalkthroughScreen.url,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: _nicknameController,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  // Shrinks rather than cutting the words off on a phone.
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(l10n.r8NameLabel),
+                  ),
+                  hintText: l10n.r8NameHint,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _urlController,
+                decoration: InputDecoration(
+                  labelText: l10n.r8LinkLabel,
+                  hintText: l10n.r8LinkHint,
+                  helperText: l10n.r8LinkHelper,
+                  helperMaxLines: 2,
+                  border: const OutlineInputBorder(),
+                ),
+                keyboardType: TextInputType.url,
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 10),
-        _buildTipsGroup(
-          context,
-          label: 'Also helps',
-          icon: Icons.lightbulb_outline_rounded,
-          color: context.palette.success,
-          containerColor: context.palette.successContainer,
-          tips: kAlfredAlsoHelpsTips,
+        const SizedBox(height: 28),
+        _inlineWalkthrough(WalkthroughScreen.upload, docked),
+        _walkthroughHighlight(
+          screen: WalkthroughScreen.upload,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _sectionTitle(l10n.r8NotesTitle),
+              const SizedBox(height: 12),
+              if (_walkthroughScreen == null) ...[
+                const TipsCard(),
+                const SizedBox(height: 12),
+              ],
+              DropZoneWidget(
+                propertyId: _propertyId,
+                onFileAdded: _onFileAdded,
+                onFileSize: (name, bytes) => _pendingSizes[name] = bytes,
+                onFileResult: _onFileResult,
+                // Excludes error/timeout entries so a failed upload
+                // can be re-dropped under the same filename instead of
+                // being permanently rejected as "already in the queue"
+                // with no recovery short of renaming the file.
+                isDuplicate: (filename) => _filesToIngest.any((e) =>
+                    e['file'] == filename &&
+                    e['status'] != 'error' &&
+                    e['status'] != 'timeout'),
+              ),
+              const SizedBox(height: 12),
+              VoiceRecorderWidget(
+                propertyId: _propertyId,
+                onFileAdded: _onFileAdded,
+                onFileSize: (name, bytes) => _pendingSizes[name] = bytes,
+                onRecordingResult: _onFileResult,
+              ),
+            ],
+          ),
         ),
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(kAlfredTrainingTipsClosing,
-              style: GoogleFonts.manrope(
-                  fontSize: 11,
-                  fontStyle: FontStyle.italic,
-                  color: context.palette.textSecondary)),
-        ),
+        if (_filesToIngest.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          _sectionTitle(l10n.r8FilesTitle),
+          const SizedBox(height: 8),
+          QueuedFileList(
+            files: _filesToIngest,
+            // Only removable before Train starts -- once ingest is running this
+            // list is a read-only status display.
+            onRemove: _isIngesting
+                ? null
+                : (index) => setState(() => _filesToIngest.removeAt(index)),
+          ),
+        ],
+        _inlineWalkthrough(WalkthroughScreen.train, docked),
+        const SizedBox(height: 8),
       ],
     );
   }
 
-  Widget _buildTipsGroup(
-    BuildContext context, {
-    required String label,
-    required IconData icon,
-    required Color color,
-    required Color containerColor,
-    required List<String> tips,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: containerColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.4), width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 16, color: color),
-              const SizedBox(width: 8),
-              Text(label,
-                  style: GoogleFonts.manrope(
-                      fontSize: 12, fontWeight: FontWeight.w600, color: color)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          for (final tip in tips)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 3),
-              child: Text('•  $tip',
-                  style: GoogleFonts.manrope(
-                      fontSize: 12,
-                      color: context.palette.textSecondary,
-                      height: 1.4)),
+  Widget _buildDone(AppLocalizations l10n, TrainingProgress progress,
+      String name) {
+    final p = context.palette;
+    final caveat = _scrapeRetryCaveat;
+    final read = l10n.r8DoneRead(progress.filesRead);
+    final line = _answersGiven > 0
+        ? '$read ${l10n.r8DoneAnswered(_answersGiven)}'
+        : read;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TrainingView(
+          progress: progress,
+          name: name,
+          title: name.isNotEmpty
+              ? l10n.r8DoneTitle(name)
+              : l10n.r8DoneTitleNoName,
+          quiet: l10n.r8DoneQuiet,
+          onResume: _resumeTraining,
+        ),
+        const SizedBox(height: 20),
+        Text(line,
+            style: GoogleFonts.manrope(
+                fontSize: 14, height: 1.5, color: p.textPrimary)),
+        const SizedBox(height: 6),
+        Text(l10n.r8DoneNext,
+            style: GoogleFonts.manrope(
+                fontSize: 14, height: 1.5, color: p.textSecondary)),
+        if (caveat != null) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: p.warningContainer,
+              borderRadius: BorderRadius.circular(10),
             ),
+            child: Text(caveat,
+                style: GoogleFonts.manrope(
+                    fontSize: 13, color: p.warning, height: 1.5)),
+          ),
         ],
-      ),
+      ],
     );
   }
 
-  // Item 3 (recovery for a genuinely stuck backend) + item 1 (partial-failure
-  // summary), Phase 2, 2026-09-16. Two independent conditions, both resolved
-  // via the same /resume endpoint: a stalled run (heartbeat gone quiet) needs
-  // a way to un-stick it; a finished run with some files failed needs a
-  // visible summary plus a real retry, not a silent gap the host only
-  // notices later. Returns an empty box when neither applies.
-  Widget _buildRecoveryBanner(BuildContext context) {
-    final failedCount =
-        _filesToIngest.where((f) => f['status'] == 'error').length;
-    if (!_isStalled && failedCount == 0) return const SizedBox.shrink();
-
-    final palette = context.palette;
-    final String headline;
-    final String subtext;
-    if (_isStalled) {
-      headline = 'Taking longer than usual';
-      subtext = "Sebastian's still working on this, but it's been quiet longer "
-          'than expected. You can resume it now instead of waiting.';
-    } else {
-      final total = _filesToIngest.length;
-      headline = failedCount == 1
-          ? "1 of $total file couldn't be processed"
-          : '$failedCount of $total files couldn\'t be processed';
-      subtext = 'Sebastian retried automatically before giving up on these. '
-          'You can try again.';
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: palette.warningContainer,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: palette.warning.withValues(alpha: 0.4)),
+  Widget _buildConflicts(AppLocalizations l10n, TrainingProgress progress,
+      String name, List<dynamic>? conflictReport, String effectiveId) {
+    final hasReport = conflictReport != null && conflictReport.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TrainingView(
+          progress: progress,
+          name: name,
+          title: l10n.r8ConflictTitle,
+          quiet: name.isNotEmpty ? name : null,
+          onResume: _resumeTraining,
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.warning_amber_rounded, size: 18, color: palette.warning),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(headline,
-                      style: GoogleFonts.manrope(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: palette.textPrimary)),
-                  const SizedBox(height: 2),
-                  Text(subtext,
-                      style: GoogleFonts.manrope(
-                          fontSize: 12, color: palette.textSecondary)),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: 32,
-                    child: OutlinedButton(
-                      onPressed: _resuming ? null : _resumeTraining,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: palette.warning,
-                        side: BorderSide(color: palette.warning),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                      ),
-                      child: _resuming
-                          ? SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: palette.warning),
-                            )
-                          : Text(_isStalled ? 'Resume Training' : 'Retry',
-                              style: GoogleFonts.manrope(
-                                  fontSize: 12, fontWeight: FontWeight.w600)),
-                    ),
-                  ),
-                ],
+        if (hasReport) ...[
+          const SizedBox(height: 28),
+          Container(
+            key: _conflictSectionKey,
+            child: _sectionTitle(l10n.r8ConflictsHeading),
+          ),
+          const SizedBox(height: 12),
+          ConflictQuestionnaireWidget(
+            key: ValueKey(conflictReport.length),
+            propertyId: effectiveId,
+            conflictReport: conflictReport,
+            onResolved: _onResolved,
+            onAnswersSubmitted: () => setState(() {
+              _resolutionsSubmitted = true;
+              _answersGiven = conflictReport.length;
+            }),
+          ),
+        ],
+      ],
+    );
+  }
+
+  // dev-only (English, exempt from the hardcoded-text guard): the manual
+  // ingest/merge steps and the raw knowledge, as before the restyle.
+  Widget _buildDevPanel(List<dynamic>? conflictReport) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_ingestedMarkdown != null && _ingestedMarkdown!.isNotEmpty) ...[
+          const SizedBox(height: 40),
+          const Divider(),
+          const SizedBox(height: 20),
+          if (_heroImageUrl != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.network(
+                _heroImageUrl!,
+                height: 220,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
               ),
             ),
+            const SizedBox(height: 16),
           ],
-        ),
-      ),
+          if (_officialPropertyName != null) ...[
+            Text(_officialPropertyName!,
+                style: GoogleFonts.marcellus(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w400,
+                    color: context.palette.textPrimary)),
+            const SizedBox(height: 4),
+          ],
+          Text('Extracted Knowledge',
+              style: TextStyle(
+                  fontSize: 13,
+                  color: context.palette.textSecondary,
+                  fontWeight: FontWeight.w500)),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: context.palette.surfaceAlt,
+              border: Border.all(color: context.palette.border),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: MarkdownBody(
+              data: _ingestedMarkdown!,
+              selectable: true,
+              styleSheet: _markdownStyleSheet(context),
+            ),
+          ),
+        ],
+        if (_propertyStatus != null) ...[
+          const SizedBox(height: 40),
+          const Divider(),
+          const SizedBox(height: 20),
+          _buildStatusBadge(_propertyStatus!),
+          // Only offer merge when files were actually ingested (not just scraped).
+          if (_propertyStatus == 'Ingested' &&
+              (_ingestedMarkdown?.isNotEmpty ?? false)) ...[
+            const SizedBox(height: 16),
+            OutlinedButton(
+              onPressed: _isMerging ? null : _runMerge,
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 18),
+                textStyle: GoogleFonts.manrope(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 1.2),
+              ),
+              child: _isMerging
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: context.palette.textMuted)),
+                        const SizedBox(width: 12),
+                        const Text('Merging...'),
+                      ],
+                    )
+                  : const Text('MERGE NOW'),
+            ),
+          ],
+          if (_postMergeStatuses.contains(_propertyStatus)) ...[
+            const SizedBox(height: 24),
+            _buildMasterJsonViewer(),
+          ],
+        ],
+        const SizedBox(height: 16),
+      ],
     );
   }
 
+  // dev-only (English): the old status badge, shown in the dev panel.
   Widget _buildStatusBadge(String status) {
     // Scrape-quality failsafe (2026-09-17): overrides everything below when
     // active. Alfred may genuinely be Trained/Merged underneath, but a real
@@ -1127,387 +1364,159 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // !_isMerging guards Train Now's auto-chained merge (User mode) — without
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    // !_isMerging guards Train's auto-chained merge (User mode) — without
     // it the button re-enables the moment ingest finishes, while merge is
     // still silently running in the background. The airbnb. check is a
     // lightweight format guard — previously any non-empty text (a typo, a
-    // random link) triggered the full multi-minute Train Now flow before
+    // random link) triggered the full multi-minute Train flow before
     // failing with a generic scrape error.
     final urlText = _urlController.text.trim();
+    final looksAirbnb = urlText.toLowerCase().contains('airbnb.');
     final canIngest = urlText.isNotEmpty &&
-        urlText.toLowerCase().contains('airbnb.') &&
-        // Train Now is a one-shot action on this screen -- once a status
+        looksAirbnb &&
+        // Train is a one-shot action on this screen -- once a status
         // exists the property is already in motion (or done); Ingest_Error
-        // has its own dedicated Retry in the recovery banner instead of
-        // re-enabling this button.
+        // shows its own Go to home instead of re-enabling this button.
         _propertyStatus == null &&
         !_isIngesting &&
         !_isMerging;
-    final trainingInProgress = _isIngesting || (!widget.isDev && _isMerging);
+    final trainingInProgress = _trainingInProgress;
     final effectiveId = _resolvedPropertyId ?? _propertyId;
     final conflictReport = _masterJson?['conflict_report'] as List<dynamic>?;
+    final docked =
+        _walkthroughScreen != null && MediaQuery.of(context).size.width >= 1000;
+    final status = _propertyStatus;
+    final progress = _computeProgress();
+    final name = _officialPropertyName ?? _nicknameController.text.trim();
+
+    // The page shows one state at a time.
+    final isForm = status == null && !_isIngesting && !_isMerging;
+    final isConflict = status == 'Conflict_Pending';
+    final isDone = _postMergeStatuses.contains(status) && !isConflict;
+    final isFailed = status == 'Ingest_Error';
+
+    final Widget body;
+    Widget? footer;
+    Widget? leading;
+    if (isForm) {
+      leading = TextButton(onPressed: _leave, child: Text(l10n.r8Cancel));
+      body = _buildForm(l10n, docked);
+      final hint = urlText.isEmpty
+          ? l10n.r8TrainHintEmpty
+          : (looksAirbnb ? null : l10n.r8TrainHintBad);
+      footer = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (hint != null && !canIngest)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(hint,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.manrope(
+                      fontSize: 13, color: p.textSecondary)),
+            ),
+          _walkthroughHighlight(
+            screen: WalkthroughScreen.train,
+            child: FilledButton(
+              onPressed: canIngest ? _startIngest : null,
+              // dev-only label: INGEST NOW
+              child: Text(widget.isDev ? 'INGEST NOW' : l10n.r8Train),
+            ),
+          ),
+        ],
+      );
+    } else if (isDone) {
+      body = _buildDone(l10n, progress, name);
+      footer = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(effectiveId),
+            child: Text(l10n.r8CreateLink),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l10n.r8GoHome),
+          ),
+        ],
+      );
+    } else if (isConflict) {
+      leading = TextButton(onPressed: _leave, child: Text(l10n.r8GoHome));
+      body = _buildConflicts(l10n, progress, name, conflictReport, effectiveId);
+    } else if (isFailed) {
+      body = TrainingView(
+        progress: progress,
+        name: name,
+        failedMessage:
+            _scrapeLinkNeedsAttention ? l10n.scrapeCaveatGaveUp : null,
+      );
+      footer = FilledButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(l10n.r8GoHome),
+      );
+    } else {
+      leading = TextButton(onPressed: _leave, child: Text(l10n.r8GoHome));
+      body = TrainingView(
+        progress: progress,
+        name: name,
+        onResume: _resumeTraining,
+      );
+      // Only while the FIRST training run is actually in flight -- this
+      // screen never handles a retrain or conflict resolution, so that's the
+      // only case "in progress here" can mean. Maybe forgot a file, wrong
+      // URL, etc.
+      if (trainingInProgress) {
+        footer = Center(
+          child: TextButton(
+            onPressed: _stopIngest,
+            child: Text(l10n.r8Stop,
+                style: TextStyle(
+                    color: p.danger, fontWeight: FontWeight.w600)),
+          ),
+        );
+      }
+    }
+
+    final page = FlowPage(
+      controller: _scrollController,
+      topBar: FlowTopBar(leading: leading),
+      footer: footer,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          body,
+          if (widget.isDev) _buildDevPanel(conflictReport),
+        ],
+      ),
+    );
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      extendBodyBehindAppBar: true,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(kToolbarHeight),
-        child: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: AppBar(
-              backgroundColor: context.palette.glassTint,
-              elevation: 0,
-              surfaceTintColor: Colors.transparent,
-              title: Text('Add Property',
-                  style: GoogleFonts.marcellus(
-                      fontWeight: FontWeight.w400,
-                      fontSize: 18,
-                      color: context.palette.primary)),
-              leading: BackButton(
-                color: context.palette.primary,
-                // Previously abandoned an in-progress ingest/merge with zero
-                // confirmation, likely leaving the property half-created.
-                onPressed: () async {
-                  if (!trainingInProgress) {
-                    Navigator.of(context).pop();
-                    return;
-                  }
-                  final confirmed = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      backgroundColor: context.palette.surface,
-                      title: const Text('Leave while training?'),
-                      content: const Text(
-                          "Sebastian is still learning this property. Leaving now "
-                          "won't stop it, but you'll need to check back to see "
-                          "how it went."),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(ctx).pop(false),
-                          child: const Text('Stay'),
-                        ),
-                        FilledButton(
-                          onPressed: () => Navigator.of(ctx).pop(true),
-                          child: const Text('Leave'),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (confirmed == true && mounted) {
-                    Navigator.of(context).pop();
-                  }
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
       body: Stack(
         children: [
-        AuroraBackground(
-        intensity: 0.45,
-        child: SingleChildScrollView(
-          controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(
-              24, kToolbarHeight + 24, 24, 48),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: GlassPanel(
-                radius: 24,
-                blurSigma: AppTheme.glassBlurSigmaHeavy,
-                tint: context.palette.glassTintStrong,
-                padding: const EdgeInsets.fromLTRB(28, 28, 28, 32),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                _walkthroughHighlight(
-                  screen: WalkthroughScreen.url,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextField(
-                        controller: _nicknameController,
-                        decoration: const InputDecoration(
-                          // Shrinks rather than cutting the words off on a phone.
-                          label: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text('Your name for it (only you see this)'),
-                          ),
-                          hintText: 'e.g. Beach House Malibu',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _urlController,
-                        decoration: const InputDecoration(
-                          labelText: 'Airbnb URL *',
-                          hintText: 'https://www.airbnb.com/rooms/...',
-                          helperText: 'Make sure this is a real, working Airbnb listing link.',
-                          helperStyle: TextStyle(fontStyle: FontStyle.italic),
-                          helperMaxLines: 2,
-                          border: OutlineInputBorder(),
-                        ),
-                        keyboardType: TextInputType.url,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 28),
-                _walkthroughHighlight(
-                  screen: WalkthroughScreen.upload,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('Upload Files',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 8),
-                      if (_walkthroughScreen == null) ...[
-                        _buildTrainingTipsCard(context),
-                        const SizedBox(height: 12),
-                      ],
-                      DropZoneWidget(
-                        propertyId: _propertyId,
-                        onFileAdded: _onFileAdded,
-                        onFileResult: _onFileResult,
-                        // Excludes error/timeout entries so a failed upload
-                        // can be re-dropped under the same filename instead of
-                        // being permanently rejected as "already in the queue"
-                        // with no recovery short of renaming the file.
-                        isDuplicate: (filename) => _filesToIngest.any((e) =>
-                            e['file'] == filename &&
-                            e['status'] != 'error' &&
-                            e['status'] != 'timeout'),
-                      ),
-                      const SizedBox(height: 16),
-                      VoiceRecorderWidget(
-                        propertyId: _propertyId,
-                        onFileAdded: _onFileAdded,
-                        onRecordingResult: _onFileResult,
-                      ),
-                    ],
-                  ),
-                ),
-                if (_filesToIngest.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  Text('Files',
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 8),
-                  FileStatusList(
-                    statuses: _filesToIngest,
-                    // Only removable before Train Now starts -- once ingest
-                    // is running this list is a read-only status display.
-                    onRemove: _isIngesting
-                        ? null
-                        : (index) =>
-                            setState(() => _filesToIngest.removeAt(index)),
-                  ),
-                ],
-                _buildRecoveryBanner(context),
-                const SizedBox(height: 28),
-                _walkthroughHighlight(
-                  screen: WalkthroughScreen.train,
-                  child: FilledButton(
-                    onPressed: canIngest ? _startIngest : null,
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      textStyle: GoogleFonts.manrope(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 1.2),
-                    ),
-                    child: trainingInProgress
-                        ? Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2.5, color: context.palette.textMuted)),
-                              const SizedBox(width: 12),
-                              // Non-dev never sees "Ingesting" — Train Now is a
-                              // single continuous step from their side.
-                              Text(!widget.isDev
-                                  ? 'Training...'
-                                  : (_isIngesting ? 'Ingesting...' : 'Training...')),
-                            ],
-                          )
-                        : Text(widget.isDev ? 'INGEST NOW' : 'TRAIN NOW'),
-                  ),
-                ),
-                // Only while the FIRST training run is actually in flight --
-                // this screen never handles a retrain or conflict
-                // resolution, so that's the only case "in progress here"
-                // can mean. Maybe forgot a file, wrong URL, etc.
-                if (trainingInProgress) ...[
-                  const SizedBox(height: 10),
-                  Center(
-                    child: TextButton(
-                      onPressed: _stopIngest,
-                      child: Text('Stop',
-                          style: TextStyle(
-                              color: context.palette.danger,
-                              fontWeight: FontWeight.w600)),
-                    ),
-                  ),
-                ],
-                if (_ingestedMarkdown != null &&
-                    _ingestedMarkdown!.isNotEmpty) ...[
-                  const SizedBox(height: 40),
-                  const Divider(),
-                  const SizedBox(height: 20),
-                  if (_heroImageUrl != null) ...[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        _heroImageUrl!,
-                        height: 220,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  if (_officialPropertyName != null) ...[
-                    Text(_officialPropertyName!,
-                        style: GoogleFonts.marcellus(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w400,
-                            color: context.palette.textPrimary)),
-                    const SizedBox(height: 4),
-                  ],
-                  if (widget.isDev) ...[
-                    Text('Extracted Knowledge',
-                        style: TextStyle(
-                            fontSize: 13,
-                            color: context.palette.textSecondary,
-                            fontWeight: FontWeight.w500)),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: context.palette.surfaceAlt,
-                        border: Border.all(color: context.palette.border),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: MarkdownBody(
-                        data: _ingestedMarkdown!,
-                        selectable: true,
-                        styleSheet: _markdownStyleSheet(context),
-                      ),
-                    ),
-                  ],
-                ],
-                if (_propertyStatus != null) ...[
-                  const SizedBox(height: 40),
-                  const Divider(),
-                  const SizedBox(height: 20),
-                  _buildStatusBadge(_propertyStatus!),
-                  // Only offer merge when files were actually ingested (not just scraped).
-                  // User mode never reaches this state — Train Now already chained the
-                  // merge automatically — so this button is Dev-only.
-                  if (widget.isDev &&
-                      _propertyStatus == 'Ingested' &&
-                      (_ingestedMarkdown?.isNotEmpty ?? false)) ...[
-                    const SizedBox(height: 16),
-                    OutlinedButton(
-                      onPressed: _isMerging ? null : _runMerge,
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 18),
-                        textStyle: GoogleFonts.manrope(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: 1.2),
-                      ),
-                      child: _isMerging
-                          ? Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2.5,
-                                        color: context.palette.textMuted)),
-                                SizedBox(width: 12),
-                                Text('Merging...'),
-                              ],
-                            )
-                          : const Text('MERGE NOW'),
-                    ),
-                  ],
-                  // Conflict resolution comes first — it's the action the host
-                  // needs to take before the JSON below it becomes meaningful.
-                  if (_propertyStatus == 'Conflict_Pending' &&
-                      conflictReport != null &&
-                      conflictReport.isNotEmpty) ...[
-                    const SizedBox(height: 28),
-                    Container(
-                      key: _conflictSectionKey,
-                      child: Text('Resolve Conflicts',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w600)),
-                    ),
-                    const SizedBox(height: 12),
-                    ConflictQuestionnaireWidget(
-                      key: ValueKey(conflictReport.length),
-                      propertyId: effectiveId,
-                      conflictReport: conflictReport,
-                      onResolved: _onResolved,
-                      onAnswersSubmitted: () =>
-                          setState(() => _resolutionsSubmitted = true),
-                    ),
-                  ],
-                  if (_postMergeStatuses.contains(_propertyStatus)) ...[
-                    if (widget.isDev) ...[
-                      const SizedBox(height: 24),
-                      _buildMasterJsonViewer(),
-                    ],
-                    const SizedBox(height: 24),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.dashboard_outlined, size: 18),
-                      label: const Text('Back to Dashboard'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        foregroundColor: context.palette.primary,
-                        side: BorderSide(
-                            color: context.palette.primaryContainer, width: 1.5),
-                      ),
-                    ),
-                  ],
-                ],
-                const SizedBox(height: 16),
-              ],
-                ),
+          AuroraBackground(
+            intensity: 0.45,
+            child: Padding(
+              padding: EdgeInsets.only(right: docked ? 324 : 0),
+              child: page,
+            ),
+          ),
+          if (docked)
+            Positioned(
+              right: 24,
+              top: 72,
+              width: 300,
+              child: AddPropertyWalkthroughPanel(
+                current: _walkthroughScreen!,
+                onScreenChange: _goToWalkthroughScreen,
+                onDismiss: _dismissWalkthrough,
               ),
             ),
-          ),
-        ),
-        ),
-        if (_walkthroughScreen != null && MediaQuery.of(context).size.width >= 1000)
-          Positioned(
-            right: 24,
-            top: kToolbarHeight + 40,
-            width: 300,
-            child: AddPropertyWalkthroughPanel(
-              current: _walkthroughScreen!,
-              onScreenChange: _goToWalkthroughScreen,
-              onDismiss: _dismissWalkthrough,
-            ),
-          ),
         ],
       ),
     );

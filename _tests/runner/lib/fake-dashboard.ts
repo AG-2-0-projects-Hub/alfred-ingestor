@@ -12,6 +12,13 @@ export type FakeProp = {
   heartbeat?: string | null;        // ingest_heartbeat_at
   conflict?: string | null;         // Conflict_status
   scrape_retry?: { attempts: number; next_retry_at: string | null; retrying?: boolean } | null;
+  // R4 (property page), each only when set: the home's own knowledge, photos, cover pick, files, names.
+  masterJson?: Record<string, unknown>; // replaces the one-key master_json of `master`
+  photos?: { url: string; room?: string; description?: string }[]; // curated_photos
+  mainPhoto?: string | null;        // main_photo_url
+  files?: string[];                 // names in file_fingerprints
+  guestName?: string | null;        // guest_facing_name
+  airbnb?: string | null;           // airbnb_url
 };
 export type FakeGuest = {
   property_id: string; booking_id: string; name: string;
@@ -27,6 +34,9 @@ export type FakeConv = {
 // Answered once with this instant, then the same row every time (the poll must not extend purple).
 export type FakeMessage = { conversation_id: string; sender_type: 'guest' | 'ai'; secondsAgo: number };
 
+// R2: an archived chat for "Pasados" and a home's chat history (name, stay and the archive time).
+export type FakePast = { id: string; property_id: string; booking_id: string; name: string; archived_at: string; check_in?: string | null; check_out?: string | null };
+
 export type FakeData = {
   properties: FakeProp[]; guests?: FakeGuest[]; conversations?: FakeConv[]; messages?: FakeMessage[];
   // Hand the conversations over in a different order on every request, like the stream and the poll do.
@@ -38,6 +48,11 @@ export type FakeData = {
   archive?: { fail?: boolean; delayMs?: number; calls: string[] };
   // Every "last message" request URL, so a test can replay the app's own query on the real database.
   lastMessageUrls?: string[];
+  // R2: the archived chats the past list reads; 'fail' answers 500, pastDelayMs holds the answer back.
+  // Every past request URL lands in pastUrls (the list must not ask before "Pasados" is chosen).
+  past?: FakePast[] | 'fail';
+  pastDelayMs?: number;
+  pastUrls?: string[];
 };
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -83,7 +98,7 @@ export async function fakeDashboard(ctx: BrowserContext, data: FakeData) {
       return archive.fail ? json(r, { detail: 'down' }, 500) : json(r, { success: true });
     });
   }
-  await ctx.route(/\/rest\/v1\/(properties|guests|conversations|messages)\?/, (r) => {
+  await ctx.route(/\/rest\/v1\/(properties|guests|conversations|messages)\?/, async (r) => {
     const req = r.request();
     if (req.method() !== 'GET') return r.fallback();
     const url = new URL(req.url());
@@ -91,12 +106,26 @@ export async function fakeDashboard(ctx: BrowserContext, data: FakeData) {
     let rows: unknown[];
     if (table === 'properties') {
       rows = data.properties.map((p) => ({
-        id: p.id, name: p.name, status: p.status, airbnb_url: null, created_at: '2026-01-01T00:00:00Z',
-        master_json: p.master ? { property_name: p.name } : null, file_fingerprints: {},
+        id: p.id, name: p.name, status: p.status, airbnb_url: p.airbnb ?? null, created_at: '2026-01-01T00:00:00Z',
+        master_json: p.masterJson ?? (p.master ? { property_name: p.name } : null),
+        file_fingerprints: Object.fromEntries((p.files ?? []).map((f) => [f, 'x'])),
         Conflict_status: p.conflict ?? null, ingest_heartbeat_at: p.heartbeat ?? null, scrape_retry: p.scrape_retry ?? null, deleted_at: null,
+        curated_photos: p.photos ?? [], main_photo_url: p.mainPhoto ?? null, guest_facing_name: p.guestName ?? null,
+        welcome_also_english: false,
       }));
     } else if (table === 'guests') {
       rows = (data.guests ?? []).map((g) => ({ check_in: null, check_out: null, stay_timezone: null, ...g }));
+    } else if (table === 'conversations' && url.searchParams.get('select')?.includes('guests(')) {
+      data.pastUrls?.push(req.url());
+      if (data.pastDelayMs) await new Promise((done) => setTimeout(done, data.pastDelayMs));
+      if (data.past === 'fail') return json(r, { message: 'down' }, 500);
+      const archivedOnly = url.searchParams.get('archived_at') === 'not.is.null';
+      rows = !archivedOnly ? [] : filtered((data.past ?? []).map((p) => ({ ...p })) as unknown as Record<string, unknown>[], url)
+        .map((row) => {
+          const p = row as unknown as FakePast;
+          return { id: p.id, property_id: p.property_id, booking_id: p.booking_id, archived_at: p.archived_at, last_message_at: p.archived_at, guests: { name: p.name, check_in: p.check_in ?? null, check_out: p.check_out ?? null } };
+        })
+        .sort((a, b) => b.archived_at.localeCompare(a.archived_at));
     } else if (table === 'conversations' && url.searchParams.get('select')?.includes('messages(')) {
       data.lastMessageUrls?.push(req.url());
       rows = filtered((data.conversations ?? []) as unknown as Record<string, unknown>[], url).map((row) => {

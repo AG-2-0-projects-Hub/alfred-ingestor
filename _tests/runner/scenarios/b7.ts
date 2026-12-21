@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, openAddPropertyFromDashboard, VP, ADD_PROPERTY } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openAddPropertyFromDashboard, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // B7 — ingest-bad-file-01
@@ -56,8 +56,10 @@ export async function runB7(): Promise<ScenarioResult> {
     // desktop_drop registers its listener on flt-glass-pane (Flutter's pointer
     // capture overlay). We dispatch dragenter → dragover → drop at the
     // drop zone's approximate screen position.
-    const dropX = vp.width * ADD_PROPERTY.x;
-    const dropY = vp.height * ADD_PROPERTY.dropZoneY;
+    // The drop zone, found by its name (R8 moved every section).
+    const zone = await page.getByRole('button', { name: /Upload files|Subir archivos/ }).first().boundingBox();
+    const dropX = zone ? zone.x + zone.width / 2 : vp.width / 2;
+    const dropY = zone ? zone.y + zone.height / 2 : vp.height / 2;
 
     const dropResult = await page.evaluate(
       ({ x, y }: { x: number; y: number }) => {

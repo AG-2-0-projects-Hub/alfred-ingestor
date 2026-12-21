@@ -53,6 +53,8 @@ const everyState = (): FakeData => {
       { id: 'c14', property_id: 'p14', booking_id: 'b14', requires_attention: true, has_guest_message: true },
       { id: 'c15', property_id: 'p15', booking_id: 'b15', requires_attention: true, has_guest_message: true },
     ],
+    // R2: the chat history window reads the home's archived chats through one query; one is enough to open it.
+    past: [{ id: 'cp01', property_id: 'p01', booking_id: 'bp01', name: 'Past Guest QA', archived_at: new Date(Date.now() - 3 * 86_400_000).toISOString() }],
   };
 };
 
@@ -261,13 +263,12 @@ export async function runR3(): Promise<ScenarioResult> {
       ['Guest link', async (p: Page) => (await count(p, 'Create link')) === 1],
       ['Reservations', async (p: Page) => sees(p, 'Reservations calendar coming soon.', 5_000)],
       ['Chat history', async (p: Page) => (await p.getByRole('button', { name: /Guest/ }).count()) > 0],
-      ['Chats and links', async (p: Page) => sees(p, 'New Guest Link', 5_000)],
     ] as const) {
       const { ctx, p } = await open(everyState(), { vp: { width: 390, height: 844 } });
       await btn(p, 'More options: Casa Lista').click();
       await p.waitForTimeout(800);
       if (item === 'Guest link') {
-        check('menu has its four items', (await p.getByRole('menuitem').count()) === 4);
+        check('menu has its three items (R4: "Chats and links" is gone, the page has them)', (await p.getByRole('menuitem').count()) === 3);
         await shot(p, 'r3-390-menu');
       }
       await p.getByRole('menuitem', { name: item, exact: true }).click();

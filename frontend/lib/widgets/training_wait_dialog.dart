@@ -1,46 +1,52 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
-import 'glass_panel.dart';
-
-const _factRotateInterval = Duration(seconds: 8);
-
-// Real Alfred capabilities (verifiable from this codebase) plus widely-known,
-// non-fabricated hosting guidance — no invented statistics. Shown while Train
-// Now runs (can take 1-3+ minutes for a multi-file property) so the wait
-// reads as "Alfred is working" rather than a frozen screen.
-const List<String> trainingWaitFacts = [
-  "Superhost status rewards fast, reliable guest replies — Sebastian answers in seconds, any time of day, so a quick response never depends on you being awake.",
-  "The questions guests ask most are the ones hosts forget to mention — WiFi password, check-in steps, parking. Sebastian pulls these straight from what you upload.",
-  "Sebastian reads photos, not just text — it inspects your listing and uploaded photos to describe rooms and amenities more accurately.",
-  "When your Airbnb listing and your own documents disagree, Sebastian flags the conflict instead of guessing. You decide which version is right.",
-  "Once trained, Sebastian is ready on WhatsApp, Telegram, and web chat — no retraining per channel.",
-  "If a guest asks something Sebastian can't confidently answer, it escalates straight to you instead of making something up.",
-  "Voice notes count as training too — a quick note about a quirky lock or a temperamental AC unit becomes part of what Sebastian knows.",
-  "The more documents and photos you upload now, the fewer late-night \"how does the AC work?\" messages later.",
-];
+import 'app_window.dart';
+import 'shell_glass.dart';
+import 'training/training_steps.dart';
+import 'training/training_view.dart';
 
 /// Shown for the duration of a Train Now run (User mode). Callers show it via
-/// showDialog and pop it themselves once ingest+merge finish. It also offers
-/// its own "Continue in background" exit — true mid-flight cancellation of
-/// the backend job isn't safe (ingest/merge aren't designed to be aborted
-/// mid-run), so this dismisses the dialog without touching the in-flight
-/// request; the caller still surfaces the eventual success/error result via
-/// its normal SnackBar/dialog path once the request completes, whether or
-/// not this dialog is still open to see it.
+/// pushTrainingWaitDialog and pop it themselves once ingest+merge finish. It
+/// also offers its own "Continue in background" exit: true mid-flight
+/// cancellation of the backend job isn't safe (ingest/merge aren't designed to
+/// be aborted mid-run), so this dismisses the dialog without touching the
+/// in-flight request; the caller still surfaces the eventual result via its
+/// normal path once the request completes, whether or not this dialog is still
+/// open to see it.
+///
+/// Restyle R8: a full-screen page under 900 px, a centred window from 900 px.
+/// With [progress] it shows the real steps of the run; without it (the drawer's
+/// link retry) it keeps the old spinner + headline, with the same facts card.
 class TrainingWaitDialog extends StatefulWidget {
   final VoidCallback? onRunInBackground;
+
+  /// "Go to home": leaves the screen under the dialog (the caller asks first).
+  final VoidCallback? onGoHome;
+
   // Lets other flows (e.g. the scrape-link retry) reuse this same wait
-  // experience with their own copy instead of duplicating the widget.
-  final String headline;
-  final String subtext;
+  // experience with their own copy instead of duplicating the widget. Null =
+  // the default text, in the host's language.
+  final String? headline;
+  final String? subtext;
+
+  /// The live steps; the caller updates it as the property row changes.
+  final ValueListenable<TrainingProgress>? progress;
+
+  /// The host's name for the home, for the quiet line.
+  final String name;
 
   const TrainingWaitDialog({
     super.key,
     this.onRunInBackground,
-    this.headline = 'Sebastian is learning your property',
-    this.subtext = 'This can take a couple of minutes for larger properties.',
+    this.onGoHome,
+    this.headline,
+    this.subtext,
+    this.progress,
+    this.name = '',
   });
 
   @override
@@ -48,126 +54,141 @@ class TrainingWaitDialog extends StatefulWidget {
 }
 
 class _TrainingWaitDialogState extends State<TrainingWaitDialog> {
-  int _factIndex = 0;
-  late final Timer _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(_factRotateInterval, (_) {
-      if (!mounted) return;
-      setState(() => _factIndex = (_factIndex + 1) % trainingWaitFacts.length);
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Dialog(
-      // Opaque surface backing — see the identical comment on the Ingested
-      // dialog this mirrors (GlassPanel's own tint isn't opaque on its own).
-      backgroundColor: palette.surface,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      elevation: 0,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: GlassPanel(
-          radius: 24,
-          blurSigma: AppTheme.glassBlurSigmaHeavy,
-          tint: palette.glassTintStrong,
-          padding: const EdgeInsets.fromLTRB(28, 32, 28, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('🤖', style: GoogleFonts.manrope(fontSize: 34)),
-              const SizedBox(height: 14),
-              const SizedBox(
-                width: 26,
-                height: 26,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                widget.headline,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.marcellus(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w400,
-                  color: palette.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                widget.subtext,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.manrope(fontSize: 12, color: palette.textMuted),
-              ),
-              const SizedBox(height: 22),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                child: Container(
-                  key: ValueKey(_factIndex),
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: palette.surfaceAlt,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: palette.border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'DID YOU KNOW',
-                        style: GoogleFonts.manrope(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.2,
-                          color: palette.primary,
-                        ),
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final mq = MediaQuery.of(context);
+    final wide = mq.size.width >= AppWindow.sheetBelow;
+
+    final Widget body = widget.progress == null
+        ? _legacyBody(context, l10n)
+        : ValueListenableBuilder<TrainingProgress>(
+            valueListenable: widget.progress!,
+            builder: (_, progress, __) =>
+                TrainingView(progress: progress, name: widget.name),
+          );
+
+    final goHome = widget.onGoHome == null
+        ? null
+        : TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              widget.onRunInBackground?.call();
+              widget.onGoHome!();
+            },
+            child: Text(l10n.r8GoHome,
+                style: GoogleFonts.manrope(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: p.textSecondary)),
+          );
+    final background = widget.onRunInBackground == null
+        ? null
+        : OutlinedButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              widget.onRunInBackground!();
+            },
+            child: Text(l10n.r8Background),
+          );
+
+    final panel = Semantics(
+      scopesRoute: true,
+      namesRoute: true,
+      explicitChildNodes: true,
+      label: widget.headline ?? l10n.r8TrainTitle,
+      child: ShellGlass(
+        solid: true,
+        radius: wide ? BorderRadius.circular(24) : BorderRadius.zero,
+        child: Material(
+          type: MaterialType.transparency,
+          child: SafeArea(
+            child: LayoutBuilder(builder: (context, c) {
+              final pin = c.maxHeight >= 420 && background != null;
+              return Column(
+                mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (goHome != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                        child: goHome,
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        trainingWaitFacts[_factIndex],
-                        style: GoogleFonts.manrope(
-                          fontSize: 13,
-                          height: 1.5,
-                          color: palette.textPrimary,
-                        ),
+                    ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          body,
+                          if (background != null && !pin) ...[
+                            const SizedBox(height: 24),
+                            background,
+                          ],
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              if (widget.onRunInBackground != null) ...[
-                const SizedBox(height: 14),
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    widget.onRunInBackground!();
-                  },
-                  child: Text(
-                    'Continue in background',
-                    style: GoogleFonts.manrope(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: palette.textMuted,
                     ),
                   ),
-                ),
-              ],
-            ],
+                  if (pin)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+                      child: background,
+                    ),
+                ],
+              );
+            }),
           ),
         ),
       ),
+    );
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      insetPadding:
+          wide ? const EdgeInsets.symmetric(horizontal: 40, vertical: 24) : EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(wide ? 24 : 0)),
+      child: wide
+          ? ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520), child: panel)
+          : SizedBox.expand(child: panel),
+    );
+  }
+
+  Widget _legacyBody(BuildContext context, AppLocalizations l10n) {
+    final p = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Center(
+          child: SizedBox(
+            width: 26,
+            height: 26,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          widget.headline ?? l10n.r8TrainTitle,
+          textAlign: TextAlign.center,
+          style: GoogleFonts.marcellus(
+              fontSize: 20, color: p.textPrimary),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          widget.subtext ?? l10n.r8TrainQuiet,
+          textAlign: TextAlign.center,
+          style: GoogleFonts.manrope(fontSize: 13, color: p.textSecondary),
+        ),
+        const SizedBox(height: 22),
+        const DidYouKnowCard(),
+      ],
     );
   }
 }

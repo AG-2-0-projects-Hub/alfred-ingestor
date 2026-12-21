@@ -50,14 +50,6 @@ export const APPBAR = {
   backY: 0.0311,
 } as const;
 
-// Add-property screen — single-column centred form (maxWidth 760px)
-export const ADD_PROPERTY = {
-  x:          0.5,
-  urlY:       0.23,   // Airbnb URL TextField
-  dropZoneY:  0.875,  // DropZone widget centre, unscrolled (was 0.39 before the Gold/Also-helps tips cards pushed it down; re-measured 2026-10-01)
-  ingestY:    0.59,   // INGEST NOW button
-} as const;
-
 // Opens the staging URL (with Vercel bypass if configured) and waits for Flutter
 // web hydration. Call this once per test before any interaction.
 export async function hydratePage(page: Page, path = ''): Promise<void> {
@@ -129,6 +121,17 @@ export async function tapFirstCardBody(page: Page): Promise<void> {
 export async function openFirstHomeCard(page: Page): Promise<void> {
   await semantics(page);
   await page.getByRole('button', { name: /^(Open|Abrir) (?!the chat|el chat)/ }).first().click();
+  await page.waitForTimeout(1_500);
+}
+
+// A home's page (R4; was the details drawer): the row on the Properties tab, by home name or the
+// first one. Either language.
+export async function openPropertyPage(page: Page, home?: string): Promise<void> {
+  await openProperties(page);
+  const name = home
+    ? new RegExp(`^(Open|Abrir) ${home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\. `)
+    : /^(Open|Abrir) .+\. /;
+  await page.getByRole('button', { name }).first().click();
   await page.waitForTimeout(1_500);
 }
 

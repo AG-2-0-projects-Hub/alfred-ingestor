@@ -26,7 +26,7 @@ import type { ScenarioResult } from '../run.ts';
 // restored in `finally` no matter the outcome.
 
 const QA_PROPERTY_ID = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f';
-const DRAWER_RESOLVE_BUTTON = { x: 0.9514, y: 0.2078 };
+
 
 type PropertySnapshot = {
   status: string | null;
@@ -108,9 +108,10 @@ export async function runB15(): Promise<ScenarioResult> {
     await page.waitForTimeout(3000);
     notes.push("clicked the row's Review button");
 
-    await page.mouse.click(vp.width * DRAWER_RESOLVE_BUTTON.x, vp.height * DRAWER_RESOLVE_BUTTON.y);
+    // R4: the drawer is now the property page; its setup banner's Resolve button opens Edit Property.
+    await page.getByRole('button', { name: /^Resolve$/ }).first().click();
     await page.waitForTimeout(3000);
-    notes.push('clicked drawer Resolve action');
+    notes.push("clicked the page's Resolve action");
 
     const editSS = await page.screenshot({ fullPage: true });
     const editVerdict = await judgeScreenshot(
@@ -130,10 +131,11 @@ export async function runB15(): Promise<ScenarioResult> {
     artifacts.backScreenshot = backSS.toString('base64');
     const backVerdict = await judgeScreenshot(
       backSS,
-      'The plain dashboard with property cards, filling the full width. Must NOT show ' +
+      'A property page (R4) filling the full width: a photo header with the property name, a back arrow, ' +
+      'tabs and the basics. It may sit in the Properties area of the app. Must NOT show ' +
       'a right-aligned drawer/side-panel overlay (a panel occupying roughly the right ' +
-      'third of the screen with its own header, tabs, and close button). The slim navigation ' +
-      'sidebar on the far left (logo, "+ New link", Home, Chats, Properties, Profile) is part of ' +
+      'third of the screen with its own header, tabs, and close button) and must NOT be the Edit Property screen. ' +
+      'The slim navigation sidebar on the far left (logo, "+ New link", Home, Chats, Properties, Profile) is part of ' +
       'the app frame and is expected; it is not a drawer.',
     );
     artifacts.backVerdict = backVerdict.raw;

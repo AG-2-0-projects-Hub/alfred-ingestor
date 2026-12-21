@@ -111,6 +111,16 @@ class Step0Tip extends StatelessWidget {
 
 // ── Hero image with gradient placeholder (Home's card, the row) ───────────────
 class HeroImage extends StatefulWidget {
+  /// The host picked another main photo for [propertyId]: every HeroImage of
+  /// that home loads its signed URL again (a new token, so no stale copy).
+  static void bust(String propertyId) {
+    _bustedId = propertyId;
+    _bustTick.value++;
+  }
+
+  static String? _bustedId;
+  static final ValueNotifier<int> _bustTick = ValueNotifier<int>(0);
+
   final String propertyId;
   final String status;
   final String? fallbackUrl;
@@ -134,7 +144,18 @@ class _HeroImageState extends State<HeroImage> {
   @override
   void initState() {
     super.initState();
+    HeroImage._bustTick.addListener(_onBust);
     _loadUrl();
+  }
+
+  @override
+  void dispose() {
+    HeroImage._bustTick.removeListener(_onBust);
+    super.dispose();
+  }
+
+  void _onBust() {
+    if (HeroImage._bustedId == widget.propertyId) _loadUrl();
   }
 
   Future<void> _loadUrl() async {

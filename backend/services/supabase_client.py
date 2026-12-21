@@ -1599,6 +1599,7 @@ def soft_delete_property(property_id: str, owner_id: str) -> str:
         # NOT NULL too -- same fix as ingest_files above (confirmed live,
         # same 23502 error class, one column at a time).
         "scrape_retry": {},
+        "main_photo_url": None,
     }).eq("id", property_id).execute()
 
     # Anonymize guests — keep the rows (FK + chat linkage) but strip the
@@ -1803,6 +1804,63 @@ def upload_hero_image(property_id: str, image_url: str) -> None:
         resp.content,
         file_options={"content-type": content_type, "upsert": "true"},
     )
+
+
+def get_main_photo_url(property_id: str) -> str | None:
+    """The cover the host picked on the property page, or None (also None if the
+    column is not there yet: the re-train then behaves as it always did)."""
+    try:
+        res = (
+            get_client().table("properties")
+            .select("main_photo_url")
+            .eq("id", property_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception as exc:
+        print(f"get_main_photo_url failed (treated as none): {exc}")
+        return None
+    return ((res.data or {}).get("main_photo_url") or None) if res else None
+
+
+def set_main_photo(property_id: str, owner_id: str, url: str) -> str:
+    """The host picks one of the home's own scraped photos as its cover (R4).
+
+    Returns "not_found" (no such home), "forbidden" (another host's), "gone"
+    (soft-deleted), "not_curated" (url is not one of this home's curated photos:
+    the only URLs we ever download), "download_failed", or "ok".
+
+    Order matters for a retry: the cover file is replaced FIRST, the column is
+    written second, so a failure in between leaves the old cover and the old
+    column, and the same call can simply be repeated.
+    """
+    client = get_client()
+    res = (
+        client.table("properties")
+        .select("owner_id, deleted_at, curated_photos")
+        .eq("id", property_id)
+        .maybe_single()
+        .execute()
+    )
+    row = res.data if res else None
+    if not row:
+        return "not_found"
+    if row.get("owner_id") != owner_id:
+        return "forbidden"
+    if row.get("deleted_at"):
+        return "gone"
+    photos = row.get("curated_photos") or []
+    if not any(isinstance(p, dict) and p.get("url") == url for p in photos):
+        return "not_curated"
+    try:
+        upload_hero_image(property_id, url)
+    except Exception as exc:
+        print(f"set_main_photo: cover upload failed: {exc}")
+        return "download_failed"
+    client.table("properties").update(
+        {"main_photo_url": url, "updated_at": _now()}
+    ).eq("id", property_id).execute()
+    return "ok"
 
 
 # ── Waitlist (Mayordommo landing; routers/waitlist.py) ────────────────────────

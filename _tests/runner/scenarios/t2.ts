@@ -114,19 +114,19 @@ export async function runT2(): Promise<ScenarioResult> {
     if (!pb) return;
     const said = await nameOf(pill);
     check(`${theme} ${w.guest}: says "${w.label}"`, said.includes(w.label), said.slice(0, 60));
-    // The pill is its own element, and the home's name is read beside it, not inside it.
-    check(`${theme} ${w.guest}: the pill does not carry the home's name`, !said.includes(w.property), said.slice(0, 80));
-    check(`${theme} ${w.guest}: the home's name is still on the Chats tab`, (await screenText(p)).includes(w.property));
-    // Outline: the strongest pixel in a thin strip across the pill's top edge (inside its 3 px margin).
-    // Read again right before sampling: the pill can still move after the tab switch.
+    // R2: the Chats row is one button (guest, home, state word, line), washed like the Properties row. Its
+    // colour is read the same way: the rim on its left edge and the fill in the padding above the text.
+    check(`${theme} ${w.guest}: the row names the home`, said.includes(w.property), said.slice(0, 80));
     const now = (await pill.boundingBox()) ?? pb;
-    const outPx = await strongest(p, { x: now.x + now.width / 2 - 20, y: now.y, width: 40, height: 9 });
-    mark(`${theme} chats`, now.x + now.width / 2, now.y + 4);
-    const outline = family(outPx, 28);
-    // Only the quiet pill is 'plain': its edge is lilac ink by design, and on a plum spot it reads a faint
-    // lilac (spread 30-31). The active purple spreads 85 and up, so it still fails here.
-    const outOk = outline === w.pill || (w.pill === 'plain' && outline === 'purple' && chroma(outPx) < 40);
-    check(`${theme} ${w.guest}: pill outline is ${w.pill}`, outOk, `${outline} ${outPx}`);
+    const rowRim = await strongest(p, { x: now.x - 1, y: now.y + 10, width: 4, height: 40 });
+    const fillAt = await pixelAt(p, now.x + now.width * 0.75, now.y + 5);
+    mark(`${theme} chats`, now.x + 1, now.y + 30);
+    mark(`${theme} chats`, now.x + now.width * 0.75, now.y + 5);
+    const chatRim = family(rowRim, 12);
+    const chatRimOk = w.edge === 'neutral' ? chatRim === 'plain' || chatRim === 'purple' : chatRim === w.edge;
+    check(`${theme} ${w.guest}: Chats row rim is ${w.edge}`, chatRimOk, `${chatRim} ${rowRim}`);
+    const chatFill = family(fillAt, 30);
+    check(`${theme} ${w.guest}: Chats row fill is ${w.fill}`, chatFill === w.fill, `${chatFill} ${fillAt}`);
     // Row: its own rim on the left edge, and its fill just inside it. The named button starts 12 px
     // inside the row. A rim is one pixel of a partly transparent colour, so it is read from the
     // strongest pixel with a lower bar.
@@ -213,7 +213,7 @@ export async function runT2(): Promise<ScenarioResult> {
         // (screenshots at 1440x1100) for the 30 s of purple to be nearly over by the time they are done.
         if (w === WANT[2]) {
           await openTab(page, 'chats');
-          dots = (await screenText(page)).includes('Sebastian is writing');
+          dots = (await screenText(page)).includes('Sebastian is answering');
         }
       }
       await openTab(page, 'chats');
@@ -221,7 +221,7 @@ export async function runT2(): Promise<ScenarioResult> {
       await shot(page, `states-${theme}`);
       await markedShot(page, theme);
       if (theme === 'dark') {
-        check('dark: the writing dots show while Sebastian is active', dots);
+        check('dark: the row says Sebastian is answering while he is active', dots);
         // The seeded message is only ever seen by the poll: no realtime event can end it, the clock does.
         let gone = false;
         // At least one look: on a slow machine the reads above alone can take 50 s.
@@ -296,7 +296,7 @@ export async function runT2(): Promise<ScenarioResult> {
         await semantics(page);
         const s = await said();
         purple = s.includes('Sebastian is active');
-        if (purple) wrote = (await screenText(page)).includes('Sebastian is writing');
+        if (purple) wrote = (await screenText(page)).includes('Sebastian is answering');
       }
       check('live: the pill turned purple over realtime', purple);
       await shot(page, 'live-purple');

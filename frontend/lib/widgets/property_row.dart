@@ -11,6 +11,57 @@ import 'alfred_writing.dart';
 import 'home_card.dart';
 import 'property_card.dart';
 
+/// The home's one state line, with what it was built from. Shared by this row
+/// and the property page's header (restyle R4), so both say the same words.
+({
+  String line,
+  bool needsHost,
+  bool emergency,
+  bool retrying,
+  Map<String, dynamic>? conv,
+  String guestName,
+}) propertyStateLine(
+    AppLocalizations l10n, DashboardData data, Map<String, dynamic> home) {
+  final id = home['id'] as String;
+  final convs = data.conversationPreviews[id] ?? const [];
+  final now = DateTime.now();
+  bool active(String c) => AlfredActivity.instance.isActive(c, now);
+  final guest = cardGuest(convs, alfredActive: active, now: now);
+  final emergency = guest.line == CardLine.emergency;
+  final needsHost = emergency || guest.line == CardLine.needs;
+  final conv = guest.conv;
+  final guestName = conv?['guestName'] as String? ?? 'Guest';
+  final retrying = scrapeLinkRetrying(home);
+  final stay = currentStay(convs, now);
+
+  // A waiting guest speaks first, then the home's own state.
+  final String line;
+  if (needsHost) {
+    line = needsHostLine(l10n, guestName,
+        data.lastGuestMessage(conv!['id'] as String? ?? ''),
+        emergency: emergency);
+  } else if (retrying) {
+    line = l10n.r3Rereading;
+  } else {
+    line = homeSetupLine(l10n, home) ??
+        (stay == null
+            ? l10n.r3Ready
+            : stay.staying
+                ? l10n.r3ReadyGuests(
+                    dayRange(stay.from, stay.to, l10n.localeName))
+                : l10n.r3ReadyNext(
+                    dayRange(stay.from, stay.to, l10n.localeName)));
+  }
+  return (
+    line: line,
+    needsHost: needsHost,
+    emergency: emergency,
+    retrying: retrying,
+    conv: conv,
+    guestName: guestName,
+  );
+}
+
 /// One home on the Properties tab (restyle R3): photo, name, one status line
 /// and the action that moves it forward. State comes from the same rules as
 /// Home's card.
@@ -37,34 +88,16 @@ class _PropertyRowState extends State<PropertyRow> {
     final convs = data.conversationPreviews[id] ?? const [];
     final now = DateTime.now();
     bool active(String c) => AlfredActivity.instance.isActive(c, now);
-    final guest = cardGuest(convs, alfredActive: active, now: now);
-    final emergency = guest.line == CardLine.emergency;
-    final needsHost = emergency || guest.line == CardLine.needs;
-    final conv = guest.conv;
-    final guestName = conv?['guestName'] as String? ?? 'Guest';
+    final st = propertyStateLine(l10n, data, home);
+    final emergency = st.emergency;
+    final needsHost = st.needsHost;
+    final conv = st.conv;
+    final guestName = st.guestName;
+    final line = st.line;
+    final retrying = st.retrying;
     final actions = rowActions(home);
     final phase = propertyPhase(home);
-    final retrying = scrapeLinkRetrying(home);
     final stay = currentStay(convs, now);
-
-    // A waiting guest speaks first, then the home's own state.
-    final String line;
-    if (needsHost) {
-      line = needsHostLine(l10n, guestName,
-          data.lastGuestMessage(conv!['id'] as String? ?? ''),
-          emergency: emergency);
-    } else if (retrying) {
-      line = l10n.r3Rereading;
-    } else {
-      line = homeSetupLine(l10n, home) ??
-          (stay == null
-              ? l10n.r3Ready
-              : stay.staying
-                  ? l10n.r3ReadyGuests(
-                      dayRange(stay.from, stay.to, l10n.localeName))
-                  : l10n.r3ReadyNext(
-                      dayRange(stay.from, stay.to, l10n.localeName)));
-    }
 
     Widget icon(IconData i, Color ink) => Icon(i, size: 14, color: ink);
     Widget dot(Color ink) => Icon(Icons.circle, size: 8, color: ink);
@@ -255,9 +288,6 @@ class _PropertyRowState extends State<PropertyRow> {
         PopupMenuItem(
             value: () => data.openArchivedChats(home),
             child: Text(l10n.r3ChatHistory)),
-        PopupMenuItem(
-            value: () => data.openExpandedView(home),
-            child: Text(l10n.r3ChatsAndLinks)),
       ],
     );
   }

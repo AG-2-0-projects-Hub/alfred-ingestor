@@ -1392,5 +1392,630 @@
       }
     }
   },
-  "r6DeleteFailed": "We couldn't delete your account. Try again."
+  "r6DeleteFailed": "We couldn't delete your account. Try again.",
+  "r2SearchHint": "Search a guest or home",
+  "@r2SearchHint": {
+    "description": "Chats tab: search box hint"
+  },
+  "r2ClearSearch": "Clear search",
+  "@r2ClearSearch": {
+    "description": "Chats tab: clears the search box"
+  },
+  "r2FilterActive": "Active",
+  "@r2FilterActive": {
+    "description": "Chats tab: filter, every active chat"
+  },
+  "r2FilterNeeds": "Need you ({count})",
+  "@r2FilterNeeds": {
+    "description": "Chats tab: filter, the chats that need the host",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "r2FilterPast": "Past",
+  "@r2FilterPast": {
+    "description": "Chats tab: filter, archived chats"
+  },
+  "r2StateEmergency": "Emergency",
+  "@r2StateEmergency": {
+    "description": "Chat row: state, read by screen readers"
+  },
+  "r2StateNeeds": "Needs you",
+  "@r2StateNeeds": {
+    "description": "Chat row: state, read by screen readers"
+  },
+  "r2StateWriting": "Sebastian is active",
+  "@r2StateWriting": {
+    "description": "Chat row: state, read by screen readers"
+  },
+  "r2StateStay": "Staying now",
+  "@r2StateStay": {
+    "description": "Chat row: state, read by screen readers"
+  },
+  "r2StateWrote": "Has written",
+  "@r2StateWrote": {
+    "description": "Chat row: state, read by screen readers"
+  },
+  "r2StateQuiet": "No messages yet",
+  "@r2StateQuiet": {
+    "description": "Chat row: state, read by screen readers"
+  },
+  "r2Writing": "Sebastian is replying",
+  "@r2Writing": {
+    "description": "Chat row: chip while the assistant writes"
+  },
+  "r2Guest": "Guest",
+  "@r2Guest": {
+    "description": "Chat row: a guest without a name"
+  },
+  "r2PastTag": "Past",
+  "@r2PastTag": {
+    "description": "Chat row: chip of an archived chat"
+  },
+  "r2PastStay": "Stay {dates}",
+  "@r2PastStay": {
+    "description": "Past chat row: the line, the stay's dates",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "r2PastArchived": "Chat archived",
+  "@r2PastArchived": {
+    "description": "Past chat row: the line when there are no stay dates"
+  },
+  "r2NoStayDates": "Dates not set",
+  "@r2NoStayDates": {
+    "description": "Chat row of a home's chat list: the line when there are no stay dates"
+  },
+  "r2NoHomes": "You have no homes yet. Add one to see its chats here.",
+  "@r2NoHomes": {
+    "description": "Chats tab: empty, no homes"
+  },
+  "r2NoChats": "No chats yet. They appear when a guest writes.",
+  "@r2NoChats": {
+    "description": "Chats tab: empty, homes but no chats"
+  },
+  "r2Nobody": "Nobody needs you right now. Sebastian has everything under control.",
+  "@r2Nobody": {
+    "description": "Chats tab: empty, filter Need you"
+  },
+  "r2NoMatch": "Nothing matches “{query}”.",
+  "@r2NoMatch": {
+    "description": "Chats tab: empty, the search finds nothing",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "r2NoPast": "No past chats yet.",
+  "@r2NoPast": {
+    "description": "Chats tab: empty, filter Past"
+  },
+  "r2PastError": "We couldn't load the past chats.",
+  "@r2PastError": {
+    "description": "Chats tab and chat history: the load failed"
+  },
+  "r2PastCapped": "Showing the 200 most recent.",
+  "@r2PastCapped": {
+    "description": "Past chats: there are more than the list shows"
+  },
+  "r2PaneEmpty": "Pick a chat to read it here.",
+  "@r2PaneEmpty": {
+    "description": "Chats tab, desktop: the pane while no chat is open"
+  },
+  "r2PaneArchived": "This chat was archived. You'll find it in Past.",
+  "@r2PaneArchived": {
+    "description": "Chats tab, desktop: the open chat was archived somewhere else"
+  },
+  "r2BackToChats": "Back to chats",
+  "@r2BackToChats": {
+    "description": "Chats tab: leaves the open chat (narrow window)"
+  },
+  "r2HostChat": "Host Chat",
+  "@r2HostChat": {
+    "description": "Window title: a home's active chats"
+  },
+  "r2NoPastHome": "No past chats yet. Guest conversations will appear here.",
+  "@r2NoPastHome": {
+    "description": "A home's chat history window: empty"
+  },
+  "r2NoConvHome": "No conversations yet. Generate a guest link to start one.",
+  "@r2NoConvHome": {
+    "description": "A home's host chat window: empty"
+  },
+  "r8Cancel": "Cancel",
+  "r8Back": "Back",
+  "r8GoHome": "Go to home",
+  "r8Background": "Continue in background",
+  "r8Stop": "Stop",
+  "r8Retry": "Retry",
+  "r8Save": "Save",
+  "r8Saving": "Saving…",
+  "r8Remove": "Remove",
+  "r8Continue": "Continue",
+  "r8GoBack": "Go back",
+  "r8AddTitle": "Add your home",
+  "r8AddQuiet": "Sebastian learns your home from your Airbnb listing and your own notes.",
+  "r8NameLabel": "Your name for it (only you see this)",
+  "r8NameHint": "e.g. Beach House Malibu",
+  "r8LinkLabel": "Airbnb link",
+  "r8LinkHint": "https://www.airbnb.com/rooms/...",
+  "r8LinkHelper": "Make sure this is a real, working Airbnb listing link.",
+  "r8NotesTitle": "Your notes",
+  "r8Train": "Train",
+  "r8TrainHintEmpty": "Paste your Airbnb link to start",
+  "r8TrainHintBad": "That doesn't look like an Airbnb link",
+  "r8DropIdle": "Drag and drop, or tap to browse",
+  "r8DropActive": "Drop files here",
+  "r8DropTypes": "PDF · DOCX · Images · Sheets · Audio · Chat exports. Up to 15 MB per file.",
+  "r8DropSemantics": "Upload files: drag and drop, or activate to browse",
+  "r8DropTooBig": "{name}: {mb} MB is over the 15 MB limit per file",
+  "@r8DropTooBig": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "mb": {
+        "type": "String"
+      }
+    }
+  },
+  "r8DropDup": "{name}: already in the list",
+  "@r8DropDup": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r8DropType": "{name}: this file type isn't supported",
+  "@r8DropType": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r8Record": "Record a voice note",
+  "r8RecordStop": "Stop recording",
+  "r8Uploading": "Uploading voice note…",
+  "r8MicDenied": "The microphone is blocked. Allow it in your browser and try again.",
+  "r8RecordFail": "We couldn't prepare that recording. Try again.",
+  "r8FilesTitle": "Files",
+  "r8RemoveFile": "Remove {name}",
+  "@r8RemoveFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r8FileQueued": "Waiting",
+  "r8FileProcessing": "Reading…",
+  "r8FileDone": "Done",
+  "r8FileKnown": "Already learned",
+  "r8FileUpdated": "Updated",
+  "r8FileSkipped": "Skipped",
+  "r8FileError": "Error",
+  "r8FileTimeout": "Timed out, try again",
+  "r8FileUploadFailed": "Upload failed",
+  "r8FileFailed": "Couldn't be processed. Try again.",
+  "r8FileRetrying": "Retrying (attempt {n})…",
+  "@r8FileRetrying": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "r8TipsTitle": "What helps Sebastian most",
+  "r8TipsGold": "Gold for Sebastian",
+  "r8TipsAlso": "Also helps",
+  "r8TipGold1": "Past guest conversations: an Airbnb message export, or just your longest threads",
+  "r8TipGold2": "A voice note for anything hands-on: towels, linens, the washer, how guests get in",
+  "r8TipGold3": "A voice note about a past complaint or escalation: what happened and how you'd want it handled next time",
+  "r8TipGold4": "A video walkthrough of the property (coming soon, not supported yet)",
+  "r8TipAlso1": "Your house manual or welcome book",
+  "r8TipAlso2": "A photo of the WiFi router: name and password",
+  "r8TipAlso3": "How your appliances work: thermostat, washer, coffee machine",
+  "r8TipAlso4": "Check-in and check-out steps, and house rules",
+  "r8TipAlso5": "Parking or building access notes",
+  "r8TipAlso6": "Your automated or saved-reply templates, if you already use them",
+  "r8TipAlso7": "Extra photos of details the public Airbnb photos don't show",
+  "r8TipsClosing": "Whatever's easiest: a photo, a PDF, a document or just a voice note.",
+  "r8WtUrlTitle": "Paste your listing link",
+  "r8WtUrlBody": "Your name for it is optional, but the Airbnb link is what Sebastian reads the listing from: amenities, house rules, photos, all of it, automatically.",
+  "r8WtUploadTitle": "Upload what Sebastian should know",
+  "r8WtTrainTitle": "Train Sebastian",
+  "r8WtTrainBody": "Tap Train and Sebastian reads everything you uploaded, then merges it with the listing automatically. If anything disagrees, he asks you to confirm before he's done.",
+  "r8WtCount": "{n} of {total}",
+  "@r8WtCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "r8WtClose": "Close walkthrough",
+  "r8WtNext": "Next",
+  "r8WtDone": "Done",
+  "r8TrainTitle": "Sebastian is getting to know your home",
+  "r8TrainQuiet": "This can take a couple of minutes for larger homes.",
+  "r8TrainQuietNamed": "{name} · this can take a couple of minutes",
+  "@r8TrainQuietNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r8StepListing": "Reading your listing",
+  "r8StepFiles": "Reading your files",
+  "r8StepFilesN": "Reading your files ({done} of {total})",
+  "@r8StepFilesN": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "r8StepMatch": "Checking that everything matches",
+  "r8StepReady": "Ready",
+  "r8StepAnswers": "A few answers needed",
+  "r8StateDone": "done",
+  "r8StateActive": "in progress",
+  "r8StatePending": "waiting",
+  "r8StateFailed": "failed",
+  "r8LeaveNote": "You can leave. Sebastian keeps working and you'll see the result on Home.",
+  "r8StalledTitle": "Taking longer than usual",
+  "r8StalledBody": "Sebastian is still working on this, but it's been quiet longer than expected. You can resume it now instead of waiting.",
+  "r8Resume": "Resume training",
+  "r8PartialTitle": "{failed, plural, =1{1 of {total} files couldn't be processed} other{{failed} of {total} files couldn't be processed}}",
+  "@r8PartialTitle": {
+    "placeholders": {
+      "failed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "r8PartialBody": "Sebastian retried automatically before giving up on these. You can try again.",
+  "r8Offline": "No connection. Training keeps going; this updates when you're back online.",
+  "r8FailedTitle": "Something went wrong",
+  "r8FailedBody": "Sebastian couldn't finish learning this home. Go to home to check it and fix the link or the files from its card.",
+  "r8DidYouKnow": "Did you know…?",
+  "r8Fact1": "Superhost status rewards fast, reliable guest replies. Sebastian answers in seconds, any time of day, so a quick response never depends on you being awake.",
+  "r8Fact2": "The questions guests ask most are the ones hosts forget to mention: the WiFi password, check-in steps, parking. Sebastian pulls these straight from what you upload.",
+  "r8Fact3": "Sebastian reads photos, not just text. He looks at your listing photos and the ones you upload to describe rooms and amenities more accurately.",
+  "r8Fact4": "When your Airbnb listing and your own documents disagree, Sebastian flags the conflict instead of guessing. You decide which version is right.",
+  "r8Fact5": "Once trained, Sebastian is ready on WhatsApp, Telegram and web chat, with no retraining per channel.",
+  "r8Fact6": "If a guest asks something Sebastian can't answer with confidence, he passes it straight to you instead of making something up.",
+  "r8Fact7": "Voice notes count as training too. A quick note about a quirky lock or a temperamental AC unit becomes part of what Sebastian knows.",
+  "r8Fact8": "The more documents and photos you upload now, the fewer late-night \"how does the AC work?\" messages later.",
+  "r8LeaveTitle": "Leave while training?",
+  "r8LeaveBody": "Sebastian is still learning this home. Leaving won't stop him, but you'll need to check back to see how it went.",
+  "r8LeaveStay": "Stay",
+  "r8LeaveLeave": "Leave",
+  "r8ErrNoReach": "Couldn't reach Larium. Check your connection and try again.",
+  "r8ErrResume": "We couldn't resume training. Try again.",
+  "r8SlowAdd": "This is taking longer than usual. Sebastian is still working: you can resume it from this screen or check back on Home.",
+  "r8SlowEdit": "This is taking longer than usual. Sebastian is still working: you can resume it below or check back later.",
+  "r8DoneTitle": "Sebastian now knows {name}",
+  "@r8DoneTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r8DoneTitleNoName": "Sebastian now knows your home",
+  "r8DoneQuiet": "Training complete",
+  "r8DoneRead": "Sebastian read your listing{files, plural, =0{} =1{ and 1 file} other{ and {files} files}}.",
+  "@r8DoneRead": {
+    "placeholders": {
+      "files": {
+        "type": "int"
+      }
+    }
+  },
+  "r8DoneAnswered": "{n, plural, =1{You answered 1 question.} other{You answered {n} questions.}}",
+  "@r8DoneAnswered": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "r8DoneNext": "Next: send your first guest a link to chat with Sebastian.",
+  "r8DoneBody1": "Sebastian is now trained and ready to take over conversations.",
+  "r8DoneBody2": "He'll answer your guests' messages on his own. You can review or step in anytime from Home.",
+  "r8CreateLink": "Create guest link",
+  "r8GuestsSee": "Guests will see your home as:",
+  "r8NoNameYet": "No name yet",
+  "r8Change": "Change",
+  "r8GuestNameLabel": "Name guests see",
+  "r8ConflictTitle": "A few answers needed",
+  "r8ConflictPill": "{count, plural, =1{1 difference found} other{{count} differences found}}",
+  "@r8ConflictPill": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "r8ConflictBody": "{count, plural, =1{Sebastian learned from your information but found 1 point where your listing and your documents disagree. Choose the version Sebastian should use.} other{Sebastian learned from your information but found {count} points where your listing and your documents disagree. Review each one and choose the version Sebastian should use.}}",
+  "@r8ConflictBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "r8ResolveCta": "Review answers",
+  "r8ConflictsHeading": "Choose the right version",
+  "r8OtherLabel": "Your answer",
+  "r8SubmitAnswers": "Save answers",
+  "r8AnsweredCount": "{done} of {total} answered",
+  "@r8AnsweredCount": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "r8SubmitSlow": "Sebastian took longer than usual. Tap Save answers again.",
+  "r8SubmitFailed": "We couldn't save your answers. Try again.",
+  "r8EditTitle": "Update Sebastian",
+  "r8EditQuiet": "Add files or change what he knows about this home.",
+  "r8EditNameLabel": "Your name for it",
+  "r8EditGuestHelp": "Sebastian uses this name with your guests.",
+  "r8EditGuestHelpFallback": "Sebastian uses this name with your guests. Leave it empty to use “{fallback}”.",
+  "@r8EditGuestHelpFallback": {
+    "placeholders": {
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "r8EditGuestSaved": "Saved. Guests see this name from now on.",
+  "r8EditFilesTitle": "Files Sebastian has read",
+  "r8EditNoFiles": "No files yet.",
+  "r8EditAddFiles": "Add new files",
+  "r8EditRemoveTitle": "Remove file",
+  "r8EditRemoveBody": "Remove “{name}” from this home? What Sebastian already learned from it stays until you update him again.",
+  "@r8EditRemoveBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r8EditRemoved": "Removed",
+  "r8EditRemoveFailed": "We couldn't remove that file. Try again.",
+  "r8EditStale": "What Sebastian learned from removed files is still in his knowledge. Add new files below and update him to keep it current.",
+  "r8EditFailedTitle": "Some files didn't finish",
+  "r8EditFailedBody": "{names} couldn't be processed and won't be included. Continue training with what succeeded, or go back and retry the file first?",
+  "@r8EditFailedBody": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "r8EditUpToDate": "Sebastian is up to date with your latest files.",
+  "r8EditOpenLink": "Open the Airbnb listing",
+  "r8SetupStalledHead": "Taking longer than usual",
+  "r8SetupStalledSub": "Sebastian is still working on this, but it's running longer than expected. You can resume it now instead of waiting.",
+  "r8SetupResume": "Resume training",
+  "r8SetupNewHead": "New files added",
+  "r8SetupNewSub": "Update Sebastian so he learns what you just uploaded.",
+  "r8SetupRetrain": "Retrain",
+  "r8SetupScrapedHead": "Add files to train Sebastian",
+  "r8SetupScrapedSub": "Upload PDFs, photos, voice notes: anything Sebastian should know.",
+  "r8SetupTrain": "Train",
+  "r8SetupProcessingHead": "Processing files…",
+  "r8SetupProcessingSub": "Sebastian is reading your files. This usually takes 30–60 seconds.",
+  "r8SetupTrainingHead": "Training Sebastian…",
+  "r8SetupTrainingSub": "Building his knowledge of your home. This usually takes a moment.",
+  "r8SetupMergingHead": "Putting it all together…",
+  "r8SetupMergingSub": "Merging your data into one profile. This can take a moment.",
+  "r8SetupErrHead": "Some files didn't finish processing",
+  "r8SetupErrSub": "Sebastian hit a snag partway through. Files that already succeeded are saved. Retry to pick up the rest.",
+  "r8SetupConflictHead": "Some details need your review",
+  "r8SetupConflictSub": "A few items disagree between your files. Pick the right answers.",
+  "r8SetupConflictScroll": "A few items disagree between your files. Scroll down to review and resolve them.",
+  "r8SetupResolve": "Resolve",
+  "r8SetupMergedHead": "Train Sebastian to enable AI replies",
+  "r8SetupMergedSub": "Final step: Sebastian learns your home and starts answering guests.",
+  "r8SetupIncompleteHead": "Training incomplete",
+  "r8SetupIncompleteSub": "Training was stopped before it finished. Resume to pick up where you left off, or delete this home to start over.",
+  "r4Wrong": "Something went wrong. Please try again.",
+  "r4UploadFailed": "Upload failed",
+  "r4Gone": "That property no longer exists.",
+  "r4NoConflicts": "Nothing to resolve right now.",
+  "r4TabOverview": "Overview",
+  "r4TabKnowledge": "Knowledge",
+  "r4TabFiles": "Files",
+  "r4TabResolve": "Resolve",
+  "r4KDiscardTitle": "Discard this suggestion?",
+  "r4KDiscardBody": "Sebastian picked this up from a real guest conversation. Discarding it can't be undone — Sebastian won't suggest it again.",
+  "r4KDiscard": "Discard",
+  "r4KDelete": "Delete",
+  "r4KVaultTitle": "Knowledge Vault",
+  "r4KVaultEmpty": "Nothing here yet. Accepted learning entries live here — you can review or remove them anytime.",
+  "r4KRemoving": "Removing…",
+  "r4KUndo": "Undo",
+  "r4KDelEntryTitle": "Delete this entry?",
+  "r4KDelEntryBody": "This permanently removes it from this property's learned knowledge. Sebastian will no longer use it to answer guests.",
+  "r4KHint": "Tell Sebastian something new, e.g. “Parking is behind the green gate”",
+  "r4KAdd": "Add",
+  "r4KAdded": "Added. Sebastian will use it from now on.",
+  "r4KNothing": "Nothing to review",
+  "r4KToReview": "{count} to review",
+  "@r4KToReview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "r4KLearned": "Learned from chats",
+  "r4KNoLearned": "No automated learning entries yet. Resolve an escalation to generate one.",
+  "r4KCaughtUp": "All caught up — nothing waiting for review. Open the Vault to see what Sebastian has learned.",
+  "r4KOpenVault": "Open Vault",
+  "r4KOpenVaultN": "Open Vault ({count})",
+  "@r4KOpenVaultN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "r4KProblem": "Problem",
+  "r4KSolution": "Solution",
+  "r4KSave": "Save",
+  "r4KSavedVault": "Saved to Vault",
+  "r4KAccept": "Accept",
+  "r4KEdit": "Edit",
+  "r4KAsk": "Ask Sebastian a question",
+  "r4KNotLearned": "Sebastian hasn't learned this place yet.",
+  "r4KAskHint": "e.g. How many guests can stay?",
+  "r4KAskTip": "Ask",
+  "r4KThinking": "Sebastian is thinking…",
+  "r4Wt0Title": "I've learned {name} — here's what's next",
+  "@r4Wt0Title": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r4Wt0Body": "This is where you'll come back anytime: add more detail, see what I picked up on my own, or ask me something to check my work.",
+  "r4Wt1Title": "Add or swap files anytime",
+  "r4Wt1Body": "Tap Add or change files to upload more — a new house manual, an updated WiFi photo, anything. I'll fold it in without starting over.",
+  "r4Wt2Title": "Tell me something directly",
+  "r4Wt2Body": "Type it, or record a voice note — parking rules, a fix for the shower, where the linens are. Come back and add more anytime you remember something new — I'll fold it in without starting over.",
+  "r4Wt3Title": "I flag what I learn on my own",
+  "r4Wt3Body": "Every real guest conversation teaches me something — I'll surface it here for your OK before it sticks.",
+  "r4Wt4Title": "Double-check me anytime",
+  "r4Wt4Body": "Ask me something here, the same way a guest would. It's the fastest way to see exactly what I'd tell them — before they ever ask.",
+  "r4PhotoPrev": "Previous photo",
+  "r4PhotoNext": "Next photo",
+  "r4PhotoMenu": "Photo options",
+  "r4UseAsMain": "Use as main photo",
+  "r4IsMain": "This is the main photo",
+  "r4PhotoBroken": "This photo can't be shown",
+  "r4PhotoCaption": "{room} · {n} of {total}",
+  "@r4PhotoCaption": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "r4PhotoCaptionNoRoom": "{n} of {total}",
+  "@r4PhotoCaptionNoRoom": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "r4MainSet": "Main photo updated.",
+  "r4MainFail": "Couldn't change the main photo. Try again.",
+  "r4MainGone": "That photo is no longer available for this property.",
+  "r4FixTitle": "Submit a working Airbnb link",
+  "r4FixReasonUnreachable": "The current link doesn't seem to work",
+  "r4FixReasonUnread": "Sebastian couldn't fully read this link",
+  "r4FixVerify": "Verify the new link loads correctly in your browser, then paste it below.",
+  "r4FixLabel": "Airbnb URL",
+  "r4FixWaitHead": "Sebastian is retraining with your new link",
+  "r4FixWaitSub": "This only takes a moment. Check the dashboard for the result.",
+  "r4FixFailed": "Could not retry. Please try again.",
+  "r4FixRetrying": "Retrying — Sebastian will check the listing again shortly.",
+  "r4DelTitle": "Delete Property",
+  "r4DelBodyA": "Are you sure you want to delete ",
+  "r4DelBodyB": "?\n\n⚠️ ALL PROPERTY DATA WILL BE LOST.",
+  "r4ChangeLink": "Change Airbnb link",
+  "r4Retrain": "Re-train",
+  "r4DeleteProperty": "Delete property",
+  "r4History": "History",
+  "r4BasicsTitle": "The basics",
+  "r4BasicsMeter": "{filled} of {total} filled in",
+  "@r4BasicsMeter": {
+    "placeholders": {
+      "filled": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "r4Missing": "Missing",
+  "r4Hidden": "Hidden",
+  "r4Show": "Show",
+  "r4Hide": "Hide",
+  "r4TellSebastian": "Tell Sebastian",
+  "r4Yes": "Yes",
+  "r4No": "No",
+  "r4FAddress": "Address",
+  "r4FCheckIn": "Check-in",
+  "r4FCheckOut": "Check-out",
+  "r4FHowIn": "How to get in",
+  "r4FDoorCode": "Door code",
+  "r4FWifiName": "Wi-Fi name",
+  "r4FWifiPassword": "Wi-Fi password",
+  "r4FParking": "Parking",
+  "r4FMaxGuests": "Max guests",
+  "r4FQuietHours": "Quiet hours",
+  "r4FPets": "Pets",
+  "r4FEmergency": "Emergency contact",
+  "r4DetailsTitle": "More about the home",
+  "r4DetailsEmpty": "Nothing else saved yet.",
+  "r4SeeMore": "See more",
+  "r4SeeLess": "See less",
+  "r4GuestName": "How guests see it",
+  "r4Change": "Change",
+  "r4NoKnowledge": "Sebastian hasn't learned this home yet.",
+  "r4WelcomeTitle": "Welcome message",
+  "r4WelcomeEnglish": "+ English welcome",
+  "r4WelcomeTip": "Sebastian greets guests in the property's local language by default. Turn this on to also send the welcome in English.",
+  "r4WelcomeFailed": "Couldn't update the welcome setting. Try again.",
+  "r4FilesTitle": "{count, plural, =0{Files} =1{1 file} other{{count} files}}",
+  "@r4FilesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "r4FilesNone": "No files yet.",
+  "r4FilesManage": "Add or change files",
+  "r4FilesNote": "Sebastian folds anything new in without starting over."
 }

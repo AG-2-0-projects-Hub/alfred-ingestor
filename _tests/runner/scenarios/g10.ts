@@ -150,7 +150,10 @@ export async function runG10(): Promise<ScenarioResult> {
     await semantics(host);
     await tapFirstCardBody(host);
     await host.waitForTimeout(500);
-    await host.getByRole('button', { name: 'Manage' }).first().click(); // the files card -> Edit Property
+    // R4: the property page's Files tab -> Edit Property
+    await host.getByRole('tab', { name: /^Files/ }).last().click();
+    await host.waitForTimeout(800);
+    await host.getByRole('button', { name: 'Add or change files' }).first().click();
     await host.waitForTimeout(3_000);
     need('Edit Property shows the field and its help',
       await sees(host, 'Leave it empty to use', 15_000));

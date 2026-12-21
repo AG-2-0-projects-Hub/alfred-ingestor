@@ -35,6 +35,11 @@ class ChatLiveDialog extends StatefulWidget {
   // there) — continues the same 9-step sequence as steps 3-9. See
   // walkthrough.md.
   final bool continueWalkthrough;
+  // R2: the Chats tab shows the chat beside its list instead of in a dialog:
+  // no Dialog around it, it fills the space it is given, and "Close" / the end
+  // of "Archive" call [onClose] instead of popping a route.
+  final bool embedded;
+  final VoidCallback? onClose;
 
   const ChatLiveDialog({
     super.key,
@@ -43,6 +48,8 @@ class ChatLiveDialog extends StatefulWidget {
     required this.propertyName,
     this.onResolved,
     this.continueWalkthrough = false,
+    this.embedded = false,
+    this.onClose,
   });
 
   static Future<void> show(
@@ -666,6 +673,15 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
     }
   }
 
+  // The dialog pops its route; embedded in the Chats tab it asks its owner.
+  void _close() {
+    if (widget.embedded) {
+      widget.onClose?.call();
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
   Future<void> _archiveConversation() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -699,7 +715,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
       // conversation drops off the active list immediately.
       widget.onResolved?.call();
       if (mounted) {
-        Navigator.of(context).pop();
+        _close();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Conversation archived.')),
         );
@@ -823,10 +839,13 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
     final light = Theme.of(context).brightness == Brightness.light;
     final glassSigma = light ? AppTheme.glassBlurSigma : 20.0;
     final card = ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: showWtPanel ? (screenW - 360).clamp(600, 1320) : 1320,
-        maxHeight: MediaQuery.of(context).size.height * 0.88,
-      ),
+      constraints: widget.embedded
+          ? const BoxConstraints.expand()
+          : BoxConstraints(
+              maxWidth:
+                  showWtPanel ? (screenW - 360).clamp(600, 1320) : 1320,
+              maxHeight: MediaQuery.of(context).size.height * 0.88,
+            ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: BackdropFilter(
@@ -851,6 +870,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
     );
 
     _ensureWtOverlayInserted();
+    if (widget.embedded) return Material(type: MaterialType.transparency, child: card);
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: insetPadding,
@@ -965,7 +985,7 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
               // obvious one) left the walkthrough unmarked, so it re-ran on
               // the next guest link generated.
               if (_wtStep != null) _wtFinish();
-              Navigator.of(context).pop();
+              _close();
             },
             color: palette.textMuted,
           ),

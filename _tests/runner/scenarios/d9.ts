@@ -84,17 +84,15 @@ export async function runD9(): Promise<ScenarioResult> {
     await hydratePage(page);
     await loginAs(page);
 
-    const vp = page.viewportSize() ?? VP;
     await openAddPropertyFromDashboard(page);
 
-    await page.mouse.click(vp.width * 0.499, vp.height * 0.228);
+    await page.getByRole('textbox', { name: /Airbnb link|Link de Airbnb/ }).first().click();
     await page.waitForTimeout(300);
     await page.keyboard.type(TEST_URL, { delay: 15 });
     // The Gold/Also-helps tips card made the form taller than one viewport:
     // scroll Train Now into view first (same fix D8 carries).
-    await page.mouse.wheel(0, 1400);
-    await page.waitForTimeout(800);
-    await page.mouse.click(vp.width * 0.499, vp.height * 0.863);
+    // (R8: by name now; the Train button is pinned under the form.)
+    await page.getByRole('button', { name: /^(Train|Entrenar)$/ }).last().click();
 
     // Passed alone and right after D8, but missed the dispatch once inside the
     // full suite (2026-10-01) -- a slow headless frame can swallow the first
@@ -108,7 +106,7 @@ export async function runD9(): Promise<ScenarioResult> {
       await waitForDispatch(8000);
     } catch {
       notes.push('no dispatch after first Train Now click -- retrying once');
-      await page.mouse.click(vp.width * 0.499, vp.height * 0.863);
+      await page.getByRole('button', { name: /^(Train|Entrenar)$/ }).last().click({ timeout: 3_000 }).catch(() => {});
       await waitForDispatch(8000);
     }
     notes.push(`dispatched, property_id=${capturedId}`);

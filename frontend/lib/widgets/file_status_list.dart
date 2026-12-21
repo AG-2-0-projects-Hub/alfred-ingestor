@@ -94,7 +94,7 @@ class _FileStatusRow extends StatelessWidget {
                     // error/timeout get the alarming danger color.
                     color: status == 'processing'
                         ? palette.textMuted
-                        : palette.danger),
+                        : palette.skins.dangerInk),
               ),
             ),
         ],
@@ -158,9 +158,10 @@ class _StatusLabel extends StatelessWidget {
       'done' => ('Done', palette.success),
       'already_in_db' => ('Already in database', palette.textSecondary),
       'file_updated' => ('File updated in database', palette.accent),
-      'skipped' => ('Skipped', palette.warning),
-      'error' => ('Error', palette.danger),
-      'timeout' => ('Timeout — try again', palette.warning),
+      // The state inks (not the icon colours) keep these words readable on the card.
+      'skipped' => ('Skipped', palette.skins.warningInk),
+      'error' => ('Error', palette.skins.dangerInk),
+      'timeout' => ('Timeout — try again', palette.skins.warningInk),
       _ => (status, palette.textMuted),
     };
     return Text(label,

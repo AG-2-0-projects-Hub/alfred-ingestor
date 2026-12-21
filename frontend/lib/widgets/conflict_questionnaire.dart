@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/api_client.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 
 class ConflictQuestionnaireWidget extends StatefulWidget {
@@ -116,13 +117,13 @@ class _ConflictQuestionnaireWidgetState
     } on ApiException catch (e) {
       // RequestTimeoutException's generic "Tap retry" message assumes a
       // dedicated retry button, which this SnackBar-only widget doesn't have
-      // — the real action is just tapping Submit Resolutions again.
+      // — the real action is just tapping Save answers again.
       final msg = e is RequestTimeoutException
-          ? 'Sebastian took longer than usual. Tap Submit Resolutions again.'
+          ? AppLocalizations.of(context).r8SubmitSlow
           : e.userMessage;
       _showError(msg);
     } catch (e) {
-      _showError('Resolve failed: $e');
+      _showError(AppLocalizations.of(context).r8SubmitFailed);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -140,23 +141,29 @@ class _ConflictQuestionnaireWidgetState
   }
 
   Widget _buildForm() {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final total = _selectedValues.length;
+    final answered = _selectedValues.entries.where((e) {
+      final selected = e.value;
+      if (selected == null) return false;
+      return selected != 'other' ||
+          _otherControllers[e.key]!.text.trim().isNotEmpty;
+    }).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final raw in widget.conflictReport) ...[
           _buildConflictItem(raw as Map<String, dynamic>),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
         ],
+        const SizedBox(height: 4),
+        Text(l10n.r8AnsweredCount(answered, total),
+            textAlign: TextAlign.center,
+            style: GoogleFonts.manrope(fontSize: 13, color: p.textSecondary)),
         const SizedBox(height: 8),
         FilledButton(
           onPressed: _hasCompleteAnswer && !_isSubmitting ? _submit : null,
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 18),
-            textStyle: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2),
-          ),
           child: _isSubmitting
               ? Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -165,13 +172,13 @@ class _ConflictQuestionnaireWidgetState
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2.5, color: context.palette.textMuted),
+                          strokeWidth: 2.5, color: p.textMuted),
                     ),
-                    SizedBox(width: 12),
-                    Text('Saving...'),
+                    const SizedBox(width: 12),
+                    Text(l10n.r8Saving),
                   ],
                 )
-              : const Text('SUBMIT RESOLUTIONS'),
+              : Text(l10n.r8SubmitAnswers),
         ),
       ],
     );
@@ -187,11 +194,11 @@ class _ConflictQuestionnaireWidgetState
 
     final palette = context.palette;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: palette.warningContainer,
         border: Border.all(color: palette.warning.withValues(alpha: 0.4)),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,7 +215,7 @@ class _ConflictQuestionnaireWidgetState
             const SizedBox(height: 6),
             Text(
               contextText,
-              style: GoogleFonts.manrope(fontSize: 13, color: palette.textSecondary),
+              style: GoogleFonts.manrope(fontSize: 14, color: palette.textSecondary),
             ),
           ],
           const SizedBox(height: 12),
@@ -227,8 +234,8 @@ class _ConflictQuestionnaireWidgetState
             const SizedBox(height: 8),
             TextField(
               controller: _otherControllers[id],
-              decoration: const InputDecoration(
-                labelText: 'Your answer',
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).r8OtherLabel,
                 border: OutlineInputBorder(),
                 isDense: true,
               ),

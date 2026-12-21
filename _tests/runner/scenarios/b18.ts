@@ -163,6 +163,7 @@ export async function runB18(): Promise<ScenarioResult> {
       await p.getByRole('button', { name: 'Accept', exact: true }).first().click();
       need('Accept shows "Saved to Vault" with Undo', await sees(p, 'Saved to Vault') && await p.getByRole('button', { name: 'Undo' }).count() === 1);
       await p.getByRole('button', { name: 'Undo' }).click();
+      await p.waitForTimeout(700); // the snackbar fades out; the text is gone a moment after the click
       need('Undo brings the entry back', await sees(p, 'Accept') && !(await screenText(p)).includes('Saved to Vault'));
 
       await p.getByRole('button', { name: 'Edit', exact: true }).first().click();
@@ -203,6 +204,7 @@ export async function runB18(): Promise<ScenarioResult> {
       const ask = p.getByRole('textbox', { name: /How many guests can stay/ });
       need('the Ask box is there', await ask.count() === 1);
       await ask.click();
+      await p.waitForTimeout(500); // let the text field take focus, or the first keys are dropped
       await p.keyboard.type('How many guests can stay?', { delay: 20 });
       await p.getByRole('button', { name: 'Ask', exact: true }).click();
       // A fast, long answer scrolls the question out of view; then the emptied box shows it was sent.
@@ -285,8 +287,14 @@ export async function runB18(): Promise<ScenarioResult> {
       const { ctx, p } = await newPage(390, 844, session);
       page = p;
       await openKnowledge(p);
+      // R4: the header's ⋮ is "More options: <home>" and sits at the top; then scroll to the rows, which are below the fold.
+      const moreBox = await row(p, /^More options: /).first().boundingBox();
+      need('phone: /^More options: / is inside the screen', !!moreBox && moreBox.x >= 0 && moreBox.x + moreBox.width <= 390 && moreBox.width >= 32 && moreBox.height >= 32, JSON.stringify(moreBox));
+      await p.mouse.move(195, 400);
+      await p.mouse.wheel(0, 420);
+      await p.waitForTimeout(900);
       need('phone: the same two folded rows', await expanded(p, /^Learned from chats/) === 'false' && await expanded(p, /^Ask Sebastian a question/) === 'false');
-      for (const label of [/^Learned from chats/, /^Ask Sebastian a question/, /^Add$/, /^More options$/]) {
+      for (const label of [/^Learned from chats/, /^Ask Sebastian a question/, /^Add$/]) {
         const box = await row(p, label).first().boundingBox();
         need(`phone: ${label.source} is inside the screen`, !!box && box.x >= 0 && box.x + box.width <= 390 && box.width >= 32 && box.height >= 32, JSON.stringify(box));
       }

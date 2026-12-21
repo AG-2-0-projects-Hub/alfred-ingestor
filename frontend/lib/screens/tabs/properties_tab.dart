@@ -5,18 +5,91 @@ import '../../theme/app_theme.dart';
 import '../../widgets/alfred_writing.dart';
 import '../../widgets/dashboard_parts.dart';
 import '../../widgets/property_row.dart';
+import '../property_page.dart';
 import 'tab_title.dart';
 
 /// Properties (restyle R3): every home as one row with its state and the action
 /// that moves it forward; one column on phones, two when there is room.
-class PropertiesTab extends StatelessWidget {
+///
+/// R4: a home's page opens in place of the list (the list stays built, so its
+/// scroll is where the host left it) and Back, the ‹ arrow or the browser's
+/// button, returns to it.
+class PropertiesTab extends StatefulWidget {
   final DashboardData data;
   const PropertiesTab({super.key, required this.data});
 
+  @override
+  State<PropertiesTab> createState() => _PropertiesTabState();
+}
+
+class _PropertiesTabState extends State<PropertiesTab> {
+  DashboardData get data => widget.data;
   static const _gap = 12.0;
+
+  String? _shownId;
+  LocalHistoryEntry? _entry;
+
+  /// One Back step while a page is open.
+  void _syncBackEntry(String? id) {
+    if (id == _shownId) return;
+    _shownId = id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final route = ModalRoute.of(context);
+      if (_shownId != null && _entry == null && route != null) {
+        final e = LocalHistoryEntry(onRemove: () {
+          _entry = null;
+          data.closePropertyPage();
+        });
+        _entry = e;
+        route.addLocalHistoryEntry(e);
+      } else if (_shownId == null && _entry != null) {
+        final e = _entry!;
+        _entry = null;
+        route?.removeLocalHistoryEntry(e);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final id = data.openPropertyId;
+    final home = id == null
+        ? null
+        : data.properties.where((p) => p['id'] == id).firstOrNull;
+    if (id != null && home == null && data.loadedOnce && !data.loading) {
+      // The home is no longer in the list (deleted elsewhere): say so, go back.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || data.openPropertyId != id) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppLocalizations.of(context).r4Gone)));
+        data.closePropertyPage();
+      });
+    }
+    _syncBackEntry(home == null ? null : id);
+    return Stack(children: [
+      Positioned.fill(
+        child: Offstage(offstage: home != null, child: _list(context)),
+      ),
+      if (home != null)
+        Positioned.fill(
+          child: PropertyPage(
+            key: ValueKey(id),
+            data: data,
+            property: home,
+            onBack: data.closePropertyPage,
+          ),
+        ),
+    ]);
+  }
+
+  @override
+  void dispose() {
+    _entry = null;
+    super.dispose();
+  }
+
+  Widget _list(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final side = wide ? 32.0 : 16.0;

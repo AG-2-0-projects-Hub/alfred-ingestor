@@ -85,23 +85,21 @@ export async function runD8(): Promise<ScenarioResult> {
     await loginAs(page);
     notes.push('logged in');
 
-    const vp = page.viewportSize() ?? VP;
     // The "Add Property" tile, by its name (the grid moved with B3b and again with the R0 frame, so
     // any fixed point or computed card slot missed).
     await openAddPropertyFromDashboard(page);
 
     // Airbnb URL field, then Train Now (both measured live this session on
     // the actual Add Property screen).
-    await page.mouse.click(vp.width * 0.499, vp.height * 0.228);
+    await page.getByRole('textbox', { name: /Airbnb link|Link de Airbnb/ }).first().click();
     await page.waitForTimeout(300);
     await page.keyboard.type(TEST_URL, { delay: 15 });
     // The Gold-for-Alfred/Also-helps tips card (2026-09-19) made the form
     // taller than one viewport, pushing Train Now below the old fixed
     // coordinate -- scroll it into view first, same fix applied to the
     // guide.html screenshot capture that hit this same staleness.
-    await page.mouse.wheel(0, 1400);
-    await page.waitForTimeout(400);
-    await page.mouse.click(vp.width * 0.499, vp.height * 0.863);
+    // (R8: by name now; the Train button is pinned under the form.)
+    await page.getByRole('button', { name: /^(Train|Entrenar)$/ }).last().click();
 
     await Promise.race([
       capturedIdPromise,
@@ -115,21 +113,21 @@ export async function runD8(): Promise<ScenarioResult> {
     // "Continue in background" dismisses it without cancelling anything, so
     // the Stop button can actually be reached.
     await page.waitForTimeout(400);
-    await page.mouse.click(vp.width * 0.5, vp.height * 0.687);
+    await page.getByRole('button', { name: /^(Continue in background|Seguir en segundo plano)$/ }).last().click();
     await page.waitForTimeout(400);
 
     // Click Stop as fast as realistically possible after that -- the whole
     // point is proving it works on a genuinely in-flight run, not one
     // that's had time to finish. Coordinate re-measured 2026-09-19 (was
     // 0.960, below the actual button, after the scroll fix above).
-    await page.mouse.click(vp.width * 0.499, vp.height * 0.922);
+    await page.getByRole('button', { name: /^(Stop|Detener)$/ }).last().click();
     await page.waitForTimeout(1500);
 
     const afterStop = await page.screenshot({ fullPage: true });
     artifacts.afterStopScreenshot = afterStop.toString('base64');
     const uiVerdict = await judgeScreenshot(
       afterStop,
-      'The Add Property form, back to its normal editable state: a "TRAIN NOW" button (not a spinner, not "Stop"), with the Airbnb URL field still showing a filled-in URL (not empty).',
+      'The Add Property form, back to its normal editable state: a "Train" button (not a spinner, not "Stop"), with the Airbnb URL field still showing a filled-in URL (not empty).',
     );
     artifacts.uiVerdict = uiVerdict.raw;
     notes.push(`UI judge: ${uiVerdict.pass ? 'PASS' : 'FAIL'} — ${uiVerdict.notes}`);

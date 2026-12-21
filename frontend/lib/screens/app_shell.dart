@@ -54,6 +54,7 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _data = DashboardData(() => context)..init();
+    _data.showTab = _selectTab;
   }
 
   @override

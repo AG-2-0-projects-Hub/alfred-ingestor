@@ -54,9 +54,12 @@ import { runI1 } from './scenarios/i1.ts';
 import { runI2 } from './scenarios/i2.ts';
 import { runR0 } from './scenarios/r0.ts';
 import { runR1 } from './scenarios/r1.ts';
+import { runR2 } from './scenarios/r2.ts';
 import { runR3 } from './scenarios/r3.ts';
+import { runR4 } from './scenarios/r4.ts';
 import { runR7 } from './scenarios/r7.ts';
 import { runR6 } from './scenarios/r6.ts';
+import { runR8 } from './scenarios/r8.ts';
 
 export type ScenarioResult = {
   id: string;
@@ -219,12 +222,18 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runR0,
     // Layer 2 — Home and the bell (R1): attention rows, home cards, ended stays, Archive, en + es
     runR1,
+    // Layer 2 — Chats tab (R2): search, filters, order, empty states, past chats, chat beside the list, en + es
+    runR2,
     // Layer 2 — Properties rows (R3): every state, menu, delete, sizes, es, contrast
     runR3,
+    // Layer 2 — Property page (R4): tabs, basics, photos and the main-photo pick, back, delete, tips, es, contrast
+    runR4,
     // Layer 2 — new guest link sheet (R7): home picker, one create, share, failures, resize, Spanish
     runR7,
     // Layer 2 — Perfil tab (R6): load and save failures, typed text kept, numbers toggle, alert switches, password and delete windows, logout
     runR6,
+    // Layer 2 — add a home and train (R8): form, wait window, steps, stalled/partial/failed/offline, Stop, leave, done and questions windows, Spanish
+    runR8,
   ];
 }
 

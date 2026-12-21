@@ -214,6 +214,11 @@ async def _scrape_and_save(property_id: str, airbnb_url: str) -> dict:
     thumbnail_url = _pick_hero_url(scraped_markdown, curated_photos)
     if thumbnail_url:
         try:
+            # A cover the host picked on the property page (R4) is theirs: a
+            # re-train must not overwrite it. Read right before the upload so a
+            # pick made while the scrape ran still wins.
+            if await asyncio.to_thread(supabase_client.get_main_photo_url, property_id):
+                return scrape_data
             await asyncio.to_thread(supabase_client.upload_hero_image, property_id, thumbnail_url)
         except Exception as exc:
             print(f"Hero image upload failed (non-fatal): {exc}")
