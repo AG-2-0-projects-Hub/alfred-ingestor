@@ -165,12 +165,22 @@ def get_property_for_scrape_retry(property_id: str) -> dict | None:
     return result.data if result else None
 
 
-def update_airbnb_url(property_id: str, airbnb_url: str) -> None:
+def set_ingest_run_id(property_id: str, run_id: str) -> None:
+    """Give a home a run id without starting a run (status stays as it is)."""
+    get_client().table("properties").update(
+        {"ingest_run_id": run_id, "updated_at": _now()}
+    ).eq("id", property_id).execute()
+
+
+def update_airbnb_url(
+    property_id: str, airbnb_url: str, drop_scraped_text: bool = False
+) -> None:
     """Host-triggered fix for a link the give-up state flagged as unreadable."""
     client = get_client()
-    client.table("properties").update(
-        {"airbnb_url": airbnb_url, "updated_at": _now()}
-    ).eq("id", property_id).execute()
+    patch = {"airbnb_url": airbnb_url, "updated_at": _now()}
+    if drop_scraped_text:
+        patch["scraped_markdown"] = None
+    client.table("properties").update(patch).eq("id", property_id).execute()
 
 
 def append_ingested_markdown(property_id: str, new_markdown: str) -> None:
