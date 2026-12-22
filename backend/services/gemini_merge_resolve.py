@@ -1485,6 +1485,26 @@ async def _run_freeform_merge(
     return await _ground_freeform_output(result, source_text)
 
 
+def with_host_told(ingested_markdown: str, host_told: list[dict]) -> str:
+    """The host's own words as the last, winning part of the ingested data. Carrying
+    the rule here (not in the prompts) leaves homes with nothing told unchanged."""
+    if not host_told:
+        return ingested_markdown
+    told = "\n".join(f"{i}. {entry['text']}" for i, entry in enumerate(host_told, 1))
+    return f"""{ingested_markdown}
+
+<!-- source: TOLD BY THE HOST -->
+The host told the assistant the statements below directly, oldest first. They are the most
+trustworthy source: include every one of them in the JSON. Where a statement disagrees with any
+other source (listing, files, messages, photos), the statement is the current fact: use only its
+value, leave the outdated value out, and do NOT flag that point as a conflict, because the host has
+already settled it. If two statements disagree, the later one wins and the earlier value is
+outdated too: leave it out.
+
+{told}
+"""
+
+
 async def run_merger(
     scraped_markdown: str,
     ingested_markdown: str,

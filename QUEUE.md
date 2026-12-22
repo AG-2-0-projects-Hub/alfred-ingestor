@@ -31,6 +31,11 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       Founder's fix: keep the hand-added facts in their own store, and when the host re-trains, ask: keep what you
       told Sebastian, or start from scratch. Keep = re-apply them after the merge. Lives on the re-train screen
       (R8's look). FIX_VERIFY.
+      **2026-12-22: proven real (the old Wi-Fi password came back, answers were asked again), backend fix built:**
+      everything told or answered from now on is kept in `properties.host_told` and wins in every training. No
+      recovery of older facts and no notice for old homes (founder: one active beta tester, keep it simple). PROD
+      needs `migrations/2026-12-22_property_host_told.sql` BEFORE the backend. No "start from scratch" button
+      (founder, 2026-12-22): deleting the home is the way to start over.
       touches: `backend/routers/ingest.py`, `backend/services/gemini_merge_resolve.py`, `frontend/lib/screens/edit_property_screen.dart`
 - [ ] 🟠 **Guest link: new share message, short link, host picks the message** (founder, 2026-12-21, from the phone
       check; one small step right after restyle round 2). (1) Message = option A, "asistente", never "concierge":

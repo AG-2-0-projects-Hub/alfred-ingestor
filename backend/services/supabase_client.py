@@ -1395,6 +1395,24 @@ def archive_conversation(conversation_id: str) -> None:
 
 # ── Knowledge injection ───────────────────────────────────────────────────────
 
+def get_host_told(property_id: str) -> list[dict]:
+    """What the host told Sebastian by hand, oldest first (properties.host_told)."""
+    result = (
+        get_client().table("properties").select("host_told")
+        .eq("id", property_id).maybe_single().execute()
+    )
+    return ((result.data if result else None) or {}).get("host_told") or []
+
+
+def append_host_told(property_id: str, texts: list[str]) -> None:
+    """Remember what the host said, so the next training keeps it. Atomic append."""
+    entries = [{"at": _now(), "text": t.strip()} for t in texts if t.strip()]
+    if entries:
+        get_client().rpc(
+            "append_host_told", {"p_property_id": property_id, "p_entries": entries}
+        ).execute()
+
+
 def update_master_json(property_id: str, master_json_dict: dict) -> None:
     """Overwrite master_json only — does not touch status or Conflict_status."""
     client = get_client()
@@ -1594,6 +1612,7 @@ def soft_delete_property(property_id: str, owner_id: str) -> str:
         "scraped_markdown": None,
         "file_fingerprints": None,
         "learned_knowledge": [],
+        "host_told": [],  # NOT NULL, like learned_knowledge
         "resolution_history": None,
         "resolution_history_json": None,
         "status": "deleted",

@@ -277,11 +277,20 @@ async def add_knowledge(req: AddKnowledgeRequest, authorization: str | None = He
     if not row:
         return JSONResponse(status_code=404, content={"detail": "Property not found."})
 
-    master_json = row.get("master_json") or {}
-
-    # Run Gemini Knowledge Injector
-    result = await gemini_merge_resolve.run_knowledge_injection(master_json, knowledge_text)
-    updated_json = result.get("master_json", master_json)
+    # Run Gemini Knowledge Injector. The injection takes seconds: if a training or another
+    # note changed the knowledge meanwhile, redo it on the new one instead of overwriting it.
+    remembered = False
+    for _ in range(3):
+        master_json = row.get("master_json") or {}
+        result = await gemini_merge_resolve.run_knowledge_injection(master_json, knowledge_text)
+        updated_json = result.get("master_json", master_json)
+        if not remembered:  # kept for every later training, which rebuilds master_json
+            await asyncio.to_thread(
+                supabase_client.append_host_told, req.property_id, [knowledge_text])
+            remembered = True
+        row = await asyncio.to_thread(supabase_client.get_property_for_merge, req.property_id) or row
+        if (row.get("master_json") or {}) == master_json:
+            break
 
     # Persist
     await asyncio.to_thread(supabase_client.update_master_json, req.property_id, updated_json)
