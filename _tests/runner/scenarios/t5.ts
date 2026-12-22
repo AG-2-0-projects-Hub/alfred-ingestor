@@ -1,5 +1,5 @@
 import { chromium, type Locator, type Page } from 'playwright';
-import { stagingUrlWithBypass } from '../lib/env.ts';
+import { env, stagingUrlWithBypass } from '../lib/env.ts';
 import { hydratePage, loginAs, qaHost, recorder, screenText, semantics, VP } from '../lib/playwright-helpers.ts';
 import { GOLD, family, near, samplePoints, strongest } from '../lib/pixels.ts';
 import type { ScenarioResult } from '../run.ts';
@@ -20,7 +20,7 @@ import type { ScenarioResult } from '../run.ts';
 // The conversation's flags are set the way the backend sets them (REST, as the host). Throwaway
 // guest QA-T5-… on the QA property, archived afterwards.
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 
 export async function runT5(): Promise<ScenarioResult> {
   const start = Date.now();

@@ -71,6 +71,8 @@ class Step0Tip extends StatelessWidget {
         blurSigma: AppTheme.glassBlurSigmaHeavy,
         tint: palette.glassTintHeavy,
         border: Colors.transparent,
+        // The shadow is a box and would show as a strip beside the pointer.
+        shadow: const [],
         clipper: WalkthroughPointerClipper(
           radius: 14,
           side: WalkthroughPointerSide.top,

@@ -25,7 +25,7 @@ import type { ScenarioResult } from '../run.ts';
 // by other scenarios (B12, B13). State is captured before the test and
 // restored in `finally` no matter the outcome.
 
-const QA_PROPERTY_ID = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f';
+const QA_PROPERTY_ID = env.testPropertyId;
 
 
 type PropertySnapshot = {

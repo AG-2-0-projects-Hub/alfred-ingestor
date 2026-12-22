@@ -24,7 +24,7 @@ import type { ScenarioResult } from '../run.ts';
 // are checked by hand with the founder's own phone/host account.
 
 const API = env.stagingBackend.replace(/\/$/, '');
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 const FOREIGN_BOOKING = 'bungalow-63x4ns'; // a booking of another host (never written)
 const NOTICE = /estancia ha terminado|stay has ended/i; // either language
 const NOTICE_ES = /estancia ha terminado/i; // the QA property is in Mexico

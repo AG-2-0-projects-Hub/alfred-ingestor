@@ -17,7 +17,7 @@ import type { ScenarioResult } from '../run.ts';
 //     outlined (R7), and "Open the chat" stays.
 // Throwaway guests QA-T4-… on the QA property, archived afterwards.
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 const PROP_NAME = 'Beautiful House with Cascade Pool';
 
 export async function runT4(): Promise<ScenarioResult> {

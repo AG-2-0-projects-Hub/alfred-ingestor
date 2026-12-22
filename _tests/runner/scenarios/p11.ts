@@ -23,7 +23,7 @@ import type { ScenarioResult } from '../run.ts';
 // "real other host" meaning).
 
 const API = env.stagingBackend.replace(/\/$/, '');
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 const FOREIGN_BOOKING = 'bungalow-63x4ns';
 const SHOTS = process.env.P11_SHOTS_DIR; // debug only
 

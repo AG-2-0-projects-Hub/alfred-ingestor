@@ -16,7 +16,7 @@ import type { ScenarioResult } from '../run.ts';
 // Not a real keyboard: a real phone is still the founder's check.
 // T6_THEME=dark runs it in dark; SHOTS_DIR=… also writes the screenshots there.
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 const PROP_NAME = 'Beautiful House with Cascade Pool';
 const PHONE = { width: 390, height: 844 };
 const DESK = { width: 1280, height: 800 };

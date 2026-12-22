@@ -18,7 +18,7 @@ import type { ScenarioResult } from '../run.ts';
 //   3. live: a real guest writes, Alfred answers over realtime: the pill goes purple with the dots,
 //      then back to its stay colour. Throwaway guest QA-T2-… on the QA property, archived after.
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 const P = (n: number) => `00000000-0000-4000-8000-0000000000d${n}`;
 const stay = { check_in: at(-1), check_out: at(2), stay_timezone: 'UTC' };
 

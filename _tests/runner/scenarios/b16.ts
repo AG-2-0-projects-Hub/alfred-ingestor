@@ -28,7 +28,7 @@ import type { ScenarioResult } from '../run.ts';
 // deterministic live scrape) -- this isolates exactly the frontend logic
 // that changed. Runs against the isolated QA property only.
 
-const PROPERTY_ID = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f';
+const PROPERTY_ID = env.testPropertyId;
 const ORIGINAL = { status: 'Trained', scrape_retry: {} as Record<string, unknown> };
 const NEEDS_ATTENTION = {
   status: 'Trained',

@@ -1,4 +1,5 @@
 import { chromium, type BrowserContext, type Page, type Route } from 'playwright';
+import { env } from '../lib/env.ts';
 import { hydratePage, loginAs, qaHost, recorder, screenText, sees, semantics, tapFirstCardBody } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -27,7 +28,7 @@ import type { ScenarioResult } from '../run.ts';
 // (The developer account in 6 is the QA host with is_dev switched on in the browser's copy of its
 // profile; nothing is saved.)
 
-const QA_PROPERTY_ID = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f';
+const QA_PROPERTY_ID = env.testPropertyId;
 
 const LEARNED = [
   { category: 'amenities', problem_summary: 'Where are the extra towels?', solution_summary: 'In the hall closet, second shelf.', reviewed: false, resolved_at: '2026-12-08T10:00:00Z' },

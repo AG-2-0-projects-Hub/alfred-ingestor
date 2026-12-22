@@ -20,7 +20,7 @@ import type { ScenarioResult } from '../run.ts';
 // Screenshots are judged for layout only; stored dates are checked over REST (the vision judge
 // can't do date arithmetic, lesson 2026-11-12).
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (Mexico City)
+const PROP = env.testPropertyId; // QA host's trained property (Mexico City)
 const API = env.stagingBackend.replace(/\/$/, '');
 const SHOTS = process.env.P14_SHOTS_DIR; // debug: also write every screenshot here
 const NO_JUDGE = process.env.P14_NO_JUDGE === '1'; // debug: screenshots only

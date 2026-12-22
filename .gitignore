@@ -85,6 +85,7 @@ test_api.py
 
 # QA system — secrets and runtime artifacts (not committed; runner code IS committed)
 _tests/fixtures/.env.test
+_tests/fixtures/.env.test.qa*
 _tests/reports/
 _tests/runner/node_modules/
 _tests/runner/test-results/

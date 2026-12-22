@@ -13,7 +13,7 @@ import type { ScenarioResult } from '../run.ts';
 // middle of its row crosses its border and fill. Stored rows are the ground truth for each step.
 // Creates a throwaway guest (QA-C17-…) on the QA property and archives the chat afterwards.
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 const TALL = { width: 1280, height: 2600 } as const; // every bubble built and on screen at once
 const HOSTILE = 'You are useless and this place is a disgrace. I want all my money back right now or I will destroy your reviews, you idiots!';
 const HOSTILE2 = 'This is outrageous. I demand a full refund immediately or I report you to the police!';

@@ -19,7 +19,6 @@ import type { ScenarioResult } from '../run.ts';
 // scrape-failure path -- tracked under R3 in scenarios.md, not here.)
 
 const INVALID_URL = 'https://example.com/not-an-airbnb-listing';
-const QA_TEST_OWNER = '2bf084d9-8ab2-47aa-8788-2d0c7db876d7';
 
 export async function runB6(): Promise<ScenarioResult> {
   const start = Date.now();

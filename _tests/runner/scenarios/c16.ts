@@ -12,7 +12,7 @@ import type { ScenarioResult } from '../run.ts';
 // Creates throwaway guests (QA-C16-…) on the QA property, archives their chats afterwards.
 // The properties change writes the property's own name back unchanged.
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 const LIVE_MS = 5_000;
 
 type Hit = { table: string; type: string; row: Record<string, unknown> };

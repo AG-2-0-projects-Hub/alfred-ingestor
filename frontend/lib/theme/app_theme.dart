@@ -541,12 +541,14 @@ final AppPalette _daylightPalette = AppPalette(
   auroraSky: _a(_deepAmethyst, 0.26),
   auroraLavender: _a(_amethyst, 0.42),
   auroraPeach: _a(_deepAmethyst, 0.24),
-  // Outer only: a normal shadow shows through the see-through glass.
+  // Outer only: a normal shadow shows through the see-through glass. No offset:
+  // an outer shadow is empty inside its own shape, so moving it down leaves a
+  // bare strip under the card that looks like a second, shifted card.
   cardShadow: [
     BoxShadow(
       color: _a(_deepAmethyst, 0.18),
       blurRadius: 30,
-      offset: const Offset(0, 6),
+      offset: Offset.zero,
       blurStyle: BlurStyle.outer,
     ),
   ],
@@ -554,7 +556,7 @@ final AppPalette _daylightPalette = AppPalette(
     BoxShadow(
       color: _a(_deepAmethyst, 0.30),
       blurRadius: 24,
-      offset: const Offset(0, 8),
+      offset: Offset.zero,
       blurStyle: BlurStyle.outer,
     ),
   ],
@@ -621,12 +623,12 @@ final AppPalette _midnightPalette = AppPalette(
   auroraSky: _a(_amethyst, 0.0),
   auroraLavender: _a(_deepAmethyst, 0.20),
   auroraPeach: _a(_gold, 0.14),
-  // Outer only: a normal shadow floods the inside of see-through glass.
+  // Outer only, no offset: see the light palette.
   cardShadow: [
     BoxShadow(
       color: Colors.black.withValues(alpha: 0.40),
       blurRadius: 30,
-      offset: const Offset(0, 6),
+      offset: Offset.zero,
       blurStyle: BlurStyle.outer,
     ),
   ],
@@ -634,13 +636,13 @@ final AppPalette _midnightPalette = AppPalette(
     BoxShadow(
       color: Colors.black.withValues(alpha: 0.45),
       blurRadius: 24,
-      offset: const Offset(0, 8),
+      offset: Offset.zero,
       blurStyle: BlurStyle.outer,
     ),
     BoxShadow(
       color: Colors.black.withValues(alpha: 0.30),
       blurRadius: 8,
-      offset: const Offset(0, 4),
+      offset: Offset.zero,
       blurStyle: BlurStyle.outer,
     ),
   ],

@@ -20,7 +20,7 @@ import type { ScenarioResult } from '../run.ts';
 // Set G8_API_ONLY=1 to skip the last step (it needs the deployed Cloud Tasks callback, see G7).
 
 const API = env.stagingBackend.replace(/\/$/, '');
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (Mexico, 15:00 / 11:00)
+const PROP = env.testPropertyId; // QA host's trained property (Mexico, 15:00 / 11:00)
 const FOREIGN_PROP = 'c4ae19af-0a61-43ce-b5f5-3a9dec915e6b'; // another host's property
 const FOREIGN_BOOKING = 'bungalow-63x4ns'; // another host's booking (never written)
 const NOTICE = /estancia ha terminado|stay has ended/i;

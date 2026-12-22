@@ -1,5 +1,5 @@
 import { chromium, type BrowserContext, type Page } from 'playwright';
-import { stagingUrlWithBypass } from '../lib/env.ts';
+import { env, stagingUrlWithBypass } from '../lib/env.ts';
 import { hydratePage, loginAs, qaHost, recorder, screenText, semantics, sees, VP } from '../lib/playwright-helpers.ts';
 import { pixels, type Box } from '../lib/pixels.ts';
 import type { ScenarioResult } from '../run.ts';
@@ -19,7 +19,7 @@ import type { ScenarioResult } from '../run.ts';
 // The background's random spots are covered by T1 / T2 (muted text >= 4.5 on every load).
 // Throwaway guest QA-B19-… on the QA property (staging), resolved + archived at the end.
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const HOST_WORDS = 'I will check and come back to you';
 

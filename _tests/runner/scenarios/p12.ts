@@ -19,7 +19,7 @@ import type { ScenarioResult } from '../run.ts';
 // Drives the isolated QA property; its status/master_json are snapshotted and restored.
 
 const API = env.stagingBackend.replace(/\/$/, '');
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f';
+const PROP = env.testPropertyId;
 const SHOTS = process.env.P12_SHOTS_DIR; // debug only
 
 // Fractions of the 1440x900 viewport, measured on real screenshots.

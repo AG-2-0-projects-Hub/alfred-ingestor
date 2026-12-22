@@ -46,6 +46,8 @@ export const env = {
   supabaseAnonKey: required('SUPABASE_ANON_KEY'),
   testHostEmail: required('TEST_HOST_EMAIL'),
   testHostPassword: required('TEST_HOST_PASSWORD'),
+  // Each QA host owns its own copy of the trained home, so step sessions can test in parallel.
+  testPropertyId: required('TEST_PROPERTY_ID'),
   geminiApiKey: required('GEMINI_API_TEST_KEY'),
   openrouterApiKey: required('OPENROUTER_API_KEY'),
   vercelBypassToken: optional('VERCEL_BYPASS_TOKEN'),

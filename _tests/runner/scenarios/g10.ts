@@ -16,7 +16,7 @@ import type { ScenarioResult } from '../run.ts';
 // THEME=light for Daylight; SHOTS_DIR=… also writes the screenshots to disk.
 
 const API = env.stagingBackend.replace(/\/$/, '');
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property
+const PROP = env.testPropertyId; // QA host's trained property
 const SUGGESTED = 'Casa Prueba Azul';
 const CHANGED = 'Casa Cabaña QA';
 const CODE = 'casa-cabana-qa';

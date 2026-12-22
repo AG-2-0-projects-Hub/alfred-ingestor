@@ -15,7 +15,7 @@ import type { ScenarioResult } from '../run.ts';
 // Ground truth is the guests row read back over REST (exact UTC instants, zone, provisional end), not the
 // pixels. Needs a backend that has the stay-defaults / stay endpoints (local or deployed staging).
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (Mexico City, 15:00 / 11:00)
+const PROP = env.testPropertyId; // QA host's trained property (Mexico City, 15:00 / 11:00)
 const API = env.stagingBackend.replace(/\/$/, '');
 const MX_OFFSET_H = 6; // Mexico City is UTC-6 all year since 2022
 

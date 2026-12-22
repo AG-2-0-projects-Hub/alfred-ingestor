@@ -1,5 +1,5 @@
 import { chromium, type Browser, type Page, type Route } from 'playwright';
-import { stagingUrlWithBypass } from '../lib/env.ts';
+import { env, stagingUrlWithBypass } from '../lib/env.ts';
 import { qaHost, recorder, screenText, sees, semantics } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -11,7 +11,7 @@ import type { ScenarioResult } from '../run.ts';
 //   - at hand-over the host is "alerted"; "speaking with your host" only once the host writes.
 // Creates one throwaway guest (QA-C13) on the QA property and archives its chat afterwards.
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 const SIZE = { width: 400, height: 860 };
 
 const down = (r: Route) =>
