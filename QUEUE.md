@@ -14,10 +14,20 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
+- [ ] 🟡 **Add a home: files can land in the wrong home's folder after a refused link** (found 2026-12-22, by reading
+      the code). `/api/ingest` moves the uploaded files into the same-name home before the insert that can fail
+      (link already used by another of the host's homes). If the host then also changes the nickname, those files
+      stay in the first home's folder and its next training would read them. Rare: needs an existing home's name
+      and a third home's link together. Likely fix: save the row first, move the files after; check what happens
+      when the move then fails.
+      touches: `backend/routers/ingest.py`
+
 - [ ] 🔴 **Re-training wipes what the host told Sebastian by hand** (found by restyle R4, 2026-12-21; first fix after
       the restyle, founder). `/ingest/add-knowledge` (`routers/ingest.py:236-278`) writes only into `master_json`, and a
       re-train rebuilds `master_json` from listing + files + photos only (`run_merge_and_save`), so hand-added facts
       are likely lost (read in code, not yet run: prove it first with a real re-train on a staging test home).
+      Same path from "Fix link" / "Change link" on a trained home (`run_retry_scrape` re-merges), and since `d699caa`
+      also on older homes, which used to be refused: must be in before the merge to prod.
       Founder's fix: keep the hand-added facts in their own store, and when the host re-trains, ask: keep what you
       told Sebastian, or start from scratch. Keep = re-apply them after the merge. Lives on the re-train screen
       (R8's look). FIX_VERIFY.

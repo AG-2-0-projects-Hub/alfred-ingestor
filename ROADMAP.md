@@ -14,8 +14,16 @@
 **Kleinunternehmer from 2027-01-01** and charge officially; the **10 beta hosts onboarded by
 2027-01-07** at the latest (ideally before New Year).
 **Capacity:** founder 2-5 h/day (reviews, decisions, manual checks); Claude Code does the build.
-Lighter days 24-26 Dec and 1 Jan. Visual Gantt: the private "Launch Gantt" artifact (generated
-from this section, `_Context/Launch_Gantt.html`).
+Lighter days 24-26 Dec and 1 Jan. Visual Gantt: the private "Launch Gantt" artifact, edited
+online (the local `_Context/Launch_Gantt.html` is an older copy: never republish from it).
+
+**Order over dates (founder, 2026-12-22):** the order below is the plan; the dates in the tables are a rough guide.
+Order agreed 2026-12-22: (1) restyle round 3 + feedback fixes, founder check (C1) · (2) re-training keeps what the
+host told Sebastian · (3) dropped safety fact (A2) · (4) guest message + short link · (5) translation sweep +
+read-through (C2) · (6) full tests, one prod merge (D1, D3) · (7) legal texts + beta agreement (B4, B5, D2) ·
+(8) security (B6) · (9) error + outage
+alerts to the founder's e-mail (B7) · (10) cost measurement, then spend cap (A6, A8) · (11) host support + emails (C10, C5) ·
+(12) onboard the beta hosts (D5). **Moved to January, after the beta starts (founder, 2026-12-22): C3 and C8.**
 
 **Launch stages (founder decision 2026-12-03):**
 1. **Pre-beta:** 2 hosts. The first is already testing; the founder's sister onboards by ~10 Dec.
@@ -74,7 +82,7 @@ brand token layer go first so the slices are mechanical.
 | B4 | Legal drafts: ToS, privacy policy (GDPR + LFPDPPP), Aviso blanks, Impressum, AI disclaimer, sub-processor list, versioned consent at signup | Claude drafts, you fill facts | 8-14 Dec | ● |
 | B5 | Legal without a lawyer (no budget yet, decided 2026-12-03): German texts (Impressum, Datenschutzerklärung) from a legal-text service, e.g. IT-Recht Kanzlei from €5.90/month (shop-oriented: check SaaS coverage before buying) or eRecht24's free Impressum generator; Claude drafts the rest + a one-page **beta tester agreement** (free until a set date, no warranty, data use, founder price after). Lawyer review moves to before Gamma / paid launch | Claude + you | 10-14 Dec | ● |
 | B6 | Security: 4 key rotations, 2FA on every vendor, backup restore test, prod Supabase advisors, `security-review` | Claude + you | 10-15 Dec | ● |
-| B7 | Autopilot v1: Sentry + UptimeRobot alerts to your phone (Telegram), prod health check | Claude | 11-13 Dec | ● |
+| B7 | Autopilot v1: error + outage alerts to **your e-mail** (founder, 2026-12-22; was phone/Telegram), prod health check. Keep the channel a setting, so it can later go to Telegram, the phone or the always-on orchestrator (January project). After security (B6), before the beta hosts | Claude | 11-13 Dec | ● |
 | B8 | Accept DPAs in vendor dashboards (Google, Supabase, Vercel, SendGrid, Meta) | You | 12-15 Dec | ● |
 | B9 | Beta success scorecard: you confirm the numbers above; Claude logs the events that measure them (property trained, guest link sent, first guest chat, escalations, weekly active hosts) | Claude, you confirm | 11-15 Dec | ● |
 
@@ -83,12 +91,12 @@ brand token layer go first so the slices are mechanical.
 |---|---|---|---|---|
 | C1 | Screen slices: i18n strings + restyle + PWA layout + audit fixes, one screen at a time, against `webapp-mockup.html` + `DESIGN.md` (Alfred mascot states: `landing/_preview/alfred-states.html`). **Status 2026-12-21:** rounds 1-2 on staging (`6d863bd` Properties/Profile/new link, `44b9654` Chats/property page/add-a-home); left: test accounts per step session, round 3 (R5 chat window, R9 sign-in/first run/guest chat), round 4 (R10 translation sweep) after the weekly credits renew | Claude, you check each | 14-28 Dec | ● |
 | C2 | Spanish (MX) translations of every string + rename the butler Alfred → Sebastian/Sebastián (final 2026-12-20; was James) (UI strings, backend prompts, guest welcome) and the brand → Larium + your read-through | Claude + you | 17-21 Dec | ● |
-| C3 | Troubleshooting agent + approve-then-deploy flow (per A5 decision) | Claude | 15-19 Dec | ● |
+| C3 | Troubleshooting agent + approve-then-deploy flow (per A5 decision) | Claude | January, after the beta starts (moved 2026-12-22; was 15-19 Dec) | |
 | C4 | Landing final: new name, domain, legal pages, self-hosted fonts, QA gate (Track 5 GATE) | Claude, you approve | 16-22 Dec | ● |
 | C5 | Email: domain SPF/DKIM/DMARC, sender switch; waitlist welcome + beta-invite + onboarding sequence (ES) | Claude drafts, you approve | 18-23 Dec | ● |
 | C6 | Cost view (admin) + unit-economics sheet + pricing proposal | Claude, you decide | 17-21 Dec | ● |
 | C7 | Kleinunternehmer: Gewerbeanmeldung + Fragebogen zur steuerlichen Erfassung (start date 1 Jan), with the founder's helper. Two questions for them: Kleinunternehmer rules when selling services to Mexican businesses, and the invoice wording | You + helper | 15-23 Dec | ● |
-| C8 | Billing set up (provider per D8, §19 UStG invoice note), switched on once pricing is set. **Mexican IVA:** foreign providers of digital services to recipients in Mexico must register with SAT and charge 16% IVA (Art. 18-D LIVA), so a merchant of record (Paddle / Lemon Squeezy) is the favoured path; confirm it covers Mexico | Claude + you | 21-23 Dec | |
+| C8 | Billing set up (provider per D8, §19 UStG invoice note), switched on once pricing is set. **Mexican IVA:** foreign providers of digital services to recipients in Mexico must register with SAT and charge 16% IVA (Art. 18-D LIVA), so a merchant of record (Paddle / Lemon Squeezy) is the favoured path; confirm it covers Mexico | Claude + you | January, after the beta starts (moved 2026-12-22; was 21-23 Dec) | |
 | C9 | Beta recruitment: the founder confirms 10 hosts from their own network; Claude keeps the internal list (`_Context/beta_testers.md`) | You | 8-22 Dec | ● |
 | C10 | Host support: Spanish FAQ, a support WhatsApp line, Spanish setup guide, 30-min onboarding call script. Sets the expectation that the founder is 7 h ahead of Mexico | Claude drafts, you approve | 18-23 Dec | ● |
 
