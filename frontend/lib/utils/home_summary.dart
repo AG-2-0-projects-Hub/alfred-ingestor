@@ -142,9 +142,11 @@ enum HomeNeed { conflict, failed, stopped, link, noGuestLink }
 /// The setup problem a home has, if any.
 HomeNeed? setupNeed(Map<String, dynamic> home) => switch (propertyPhase(home)) {
       PropertyPhase.conflict => HomeNeed.conflict,
-      PropertyPhase.error => HomeNeed.failed,
+      PropertyPhase.error => linkState(home) == LinkState.blocked
+          ? HomeNeed.link
+          : HomeNeed.failed,
       PropertyPhase.stopped || PropertyPhase.stalled => HomeNeed.stopped,
-      _ => scrapeLinkBroken(home) ? HomeNeed.link : null,
+      _ => linkState(home) == LinkState.degraded ? HomeNeed.link : null,
     };
 
 /// The bell's homes, one row each. [withLink]: ids of homes that already have a

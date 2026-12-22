@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/app_theme.dart';
+import '../utils/hold_text.dart';
 
 /// In-app beta feedback "chatbox". A host taps the feedback icon, picks an
 /// optional type, types anything, and it lands in the `feedback` table (with
@@ -139,7 +140,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
               autofocus: true,
               minLines: 3,
               maxLines: 6,
-              enabled: !_loading,
+              inputFormatters: [if (_loading) holdText],
               textInputAction: TextInputAction.newline,
               decoration: const InputDecoration(
                 hintText: 'What happened, or what would make this better?',

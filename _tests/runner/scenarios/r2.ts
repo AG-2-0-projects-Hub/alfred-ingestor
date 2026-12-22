@@ -74,7 +74,7 @@ export async function runR2(): Promise<ScenarioResult> {
       content: `localStorage.setItem('flutter.alfred_theme_mode', '"${opts.theme ?? 'dark'}"'); localStorage.setItem('flutter.post_training_walkthrough_seen', 'true'); localStorage.setItem('flutter.guest_link_walkthrough_seen', 'true');`,
     });
     await fakeDashboard(ctx, data);
-    // The chat window's Intervene switch writes the mode: swallow it, nothing reaches the database.
+    // The chat's "who answers" switch writes the mode: swallow it, nothing reaches the database.
     // The chat window's own one-row reads (by booking) get the booking's row, not the whole list.
     const oneRow = (r: import('playwright').Route, rows: unknown[]) =>
       r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(rows) });
@@ -261,11 +261,6 @@ export async function runR2(): Promise<ScenarioResult> {
       none.guests = [];
       none.conversations = [];
       const a = await open(none);
-      // With no homes the welcome sheet covers the app first.
-      if (await sees(a.p, 'Maybe later', 6_000)) {
-        await btn(a.p, 'Maybe later').first().click();
-        await settle(a.p);
-      }
       await openTab(a.p, 'chats');
       need('no homes: the words, no search box', (await sees(a.p, 'You have no homes yet', 5_000)) && (await search(a.p).count()) === 0);
       await shot(a.p, 'r2-phone-empty-no-homes');
@@ -355,10 +350,11 @@ export async function runR2(): Promise<ScenarioResult> {
       await settle(p, 1_800);
 
       // A typed reply survives the window being narrowed below 900 px and widened again.
-      const reply = p.getByRole('textbox', { name: /Reply to guest/ }).first();
+      const reply = p.getByRole('textbox').last(); // the reply box sits under the chat, after the search box
       await reply.click();
       // Type only once the field really has focus: on a busy machine the first keys were lost.
       await p.waitForFunction(() => ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName ?? ''), null, { timeout: 10_000 });
+      await p.waitForTimeout(400);
       await p.keyboard.type('Sí, a las 11 está perfecto', { delay: 15 });
       need('1440: the reply box takes typing', (await typedIn(p)));
       await p.setViewportSize({ width: 800, height: 900 });
@@ -424,16 +420,21 @@ export async function runR2(): Promise<ScenarioResult> {
       await ctx.close();
     }
 
-    // ── 1000 px: the pane next to a narrower list ──
-    {
-      const { ctx, p } = await open(chatsData(), { vp: { width: 1000, height: 800 } });
+    // ── Around 900-1024 px: under 1024 the chat takes the tab (back row), from 1024 it sits beside a
+    //    narrower list ──
+    for (const width of [1000, 1100]) {
+      const { ctx, p } = await open(chatsData(), { vp: { width, height: 800 } });
       await openTab(p, 'chats');
       await settle(p);
       await row(p, 'Daniel Ortega').click();
-      need('1000: the chat opens in the pane', await chatOpen(p));
-      const rb = await row(p, 'Daniel Ortega').boundingBox();
-      need('1000: the list is still beside it', !!rb && rb.x + rb.width < 700 && rb.width < 420, `${rb?.x}/${rb?.width}`);
-      await shot(p, 'r2-1000-chat-in-pane');
+      need(`${width}: the chat opens`, await chatOpen(p));
+      if (width < 1024) {
+        need(`${width}: the chat fills the tab, with a back row`, (await btn(p, /Back to chats/).count()) > 0 && (await chip(p, 'Active').count()) === 0);
+      } else {
+        const rb = await row(p, 'Daniel Ortega').boundingBox();
+        need(`${width}: the list is still beside it, narrower`, !!rb && rb.x + rb.width < 700 && rb.width < 340, `${rb?.x}/${rb?.width}`);
+      }
+      await shot(p, `r2-${width}-chat`);
       await ctx.close();
     }
 

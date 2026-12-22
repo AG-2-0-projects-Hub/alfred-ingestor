@@ -85,22 +85,22 @@ class ManualCopy extends StatelessWidget {
   }
 }
 
-/// The three ways a guest can reach Alfred, as one list of copy buttons: no raw
-/// URLs on screen. A row whose channel is not configured is left out. Used by
-/// both live-chat views (the new-link sheet draws its own rows).
+/// The ways a guest can reach Sebastian, as one list of copy buttons: no raw
+/// URLs on screen. A row whose channel is not configured is left out. In the
+/// live chat's side panel and in its ⋮ "Guest links" window (the new-link sheet
+/// draws its own rows).
 class GuestLinks extends StatefulWidget {
+  final String guestName;
   final String? webUrl;
   final String? whatsappUrl;
   final String? telegramUrl;
   const GuestLinks({
     super.key,
+    required this.guestName,
     this.webUrl,
     this.whatsappUrl,
     this.telegramUrl,
   });
-
-  static const line =
-      'Send your guest one of these. Sebastian answers on whichever they use.';
 
   @override
   State<GuestLinks> createState() => _GuestLinksState();
@@ -125,12 +125,12 @@ class _GuestLinksState extends State<GuestLinks> {
     }
   }
 
-  Widget _row(String title, String? url) {
-    if (url == null || url.isEmpty) return const SizedBox.shrink();
+  Widget _row(String title, String url) {
     final p = context.palette;
+    final l10n = AppLocalizations.of(context);
     final copied = _copied == title;
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -141,7 +141,7 @@ class _GuestLinksState extends State<GuestLinks> {
                   title,
                   style: GoogleFonts.manrope(
                       fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                      fontSize: 13.5,
                       color: p.textPrimary),
                 ),
               ),
@@ -149,7 +149,9 @@ class _GuestLinksState extends State<GuestLinks> {
               // names the row.
               Semantics(
                 button: true,
-                label: copied ? 'Copied $title' : 'Copy $title',
+                label: copied
+                    ? l10n.r7CopiedNamed(title)
+                    : l10n.r7CopyNamed(title),
                 onTap: () => _copy(title, url),
                 excludeSemantics: true,
                 child: OutlinedButton.icon(
@@ -160,14 +162,14 @@ class _GuestLinksState extends State<GuestLinks> {
                         : Icons.copy_rounded,
                     size: 15,
                   ),
-                  label: Text(copied ? 'Copied!' : 'Copy'),
+                  label: Text(copied ? l10n.r7Copied : l10n.r7Copy),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: copied ? p.success : p.primary,
                     side: BorderSide(color: copied ? p.success : p.border),
-                    minimumSize: const Size(88, 36),
+                    minimumSize: const Size(96, 40),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     textStyle: GoogleFonts.manrope(
-                        fontWeight: FontWeight.w600, fontSize: 12),
+                        fontWeight: FontWeight.w700, fontSize: 12.5),
                   ),
                 ),
               ),
@@ -181,32 +183,52 @@ class _GuestLinksState extends State<GuestLinks> {
 
   @override
   Widget build(BuildContext context) {
-    final w = widget;
-    final any = [w.webUrl, w.whatsappUrl, w.telegramUrl]
-        .any((u) => u != null && u.isNotEmpty);
-    if (!any) return const SizedBox.shrink();
     final p = context.palette;
+    final l10n = AppLocalizations.of(context);
+    // WhatsApp first: the primary channel for the MX/LATAM beta. Its link
+    // carries a prefilled message holding the booking id, so the guest must
+    // send it as-is (routers/whatsapp.py parses it back out).
+    final rows = [
+      ('WhatsApp', widget.whatsappUrl),
+      ('Telegram', widget.telegramUrl),
+      (l10n.r7WebChat, widget.webUrl),
+    ].where((r) => r.$2 != null && r.$2!.isNotEmpty).toList();
+    if (rows.isEmpty) return const SizedBox.shrink();
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Guest Links',
+          widget.guestName.isEmpty
+              ? l10n.r5GuestLinks
+              : l10n.r5LinksFor(widget.guestName),
           style: GoogleFonts.manrope(
-              fontWeight: FontWeight.w700, fontSize: 13, color: p.textPrimary),
+              fontWeight: FontWeight.w700,
+              fontSize: 12.5,
+              color: p.textSecondary),
         ),
         const SizedBox(height: 4),
         Text(
-          GuestLinks.line,
+          widget.guestName.isEmpty
+              ? l10n.r7AnswersNoName
+              : l10n.r7Answers(widget.guestName),
           style: GoogleFonts.manrope(
-              fontSize: 11, height: 1.4, color: p.textSecondary),
+              fontSize: 11.5, height: 1.4, color: p.textSecondary),
         ),
-        _row('Guest chat web link', w.webUrl),
-        // WhatsApp before Telegram: it is the primary channel for the MX/LATAM
-        // beta, so it is the link a host should reach for by default. The link
-        // carries a prefilled message holding the booking id, so the guest must
-        // send it as-is (routers/whatsapp.py parses it back out).
-        _row('WhatsApp', w.whatsappUrl),
-        _row('Telegram', w.telegramUrl),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: p.border),
+          ),
+          child: Column(
+            children: [
+              for (final (i, r) in rows.indexed) ...[
+                if (i > 0) const Divider(height: 1),
+                _row(r.$1, r.$2!),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }

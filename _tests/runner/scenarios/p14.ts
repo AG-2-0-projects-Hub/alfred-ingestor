@@ -8,14 +8,14 @@ import type { ScenarioResult } from '../run.ts';
 // P14 — live-chat-layout-01
 // Layer 2 (Playwright UI + REST ground truth). The 2026-12-04 Live Chat layout fix:
 //   1. the reply box sits UNDER the conversation (never in the side panel), so it is visible in
-//      Intervene at desktop (1440 px) AND phone (400 px) width, on the /chat-live page and the popup
+//      every mode (R5) at desktop (1440 px) AND phone (400 px) width, on the /chat-live page and the popup
 //   2. the guest's stay is a few quiet words after the property name in the header (B3c, 2026-12-09:
 //      "10–12 Dec" / "Dates not set" amber / "Stay ended" red); tapping them opens a small dialog;
 //      a save updates the header
-//   3. /chat-live on a phone: conversation full width (no 320 px side panel), links behind the link icon
+//   3. /chat-live on a phone: conversation full width (no side panel), links under ⋮ > Guest links
 //   4. the date fields open ONE range calendar (check-in -> check-out, days between highlighted)
-// Every mode is screenshotted at both widths: autopilot, intervene, escalated (intervene + Resolve),
-// needs attention (autopilot + unresolved banner), stay not set, stay ended.
+// Every mode is screenshotted at both widths: Sebastian answers, I answer, escalated (I answer + Resolve),
+// needs attention (Sebastian answers + open issue), stay not set, stay ended.
 // Buttons are found through Flutter's semantics tree (enabled per page load), not pixel guesses.
 // Screenshots are judged for layout only; stored dates are checked over REST (the vision judge
 // can't do date arithmetic, lesson 2026-11-12).
@@ -190,31 +190,33 @@ export async function runP14(): Promise<ScenarioResult> {
     };
 
     // ── A. /chat-live: every mode, desktop then phone (the mode toggle is clicked, like a host) ──
-    const header = 'The top shows the guest name and, on the line under it, the property name "Beautiful House with Cascade Pool" followed by the stay dates as a short day range and month, for example "12–14 Dec" (only the format matters: any day numbers and month are correct; what must NOT appear is a long slug-style booking id such as "beautiful-house-with-cascade-p-1ygizn6qz7") for the guest';
+    // No example booking id here: the judge reads a quoted one back as if it were on the screen.
+    const header = 'The top bar shows the guest name and, on the small line under it, the property name "Beautiful House with Cascade Pool", a dot, the stay dates and a small calendar icon. Any day range is correct, with or without a year. The guest name is';
     const matrix = async (w: 'desk' | 'phone') => {
       const layout = w === 'desk'
-        ? 'The conversation is on the left and a right-hand panel holds a "Guest Links" section and a "Mode" toggle.'
-        : 'Phone-width screen: the conversation fills the full width (messages are normal readable lines, NOT squeezed into a narrow column one letter per line); a link icon sits in the top bar; there is NO side panel.';
-      const reply = `A rounded text box with the placeholder "Reply to guest…" and a round gold send button is fully visible at the BOTTOM of the conversation${w === 'desk' ? ' (left column, not in the right panel)' : ''}.`;
+        ? 'A dot between the property name and the dates in the header is correct. The conversation is on the left and a right-hand panel holds a "Who answers" switch ("Sebastian answers" / "I answer"), the guest\'s links and a "Stay" box that repeats the property and dates (that box is not part of the header).'
+        : 'Phone-width screen: the conversation fills the full width (messages are normal readable lines, NOT squeezed into a narrow column one letter per line); the "Sebastian answers" / "I answer" switch is under the header; a three-dot menu is in the header; there is NO side panel.';
+      const box = (placeholder: string) => `A rounded text box with the placeholder "${placeholder}" and a round gold send button is fully visible at the BOTTOM of the conversation${w === 'desk' ? ' (left column, not in the right panel)' : ''}.`;
+      const reply = box('Reply to …');
 
       await setMode(SET, 'autopilot');
       await live(SET);
       await judge(page, `${w}-autopilot`,
-        `${header} "QA-P14-set"; after the property name, a dot and quiet muted dates like "10–12 Dec" (not yellow, not red; no calendar icon, no arrow, no "Chat closes", no "Edit" link). ${layout} In the Mode toggle the "Autopilot" half is the selected one (white background, purple text). There is NO "Reply to guest" text box anywhere.`);
+        `${header} "QA-P14-set". The dates look the same as the property name, which is correct (they are only wrong if yellow or red). A small calendar icon after them is correct; there is no arrow and no "Chat closes" text. ${layout} In the switch the "Sebastian answers" half is the selected one. ${box('Write to take over the chat')}`);
 
-      await tap(page, 'Intervene');
-      need(`${w}: Intervene click stored (DB)`, await modeIs(SET, 'intervene'));
-      await judge(page, `${w}-intervene`, `${header} "QA-P14-set". ${layout} "Intervene" is the active mode. ${reply}`);
+      await tap(page, 'I answer');
+      need(`${w}: "I answer" click stored (DB)`, await modeIs(SET, 'intervene'));
+      await judge(page, `${w}-intervene`, `${header} "QA-P14-set". ${layout} "I answer" is the selected half of the switch. ${reply}`);
 
       await setMode(ESC, 'intervene');
       await live(ESC);
       await judge(page, `${w}-escalated`,
-        `${header} "QA-P14-esc". The conversation shows a red-outlined guest message about a fire and a red EMERGENCY reply. "Intervene" is the active mode. Under the Mode toggle (or above the conversation on a narrow screen) is a red-tinted box titled "Open issue" with one plain sentence (no code words, no underscores) and an outlined "Mark as Resolved" button. There is no "Step in and reply". ${reply}`);
+        `${header} "QA-P14-esc". The conversation shows a red-outlined guest message about a fire and a red EMERGENCY reply. "I answer" is the selected half of the switch. There is a red-tinted box titled "Open issue" (under the switch in the side panel, or one row under the header on a narrow screen) with one plain sentence (no code words, no underscores) and an outlined "Resolve" button. ${reply}`);
 
-      await tap(page, 'Autopilot');
-      need(`${w}: Autopilot click stored (DB)`, await modeIs(ESC, 'autopilot'));
+      await tap(page, 'Sebastian answers');
+      need(`${w}: "Sebastian answers" click stored (DB)`, await modeIs(ESC, 'autopilot'));
       await judge(page, `${w}-needs-attention`,
-        `${header} "QA-P14-esc". "Autopilot" is the active mode and a tinted box titled "Open issue" with one plain sentence and a gold "Mark as Resolved" button is visible (no "Step in and reply"). There is NO "Reply to guest" text box.`);
+        `${header} "QA-P14-esc". "Sebastian answers" is the selected half of the switch and a tinted box titled "Open issue" with one plain sentence and an outlined "Resolve" button is visible. ${box('Write to take over the chat')}`);
 
       await live(PROV);
       await judge(page, `${w}-not-set`,
@@ -230,14 +232,16 @@ export async function runP14(): Promise<ScenarioResult> {
     await setMode(SET, 'intervene');
     await live(SET);
     await judge(page, 'phone-ended',
-      'Phone-width live chat: under the guest name, after the property name and a dot, the RED words "Stay ended" (the property name may be cut with "…", but nothing overlaps). A "Reply to guest…" text box is fully visible at the bottom.');
-    await tap(page, 'Guest links');
+      'Phone-width live chat: under the guest name, after the property name and a dot, the RED words "Stay ended" (the property name may be cut with "…", but nothing overlaps). A "Reply to …" text box is fully visible at the bottom.');
+    await tap(page, 'More');
+    await page.getByRole('menuitem', { name: 'Guest links' }).first().click();
+    await page.waitForTimeout(1_200);
     await judge(page, 'phone-links-sheet',
-      'A bottom sheet over a phone-width screen showing a "Guest Links" heading and a "Guest chat web link" row with a "Copy" button (WhatsApp and Telegram rows appear only when those channels are set up, so they may be absent; no raw web addresses shown).');
+      'A window over a phone-width screen titled "Guest links", with a heading ending in "links" and a "Web chat" row with a "Copy" button (WhatsApp and Telegram rows appear only when those channels are set up, so they may be absent; no raw web addresses shown).');
     await page.setViewportSize(VP);
     await live(SET);
     await judge(page, 'desk-ended',
-      'A live chat screen: under the guest name, after the property name and a dot, the RED words "Stay ended". "Intervene" mode is active and a "Reply to guest…" text box is fully visible at the bottom of the left conversation column.');
+      'A live chat screen: under the guest name, after the property name and a dot, the RED words "Stay ended". "I answer" is selected in the switch and a "Reply to …" text box is fully visible at the bottom of the left conversation column.');
 
     // ── B. Stay dates in the header -> dialog -> range calendar -> Done -> Save -> header updates ──
     // Stay = next month 10 -> 12, so the calendar opens on next month (always in the future).
@@ -284,14 +288,14 @@ export async function runP14(): Promise<ScenarioResult> {
     await tap(page, 'Open the chat');
     await page.waitForTimeout(3_000);
     await semantics(page);
-    await tap(page, 'Intervene');
-    need('popup: Intervene click stored (DB)', await modeIs(pop.booking_id, 'intervene'));
+    await tap(page, 'I answer');
+    need('popup: "I answer" click stored (DB)', await modeIs(pop.booking_id, 'intervene'));
     await judge(page, 'popup-desk-intervene',
-      'A large live-chat dialog: header with the guest name "QA-P14-popup" and, under it, the property name, a dot and the dates (like "14–16 Dec", no arrow, no calendar icon). The conversation is on the left with a "Reply to guest…" text box and send button fully visible at the bottom of the LEFT column; a right panel with "Guest Links" and the Mode toggle with "Intervene" active.');
+      'A large live-chat dialog: header with the guest name "QA-P14-popup" and, under it, the property name, a dot and the dates (like "14–16 Dec", no arrow; a small calendar icon is correct). The conversation is on the left with a "Reply to …" text box and send button fully visible at the bottom of the LEFT column; a right panel with the "Sebastian answers" / "I answer" switch ("I answer" selected) and the guest\'s links.');
     await page.setViewportSize(PHONE);
     await page.waitForTimeout(2_000);
     await judge(page, 'popup-phone-intervene',
-      'A phone-width live-chat dialog: header with guest "QA-P14-popup" and a dates line; the Mode toggle with "Intervene" active; the conversation full width; a "Reply to guest…" text box with a send button fully visible at the bottom.');
+      'A phone-width full-screen chat: header with guest "QA-P14-popup" and a dates line; the switch with "I answer" selected; the conversation full width; a "Reply to …" text box with a send button fully visible at the bottom.');
     await ctx.close();
 
     status = 'pass';

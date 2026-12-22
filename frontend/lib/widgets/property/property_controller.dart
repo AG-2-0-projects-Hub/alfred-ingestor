@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../l10n/app_localizations.dart';
+import '../../utils/property_phase.dart';
 import '../../utils/setup_status.dart';
 
 /// The open home's row, kept fresh while the property page is shown (restyle
@@ -26,6 +27,7 @@ class PropertyController extends ChangeNotifier {
   bool gone = false;
 
   StreamSubscription<List<Map<String, dynamic>>>? _sub;
+  Timer? _poll;
   bool _disposed = false;
 
   String get id => property['id'] as String;
@@ -50,7 +52,21 @@ class PropertyController extends ChangeNotifier {
     if (_disposed) return;
     property = <String, dynamic>{...property, ...row};
     if (row['deleted_at'] != null) gone = true;
+    _followRun();
     notifyListeners();
+  }
+
+  /// A backstop while a link or a training run is being read: a dropped
+  /// realtime event must not leave "reading" on the screen.
+  void _followRun() {
+    final busy = linkState(property) == LinkState.reading ||
+        propertyPhase(property) == PropertyPhase.processing;
+    if (!busy) {
+      _poll?.cancel();
+      _poll = null;
+    } else {
+      _poll ??= Timer.periodic(const Duration(seconds: 8), (_) => refresh());
+    }
   }
 
   /// Local change (e.g. master_json after "add knowledge").
@@ -84,27 +100,11 @@ class PropertyController extends ChangeNotifier {
         l10n: l,
       );
 
-  // Scrape-quality failsafe (2026-09-17): the background retry gave up, the
-  // host needs to fix the Airbnb link.
-  bool get scrapeLinkNeedsAttention {
-    final retry = property['scrape_retry'] as Map<String, dynamic>?;
-    return retry != null &&
-        retry['attempts'] != null &&
-        retry['next_retry_at'] == null;
-  }
-
-  bool get scrapeLinkRetrying =>
-      (property['scrape_retry'] as Map<String, dynamic>?)?['retrying'] == true;
-
-  /// 'unreachable' (the fetch failed) or anything else (loaded but incomplete).
-  bool get scrapeLinkUnreachable =>
-      (property['scrape_retry'] as Map<String, dynamic>?)?['reason'] ==
-      'unreachable';
-
   @override
   void dispose() {
     _disposed = true;
     _sub?.cancel();
+    _poll?.cancel();
     super.dispose();
   }
 }

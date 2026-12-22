@@ -3,9 +3,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/property_phase.dart';
 import '../../utils/property_summary.dart';
+import '../glass_panel.dart';
 import '../profile/profile_parts.dart';
 import '../setup_status_banner.dart';
+import 'link_fix.dart';
 import 'property_actions.dart';
 import 'property_controller.dart';
 
@@ -25,6 +28,7 @@ class SummaryTab extends StatefulWidget {
 
 class _SummaryTabState extends State<SummaryTab> {
   final Set<String> _shown = {};
+  bool _open = false; // "More about the home"
   bool _allDetails = false;
   bool _savingWelcome = false;
 
@@ -80,7 +84,9 @@ class _SummaryTabState extends State<SummaryTab> {
     final l = AppLocalizations.of(context);
     final p = context.palette;
     final master = _c.masterJson;
-    final step = _c.setupStep(l);
+    final link = linkState(_c.property);
+    // A link that can't be opened replaces the "files didn't finish" step.
+    final step = link == LinkState.blocked ? null : _c.setupStep(l);
     final guestName = (_c.property['guest_facing_name'] as String?)?.trim();
     final alsoEnglish = _c.property['welcome_also_english'] == true;
 
@@ -94,16 +100,17 @@ class _SummaryTabState extends State<SummaryTab> {
             onAction: () => PropertyActions.openEdit(context, _c),
           ),
         if (step != null) const SizedBox(height: 12),
+        if (link != LinkState.ok) ...[
+          LinkBanner(home: _c.property, onSent: _c.refresh),
+          const SizedBox(height: 12),
+        ],
         ProfileCard(
           title: l.r4BasicsTitle,
           child: master == null ? _noKnowledge(l, p) : _basics(context, l, p, master),
         ),
         if (master != null) ...[
           const SizedBox(height: 12),
-          ProfileCard(
-            title: l.r4DetailsTitle,
-            child: _details(context, l, p, master),
-          ),
+          _detailsCard(context, l, p, master),
         ],
         if (guestName != null && guestName.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -192,7 +199,7 @@ class _SummaryTabState extends State<SummaryTab> {
           ),
         ),
         const SizedBox(height: 8),
-        for (final f in basicFields)
+        for (final f in shownBasics(master))
           _basicRow(context, l, p, f, basicValue(master, f)),
       ],
     );
@@ -283,6 +290,50 @@ class _SummaryTabState extends State<SummaryTab> {
   }
 
   // ── Detalles de la casa ──────────────────────────────────────────────────
+  // Closed until asked for: the whole header row opens it.
+  Widget _detailsCard(BuildContext context, AppLocalizations l, AppPalette p,
+          Map<String, dynamic> master) =>
+      GlassPanel(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                expanded: _open,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    onTap: () => setState(() => _open = !_open),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(children: [
+                        Expanded(
+                          child: Text(l.r4DetailsTitle,
+                              style: GoogleFonts.marcellus(
+                                  fontSize: 17, color: p.textPrimary)),
+                        ),
+                        Icon(
+                            _open
+                                ? Icons.expand_less_rounded
+                                : Icons.expand_more_rounded,
+                            color: p.textSecondary),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (_open)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: _details(context, l, p, master),
+              ),
+          ],
+        ),
+      );
+
   Widget _details(BuildContext context, AppLocalizations l, AppPalette p,
       Map<String, dynamic> master) {
     final groups = detailGroups(master, es: l.localeName.startsWith('es'));

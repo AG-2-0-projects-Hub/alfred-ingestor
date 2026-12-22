@@ -1591,16 +1591,16 @@ testing plus one direct DB-query verification pass (see P6's note) — not yet r
 
 ---
 
-## Q. First-login onboarding
+## Q. First run
 
-### Q1. "Welcome to Alfred" modal shows once, on a genuinely empty dashboard
-- **id:** welcome-modal-first-login-01
-- **touches:** `frontend/lib/widgets/welcome_walkthrough_dialog.dart`, `frontend/lib/state/dashboard_data.dart` (`_maybeShowWelcomeModal`, `_markWelcomeModalSeen`), `host_profiles.welcome_modal_seen`
-- **layer:** 2 (Playwright — `_tests/runner/scenarios/q1.ts`)
-- **setup:** a host account with zero active properties and `welcome_modal_seen = false`
-- **action:** load the dashboard; tap "Maybe later"; reload
-- **host_expected:** modal appears with all 5 steps, an all-caps "ADD YOUR FIRST PROPERTY" button, and a "Maybe later" link; dismissing it clears the overlay immediately; `host_profiles.welcome_modal_seen` flips to `true`; reloading does NOT show it again
-- **status:** passing — real Playwright run against staging, 2026-09-24 (PASS on all 4 assertions: modal render, dismiss, no-reappear-after-reload, DB flag). guide.html's Add Property tab had claimed this modal existed since some earlier session, but a full git-history search found it had never actually been built — see `C:\Users\San_8\.claude\plans\snoopy-spinning-spindle.md` for the full investigation. Not yet exercised: tapping "ADD YOUR FIRST PROPERTY" itself (routes through the same already-covered `_openAddProperty()`/AddPropertyScreen path as every other entry point, so not independently re-verified here)
+### Q1. A host with no homes sees the first-run screen, and no popup
+- **id:** first-run-01
+- **touches:** `frontend/lib/widgets/auth/first_run.dart`, `frontend/lib/widgets/dashboard_parts.dart` (`DashboardEmpty`), `frontend/lib/state/dashboard_data.dart`
+- **layer:** 2 (Playwright: `_tests/runner/scenarios/q1.ts`; the empty account is faked in the browser)
+- **setup:** QA host signed in; the dashboard reads answered with no homes
+- **action:** Home, then Properties, then reload; tap "Add Your First Property"
+- **host_expected:** the same screen each time: a welcome (with the first name when known), three steps and one gold button; no popup; the button opens add-a-home
+- **status:** pending (not yet run on deployed staging)
 
 ---
 
@@ -1871,6 +1871,18 @@ rows, and the guide.html screenshot row (still open as a QUEUE item).
 - **not covered:** how it looks (founder's eyes), a real phone, the photo upload, a real password change (the QA account is shared), a real account deletion
 - **status:** pending (not yet run on deployed staging)
 
+## The host's chat window (R5)
+
+### S9. The host's chat: read and answer on a phone or beside the list, always knowing who answers
+- **id:** host-chat-01
+- **touches:** `frontend/lib/widgets/chat/`, `frontend/lib/widgets/chat_live_dialog.dart`, `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/widgets/chats/chat_pane.dart`, `frontend/lib/screens/tabs/chats_tab.dart`, `frontend/lib/state/dashboard_data.dart`, `frontend/lib/widgets/guest_stay_panel.dart`, `frontend/lib/widgets/guest_links.dart`, `frontend/lib/widgets/open_issue_box.dart`, `frontend/lib/utils/escalation_reason.dart`, `frontend/lib/l10n/app_en.arb`, `frontend/lib/l10n/app_es.arb`
+- **layer:** 2 (Playwright: `_tests/runner/scenarios/s9.ts`; most of it with chats invented in the browser, so nothing is written; the last part uses one real QA guest, archived at the end)
+- **setup:** QA host signed in; `ui_locale` set to `en`, then `es`, and put back to null
+- **action:** open a chat with an open issue at 390, 360, 932x340, 1000 and 1440 in both themes and both "who answers" modes; type and close, switch chats, resize; a send that fails then retries; Resolve; send while Sebastian answers, then hand back; a WhatsApp delivery warning; the menu and guest links; stay dates that fail to load; Home to the chat beside the list on a wide desktop; with the real guest, a message that arrives while typing and a mode change made elsewhere
+- **host_expected:** the reply box, Send and the switch are on screen in every mode and size; the open issue shows only when there is one; typed words survive closing, switching and a failed send, and clear only after a send that worked; the box keeps taking words while a "who answers" switch is still saving; sending while Sebastian answers switches to "I answer" with a one-tap way back; an arriving message neither moves a scrolled-up chat nor takes the focus; every word in English and Spanish
+- **not covered:** how it looks (founder's eyes), a real phone and its keyboard, real WhatsApp and Telegram delivery, a real dropped realtime connection, 500 real messages
+- **status:** passing locally; not yet run on deployed staging
+
 ## Add a home and train (R8)
 
 ### S8. Add a home and train: the form, the wait window, the steps, and the done and questions windows
@@ -1881,6 +1893,21 @@ rows, and the guide.html screenshot row (still open as a QUEUE item).
 - **action:** open Add property at 390, 360, 932x340 and 1440 in both themes; type a non-Airbnb link then a real one; drop a file, the same file again and an .exe; open the tips; tap Train twice fast; walk the run (listing, files, matching), go quiet (Taking longer than usual, Resume), fail one file (Retry), fail the whole run, lose two polls (offline note); Continue in background, Stop, Go to home (Stay / Leave); finish (Trained window), finish with questions (window, questions, answers); the walkthrough on an account with no homes; Spanish
 - **host_expected:** Train is off with its reason until the link is an Airbnb link, and one tap sends one `/api/ingest`; the wait window shows the real steps and one "Did you know" card that changes every 8 s; the same steps are on the page with Stop and Go to home (a confirm while training); a silent run offers Resume, a failed file offers Retry, a failed run says what to do and has no Retry; two failed polls show the no-connection note and nothing else changes; Stop sends one cancel and the form comes back with its text and files; the Trained window names the home and offers Create guest link / Go to home; questions are saved with the same payload as before; every word in English and Spanish (Sebastián), 4.5:1 text, no James, Alfred or Albert
 - **not covered:** a real training run (D8, D9 and a hand run), the real realtime socket, a real phone and its keyboard, the microphone, how it looks (founder's eyes)
+- **status:** pending (not yet run on deployed staging)
+
+---
+
+## Sign-in and guest chat (R9)
+
+### S10. The first screens: sign-in, password screens and the guest chat
+- **id:** entrada-01
+- **touches:** `frontend/lib/screens/auth_screen.dart`, `frontend/lib/screens/reset_password_screen.dart`, `frontend/lib/screens/chat_screen.dart`, `frontend/lib/widgets/auth/`, `frontend/lib/widgets/guest/`, `frontend/lib/utils/chat_system_messages.dart`, `frontend/web/index.html`, `frontend/lib/l10n/`
+- **layer:** 2 (Playwright: `_tests/runner/scenarios/s10.ts`; e-mails, the password change and the chat answers are faked; one throwaway guest on the QA home, archived afterwards)
+- **setup:** QA host and its trained home
+- **action:** sign-in, sign-up, forgot and reset at phone (light) and desktop (dark), 360 and 932x340; three wrong passwords; no connection; the confirmation and recovery links; guest: send with the answer down, retry, two photos, photos half sent, hand-over, host reply, reload, long name, Spanish, closed, broken link
+- **host_expected:** error words under the form; the confirmation link does not sign anyone in; the password change shows its error and then lands in the app
+- **guest_expected:** header says who answers and never "Concierge"; "Not sent" stays with the words and retry sends once; photos that arrived are answered even if a later one failed; "host alerted" once; a long chat opens at the newest message; 4.5:1 text in both themes; no uncaught app error
+- **not covered:** a real phone and its keyboard, password-manager save prompts, the microphone, in-app browsers, real e-mails, how it looks (founder's eyes)
 - **status:** pending (not yet run on deployed staging)
 
 ---
@@ -1977,6 +2004,9 @@ sections above, then delete the row.
 | 2026-12-22 | Training keeps what the host told Sebastian or answered | Tell Sebastian a fact, answer a conflict question, re-train (or Fix / Change link) | Typed facts, corrections and answers survive and win over the files; an answered question is not asked again; training failing or a note saved mid-training loses nothing. Offline `_tests/host_told.py` PASS. Real training `_tests/retrain_keeps_told.py`: all four re-train results wrong on the old code; PASS with the new merge run locally against staging. After the backend deploy: rerun it against staging. Migration `2026-12-22_property_host_told.sql` before the backend. touches: `backend/routers/ingest.py`, `backend/routers/merge_resolve.py`, `backend/services/gemini_merge_resolve.py` | D8, D9 |
 | 2026-12-22 | Fix a broken Airbnb link: older homes, and a changed link on a home that never got ready | Fix link / Try again on a home | Offline `_tests/retry_link.py` PASS (13; 8 fail on the old code). Real run on staging 2026-12-22 PASS: broken link -> Fix link -> trained; then with a blank run id, Change link -> 200, re-read, Ready. touches: `backend/routers/ingest.py`, `backend/services/supabase_client.py` | S8 |
 | 2026-12-22 | Storage rules: a host only reaches their own homes' files | Upload, open, replace, delete a home's file | `_tests/storage_owner_rules.py` 18 of 18 PASS on staging (9 failed before); b1, b7, r8, r4 PASS under the new rules. PROD at the merge. touches: `migrations/2026-12-22_property_assets_owner_rules.sql` | B1, S8 |
+| 2026-12-22 | Join fixes: no crash when a form saves; lost connections stay quiet | Edit a home, send feedback or answer questions and press Save while the cursor is in a field; open an expired reset link; lose the live connection | No Flutter crash (g10 with the crash catcher: 1 on the old build, 0 joined); a dead reset link and a silent live connection report no error (1 and 3 before, 0 now). Knowledge box shows "You can also ask him to forget something." touches: `frontend/lib/utils/hold_text.dart`, `frontend/lib/screens/edit_property_screen.dart`, `frontend/lib/widgets/feedback_dialog.dart`, `frontend/lib/widgets/training_result_dialogs.dart`, `frontend/lib/main.dart`, `frontend/lib/widgets/property/knowledge_tab.dart` | G10, S10 |
+| 2026-12-22 | R9 sign-in, first run, guest chat (restyle, not yet committed) | New look; welcome popup replaced by the first-run screen; reset password in both languages and visible to password managers; auth errors under the form; guest page fully in the guest's language, no blur, one hand-over line, half-sent photos answered | Covered by S10 (`entrada-01`) and Q1 (`first-run-01`) when run on deployed staging; a2/a3/a10/p11 sign in by keyboard now | S10 |
+| 2026-12-22 | R5 host chat window (restyle, not yet committed) | New header (guest, then home · dates), "who answers" switch, open issue row, reply box in every mode, drafts per chat, guest links in ⋮, chat beside the list on a wide desktop, chat words in en + es | Covered by S9 (`host-chat-01`, `s9.ts`) when it is run on deployed staging; b19, c14, c17, p11, p13, p14, t4, t5, t6, r2, d10 were updated for the new words and layout | S9 |
 | 2026-12-21 | R8 add a home + training (restyle, not yet committed) | Add property form, wait window with real steps, stalled / partial / failed / offline notes, Stop, leave confirm, Trained + questions windows, edit screen look, drop zone / voice notes, setup banner words | Covered by S8 (`train-flow-01`, `r8.ts`, faked) when it is run on deployed staging; b6, b7, d8, d9 now click by accessible name (d8/d9 are real runs, still to run once joined) | S8 |
 | 2026-12-18 | `c2cc6f0` R0 shell | App frame: tabs, bar/sidebar, Reply vs + New link, Back, Profile rows | Covered by S1 (`shell-01`, `r0.ts`) when it is run on deployed staging; T3 (gold ladder) was rewritten for the new gold rules | S1 |
 | 2026-12-19 | `c2cc6f0` R1 Home + bell | Home: greeting, attention rows, home cards; bell: chats, homes, ended stays, Archive | Covered by S2 (`home-01`, `r1.ts`) when it is run on deployed staging; scenarios that used Home's full cards now open the Properties tab | S1, S2 |
@@ -1987,6 +2017,7 @@ sections above, then delete the row.
 | 2026-12-18 | `83bcc82` (F1 Brave push) | Device alerts: browser refuses `pushManager.subscribe` | Brave -> 3-step note + Copy, never "Check your connection"; other browser -> "try Chrome or Edge"; switch stays usable; retry works; whole section in en + es, no "Phone alerts". Deployed staging: P17, P15 PASS. Local build: P1/P8/P9 PASS. touches: `frontend/lib/services/push_notification_service.dart`, `frontend/lib/widgets/profile_dialog.dart`, `frontend/lib/l10n/app_en.arb`, `frontend/lib/l10n/app_es.arb` | P15, P17 |
 | 2026-12-17 | B2 i18n (backend rev `00067-q5q`) | Host alerts + Telegram bot replies follow `host_profiles.ui_locale` | Host set to es: escalation gives Telegram text + "✅ Marcar como resuelto" button, e-mail subject/body and push in Spanish, reason as one plain sentence (no raw code); tap answers "Resuelto ✓"; Telegram reply → "✓ Enviado a …"; `ui_locale` null/unknown → English; guest reply unchanged. Offline: `_tests/host_texts.py` 56/56. touches: `backend/services/host_texts.py`, `backend/routers/messages.py`, `backend/routers/telegram.py`, `backend/routers/push.py` | P16, P14/P15, I1 |
 | 2026-12-21 | (this commit) phone-check fixes | Profile > Settings: device alerts, Telegram, nickname help | P15: one browser refusal -> old sign-up dropped, asked again, switch on; two refusals -> nothing sent, "This browser couldn't turn on alerts", switch still usable (+ Sentry warning with the reason). R6: "Open Telegram" button under the QR. P1: judge reads the new instruction. Real Android Chrome still to be confirmed by the founder | P15, S4 |
+| 2026-12-22 | RF fixes from the round 2 check (pending, not committed) | Door code counts only when the home has one; More about the home closed by default; one main-photo button; files open with thumbnails in Files and Update Sebastian; one Fix link for a broken Airbnb link on card, row, bell, page, Update Sebastian and add-a-home; Reservations lists the stays | S11 (`rf-fixes-01`, `s11.ts`: faked rows, real staging storage with throwaway files); unit `rf_rules_test.dart`. touches: `frontend/lib/utils/property_phase.dart`, `frontend/lib/utils/airbnb_link.dart`, `frontend/lib/widgets/property/`, `frontend/lib/widgets/stored_file_row.dart`, `frontend/lib/widgets/reservations_window.dart`, `frontend/lib/screens/edit_property_screen.dart`, `frontend/lib/screens/add_property_screen.dart` | S3, S7, S8, B16 |
 
 > **PROMOTED 2026-12-10 — the queue was cleared before the `staging → main` merge of 2026-12-10.** 1 row: scraper photo-check 45 s time limit (`2a544e1`) → **B0** (new resilience bullet; B1's staging run of 82 s on scraper rev 00014 is recorded there).
 

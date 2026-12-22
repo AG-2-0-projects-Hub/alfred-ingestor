@@ -15,8 +15,9 @@ import '../../widgets/dashboard_parts.dart';
 import 'tab_title.dart';
 
 /// Chats (restyle R2): every conversation of every home. Search, three filters
-/// (active, need you, past), the ones that need the host first. From 900 px the
-/// chat opens beside the list; below, a tap opens it as a window.
+/// (active, need you, past), the ones that need the host first. From 1024 px the
+/// chat opens beside the list, from 900 it fills the tab, below that a tap opens
+/// it as a window.
 class ChatsTab extends StatefulWidget {
   final DashboardData data;
   const ChatsTab({super.key, required this.data});
@@ -26,8 +27,6 @@ class ChatsTab extends StatefulWidget {
 }
 
 class _ChatsTabState extends State<ChatsTab> {
-  static const _listWidth = 380.0;
-
   DashboardData get data => widget.data;
 
   ChatFilter _filter = ChatFilter.active;
@@ -39,6 +38,8 @@ class _ChatsTabState extends State<ChatsTab> {
   String? _selected;
   String _selectedHome = '';
   bool _selectedPast = false;
+  // It was in the active list at some point since it was opened.
+  bool _selectedSeen = false;
 
   // The keys last shown while the host searches (see [holdOrder]).
   List<String>? _held;
@@ -55,10 +56,34 @@ class _ChatsTabState extends State<ChatsTab> {
   void initState() {
     super.initState();
     _searchFocus.addListener(_onSearchFocus);
+    _takeRequest();
+    data.chatRequest.addListener(_onRequest);
+  }
+
+  /// A chat asked for from elsewhere (Home, the bell, Reply) on a wide screen.
+  bool _takeRequest() {
+    final asked = data.chatRequest.value;
+    if (asked == null) return false;
+    data.chatRequest.value = null;
+    _select(asked.$1, asked.$2, past: false);
+    return true;
+  }
+
+  void _onRequest() {
+    if (data.chatRequest.value != null && mounted) setState(_takeRequest);
+  }
+
+  void _select(String bookingId, String propertyId, {required bool past}) {
+    _selected = bookingId;
+    _selectedHome = propertyId;
+    _selectedPast = past;
+    _selectedSeen = false;
+    _focusRow = bookingId;
   }
 
   @override
   void dispose() {
+    data.chatRequest.removeListener(_onRequest);
     _searchFocus.removeListener(_onSearchFocus);
     _search.dispose();
     _searchFocus.dispose();
@@ -125,12 +150,7 @@ class _ChatsTabState extends State<ChatsTab> {
       data.openChatLive(bookingId, propertyId);
       return;
     }
-    setState(() {
-      _selected = bookingId;
-      _selectedHome = propertyId;
-      _selectedPast = past;
-      _focusRow = bookingId;
-    });
+    setState(() => _select(bookingId, propertyId, past: past));
   }
 
   void _close() {
@@ -154,6 +174,9 @@ class _ChatsTabState extends State<ChatsTab> {
     final l10n = AppLocalizations.of(context);
     final pad = MediaQuery.paddingOf(context);
     final wide = _wide;
+    final width = MediaQuery.sizeOf(context).width;
+    final two = width >= DashboardData.twoPanesFrom;
+    final side = wide ? 24.0 : 16.0;
     return LoadGate(
       data: data,
       builder: () {
@@ -176,14 +199,14 @@ class _ChatsTabState extends State<ChatsTab> {
             const SizedBox(height: 8),
           ],
         ];
-        final rows = _rows(l10n, noHomes, wide);
+        final rows = _rows(l10n, noHomes, two);
         final bottom = pad.bottom < 24 ? 24.0 : pad.bottom;
 
-        // A chat was open beside the list and the window got narrow: it fills
-        // the tab, the same widget, so what was typed stays.
-        if (!wide && _selected != null) {
+        // Too narrow for two panes with a chat chosen: it fills the tab, the
+        // same widget, so what was typed stays.
+        if (!two && _selected != null) {
           return Padding(
-            padding: EdgeInsets.fromLTRB(16, pad.top, 16, bottom),
+            padding: EdgeInsets.fromLTRB(side, pad.top, side, bottom),
             child: _pane(onBack: _close),
           );
         }
@@ -197,7 +220,7 @@ class _ChatsTabState extends State<ChatsTab> {
                   SliverPadding(
                     padding: padding,
                     sliver: SliverMainAxisGroup(slivers: [
-                      if (!wide)
+                      if (!two)
                         SliverToBoxAdapter(child: TabTitle(l10n.shellNavChats)),
                       SliverList(
                         delegate: SliverChildListDelegate([...top]),
@@ -214,8 +237,8 @@ class _ChatsTabState extends State<ChatsTab> {
               ),
             );
 
-        if (!wide) {
-          return list(EdgeInsets.fromLTRB(16, pad.top, 16, bottom));
+        if (!two) {
+          return list(EdgeInsets.fromLTRB(side, pad.top, side, bottom));
         }
         return Padding(
           padding: EdgeInsets.fromLTRB(24, pad.top, 24, bottom),
@@ -228,7 +251,8 @@ class _ChatsTabState extends State<ChatsTab> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(
-                        width: _listWidth, child: list(EdgeInsets.zero)),
+                        width: width >= 1200 ? 380 : 320,
+                        child: list(EdgeInsets.zero)),
                     const SizedBox(width: 16),
                     Expanded(
                       child: _selected == null
@@ -249,13 +273,17 @@ class _ChatsTabState extends State<ChatsTab> {
     final l10n = AppLocalizations.of(context);
     final stillActive =
         data.allChats.any((c) => c['booking_id'] == _selected);
+    if (stillActive) _selectedSeen = true;
     return ChatPane(
       data: data,
       bookingId: _selected!,
       propertyId: _selectedHome,
       onClose: _close,
       onBack: onBack,
-      note: !_selectedPast && !stillActive ? l10n.r2PaneArchived : null,
+      // Only a chat that was in the list and left it was archived elsewhere.
+      note: !_selectedPast && _selectedSeen && !stillActive
+          ? l10n.r2PaneArchived
+          : null,
     );
   }
 

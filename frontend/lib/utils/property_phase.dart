@@ -71,9 +71,36 @@ bool scrapeLinkGaveUp(Map<String, dynamic> p) {
 bool scrapeLinkRetrying(Map<String, dynamic> p) =>
     (p['scrape_retry'] as Map?)?['retrying'] == true;
 
-/// Gave up and nothing is in flight: the host has to look at it.
-bool scrapeLinkBroken(Map<String, dynamic> p) =>
-    scrapeLinkGaveUp(p) && !scrapeLinkRetrying(p);
+/// What is wrong with a home's Airbnb link, one rule for every screen.
+/// [reading]: a link the host sent is being read on a trained home (a home that
+/// is not trained yet shows the normal training progress instead).
+/// [blocked]: the link could not be opened, so the home never trained.
+/// [degraded]: the home works, but its listing could not be read.
+enum LinkState { ok, reading, blocked, degraded }
+
+LinkState linkState(Map<String, dynamic> p) {
+  if (scrapeLinkRetrying(p)) return LinkState.reading;
+  if (!scrapeLinkGaveUp(p)) return LinkState.ok;
+  if (p['status'] == 'Ingest_Error') {
+    // Any other reason is a file failure and keeps its own message.
+    return (p['scrape_retry'] as Map)['reason'] == 'unreachable'
+        ? LinkState.blocked
+        : LinkState.ok;
+  }
+  // A run in flight keeps the old give-up flag until the new link is read.
+  return propertyPhase(p) == PropertyPhase.ready
+      ? LinkState.degraded
+      : LinkState.ok;
+}
+
+bool linkNeedsFix(Map<String, dynamic> p) {
+  final s = linkState(p);
+  return s == LinkState.blocked || s == LinkState.degraded;
+}
+
+/// The listing did open but not completely, as opposed to not opening at all.
+bool linkReadPartly(Map<String, dynamic> p) =>
+    (p['scrape_retry'] as Map?)?['reason'] == 'low_completeness';
 
 /// Phases that have a setup step waiting on the host (the card's action).
 bool hasSetupStep(PropertyPhase ph) =>
@@ -81,6 +108,12 @@ bool hasSetupStep(PropertyPhase ph) =>
     ph == PropertyPhase.conflict ||
     ph == PropertyPhase.error ||
     ph == PropertyPhase.stopped;
+
+/// The reason for one home: a link that would not open is said as that.
+String homeNotReadyReason(AppLocalizations l10n, Map<String, dynamic> p) =>
+    propertyPhase(p) == PropertyPhase.error && linkNeedsFix(p)
+        ? l10n.homeTagLink
+        : notReadyReason(l10n, propertyPhase(p));
 
 /// Why a not-ready property can't be picked in the "New link" menu.
 String notReadyReason(AppLocalizations l10n, PropertyPhase ph) => switch (ph) {

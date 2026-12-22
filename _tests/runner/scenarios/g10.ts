@@ -114,7 +114,7 @@ export async function runG10(): Promise<ScenarioResult> {
     await host.waitForTimeout(1_000);
     need('popup shows the new name and the buttons are back', await sees(host, CHANGED)
       && !(await host.getByRole('button', { name: 'Create guest link' }).last().isDisabled()));
-    await host.getByRole('button', { name: 'Back to Dashboard' }).last().click();
+    await host.getByRole('button', { name: 'Go to home' }).last().click();
     await host.waitForTimeout(1_500);
 
     // ── Guest link, welcome, web chat, Alfred ──

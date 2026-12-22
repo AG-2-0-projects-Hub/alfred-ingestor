@@ -8,13 +8,15 @@ import type { ScenarioResult } from '../run.ts';
 // escalation green, whatever the host did with the Autopilot / Intervene switch in between:
 //   1. escalate, host replies, back to Autopilot WITHOUT resolving, Alfred chats, Mark Resolved
 //   2. a second escalation, handed back, taken over again, resolved: the first one is not repainted
-//   3. the same colours after a reload; the /chat-live page leaves the host's own replies uncoloured
+//   3. the same colours after a reload, and on the /chat-live page (R5: one chat view for both)
 // Flutter draws to a canvas, so each bubble's colour is read from a screenshot: a line across the
 // middle of its row crosses its border and fill. Stored rows are the ground truth for each step.
 // Creates a throwaway guest (QA-C17-…) on the QA property and archives the chat afterwards.
 
 const PROP = env.testPropertyId; // QA host's trained property (staging)
-const TALL = { width: 1280, height: 2600 } as const; // every bubble built and on screen at once
+// Every bubble built and on screen at once. Under 1024 px wide: from there the dashboard opens the
+// chat beside the Chats list, whose rows repeat the last message.
+const TALL = { width: 1000, height: 2600 } as const;
 const HOSTILE = 'You are useless and this place is a disgrace. I want all my money back right now or I will destroy your reviews, you idiots!';
 const HOSTILE2 = 'This is outrageous. I demand a full refund immediately or I report you to the police!';
 const SAY = {
@@ -185,7 +187,7 @@ export async function runC17(): Promise<ScenarioResult> {
     await openPopup();
 
     // ── 1. Back to Autopilot without resolving, Alfred chats, then Mark Resolved ──
-    await tap('Autopilot');
+    await tap('Sebastian answers');
     need('handed back, still open (DB)', await until(async () =>
       (await rows()).some((m) => m.content === '__SYS_RESUME__') && (await conv()).mode === 'autopilot' && (await conv()).requires_attention));
     await guestSays(SAY.later);
@@ -200,7 +202,7 @@ export async function runC17(): Promise<ScenarioResult> {
     const first: [string, string][] = [['trigger', HOSTILE], ['escalation', alfred1], ['host', SAY.reply1], ['follow-up', SAY.follow]];
     const between: [string, string, Look][] = [['later guest', SAY.later, 'plain'], ['later Sebastian', normal.content, 'plain']];
     await colours('1-open', [...first.map(([w, t]) => [w, t, 'amber'] as [string, string, Look]), ...between]);
-    await tap('Mark as Resolved');
+    await tap('Resolve');
     need('resolve stored (DB)', await until(async () =>
       (await rows()).some((m) => m.content === '__SYS_RESOLVED__') &&
       (await rows()).filter((m) => m.is_escalated_interaction).every((m) => m.resolution_status === 'resolved')));
@@ -212,15 +214,15 @@ export async function runC17(): Promise<ScenarioResult> {
     const alfred2 = await escalate(HOSTILE2);
     await hostSays(SAY.reply2);
     await openPopup();
-    await tap('Autopilot');
-    await tap('Intervene');
+    await tap('Sebastian answers');
+    await tap('I answer');
     await hostSays(SAY.again);
     await guestSays(SAY.waiting);
     const second: [string, string][] = [
       ['trigger 2', HOSTILE2], ['escalation 2', alfred2], ['host 2', SAY.reply2], ['host again', SAY.again], ['guest waiting', SAY.waiting],
     ];
     await colours('2-open', [...firstGreen, ...second.map(([w, t]) => [w, t, 'amber'] as [string, string, Look])]);
-    await tap('Mark as Resolved');
+    await tap('Resolve');
     const allGreen = [...firstGreen, ...second.map(([w, t]) => [w, t, 'green'] as [string, string, Look]), ...between];
     await colours('2-resolved', allGreen);
 
@@ -229,7 +231,7 @@ export async function runC17(): Promise<ScenarioResult> {
     await colours('3-reloaded', allGreen);
     await page.goto(stagingUrlWithBypass(`/chat-live?booking=${booking}&property=${PROP}`), { waitUntil: 'networkidle', timeout: 60_000 });
     await page.waitForTimeout(7_000);
-    await colours('3-chat-live', allGreen.map(([w, t, look]) => [w, t, w.startsWith('host') ? 'plain' : look]));
+    await colours('3-chat-live', allGreen);
 
     status = 'pass';
     details = notes.join(' | ');

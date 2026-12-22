@@ -136,6 +136,9 @@ export async function runC14(): Promise<ScenarioResult> {
     await failThenRetry(page, 'page', fromPage);
 
     // ── The dashboard pop-up ──
+    // Under 1024 px wide: from there the dashboard opens the chat beside the Chats list, whose rows
+    // repeat the last message.
+    await page.setViewportSize({ width: 1000, height: 900 });
     await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
     await page.waitForTimeout(8_000);
     await semantics(page);

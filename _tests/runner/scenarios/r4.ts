@@ -196,7 +196,7 @@ export async function runR4(): Promise<ScenarioResult> {
       await shot(p, 'r4-390-dark-top');
       const gallery = await p.evaluate(() => (document.body.textContent || '').match(/Properties.{0,200}/)?.[0] ?? '');
       check('the name and the state line are in the page text', /Casa Azul/.test(gallery) && /Ready/.test(gallery), gallery.slice(0, 160));
-      for (const b of ['Guest link', 'Reservations', 'History', 'More options: Casa Azul', 'Photo options']) check(`has "${b}"`, (await btn(p, b).count()) >= 1);
+      for (const b of ['Guest link', 'Reservations', 'History', 'More options: Casa Azul', 'Use as main photo']) check(`has "${b}"`, (await btn(p, b).count()) >= 1);
       check('the back arrow is named', !!(await back(p)));
       // Basics: 6 of 12; secrets hidden until shown.
       check('meter says 6 of 12', await sees(p, '6 of 12 filled in'));
@@ -247,24 +247,20 @@ export async function runR4(): Promise<ScenarioResult> {
       await btn(p, 'Next photo').click();
       await p.waitForTimeout(800);
       const signsBefore = signs;
-      const pick = await menu(p, 'Photo options', 'Use as main photo');
-      await pick.click();
+      await btn(p, 'Use as main photo').click();
       await p.waitForTimeout(1_800);
       check('the pick reached the backend once, with that photo', picks.length === 1 && picks[0].url === BED && picks[0].pid === 'p01', JSON.stringify(picks));
       check('success is said', await sees(p, 'Main photo updated.', 3_000));
       check('the cover was loaded again', signs > signsBefore, `${signsBefore} → ${signs}`);
-      const again = await menu(p, 'Photo options', /This is the main photo/);
-      check('the picked photo says it is the main one', (await again.count()) === 1);
-      await p.keyboard.press('Escape');
-      await p.waitForTimeout(500);
+      check('the picked photo says it is the main one', await sees(p, 'Main photo', 3_000) && (await btn(p, 'Use as main photo').count()) === 0);
       // Slow, and a second tap while it runs.
       mainMode = 'slow';
       await btn(p, 'Previous photo').click();
       await p.waitForTimeout(800);
       const before = picks.length;
-      await (await menu(p, 'Photo options', 'Use as main photo')).click();
+      await btn(p, 'Use as main photo').click();
       await p.waitForTimeout(500);
-      check('while it runs there is no second menu to tap', (await btn(p, 'Photo options').count()) === 0);
+      check('while it runs there is no second button to tap', (await btn(p, 'Use as main photo').count()) === 0);
       await p.waitForTimeout(3_500);
       check('slow: one call only', picks.length === before + 1);
       // Gone (422), failing (500).
@@ -273,7 +269,7 @@ export async function runR4(): Promise<ScenarioResult> {
       await p.waitForTimeout(800);
       for (const [mode, text] of [['422', 'That photo is no longer available for this property.'], ['500', "Couldn't change the main photo. Try again."]] as const) {
         mainMode = mode;
-        await (await menu(p, 'Photo options', 'Use as main photo')).click();
+        await btn(p, 'Use as main photo').click();
         await p.waitForTimeout(1_200);
         check(`${mode}: the host is told`, await sees(p, text, 6_000));
         await p.waitForTimeout(4_500);
@@ -301,7 +297,7 @@ export async function runR4(): Promise<ScenarioResult> {
       await openPropertyPage(p, 'Casa Azul');
       check(`${photos.length} photo(s): page opens`, await onPage(p));
       check(`${photos.length} photo(s): no arrows`, (await btn(p, 'Next photo').count()) === 0);
-      check(`${photos.length} photo(s): ${photos.length ? 'has' : 'no'} photo menu`, (await btn(p, 'Photo options').count()) === (photos.length ? 1 : 0));
+      check(`${photos.length} photo(s): ${photos.length ? 'has' : 'no'} main-photo button`, (await btn(p, 'Use as main photo').count()) === (photos.length ? 1 : 0));
       await shot(p, `r4-1440-dark-${photos.length}-photos`);
       await ctx.close();
     }

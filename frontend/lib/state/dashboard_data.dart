@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
 import '../screens/add_property_screen.dart';
@@ -20,9 +19,9 @@ import '../widgets/archived_chats_dialog.dart';
 import '../widgets/chat_live_dialog.dart';
 import '../widgets/generate_guest_link_dialog.dart';
 import '../widgets/property_expanded_view.dart';
+import '../widgets/reservations_window.dart';
 import '../widgets/shell_nav.dart';
 import '../widgets/training_result_dialogs.dart';
-import '../widgets/welcome_walkthrough_dialog.dart';
 
 /// Everything the host dashboard loads and watches in the background, owned
 /// once by [AppShell] so that no matter which tab is open there is exactly one
@@ -112,14 +111,6 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
   final Map<String, Object?> _justArchived = {};
   String? _hostAvatarUrl;
   bool _isDev = false;
-  // First-login "Welcome to Alfred" modal (host_profiles.welcome_modal_seen,
-  // not SharedPreferences — see migrations/2026-09-24_welcome_modal_seen.sql
-  // for why). _hostProfileLoaded/_welcomeModalDecided guard against a race
-  // between this and loadProperties (whichever finishes last decides) and
-  // against the check re-firing on the 10s silent poll/realtime.
-  bool _welcomeModalSeen = false;
-  bool _hostProfileLoaded = false;
-  bool _welcomeModalDecided = false;
   // Part A of the User-mode post-training walkthrough (Step 0) — the
   // dashboard nudge shown on any Ready card. Step 0 points at both +Guest
   // and Settings, so it only actually dismisses once BOTH the account-wide
@@ -290,7 +281,6 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
         // so what depends on it lives here and not in initState.
         if (first) {
           _subscribeRealtime();
-          _maybeShowWelcomeModal();
         }
         // Piggybacks on this call's existing cadence (initial load, the 10s
         // silent timer, post-chat-resolve refresh) instead of threading a
@@ -774,7 +764,7 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
       final row = await Supabase.instance.client
           .from('host_profiles')
           .select(
-              'avatar_url, is_dev, welcome_modal_seen, nickname, display_name')
+              'avatar_url, is_dev, nickname, display_name')
           .eq('id', uid)
           .maybeSingle();
       if (mounted) {
@@ -783,43 +773,10 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
           _hostFirstName = firstName(row?['nickname'] as String?,
               row?['display_name'] as String?);
           _isDev = row?['is_dev'] as bool? ?? false;
-          _welcomeModalSeen = row?['welcome_modal_seen'] as bool? ?? false;
-          _hostProfileLoaded = true;
         });
-        _maybeShowWelcomeModal();
       }
     } catch (_) {
       // Ignore — fall back to the default person glyph.
-    }
-  }
-
-  // Shows the first-login onboarding modal at most once per app load, once
-  // BOTH loadProperties and loadHostAvatar have succeeded at least once —
-  // whichever finishes last is the one that actually triggers it, so there's
-  // no race between "do we know _properties.isEmpty" and "do we know
-  // welcome_modal_seen."
-  void _maybeShowWelcomeModal() {
-    if (_welcomeModalDecided || !_hostProfileLoaded || !_loadedOnce) return;
-    _welcomeModalDecided = true;
-    if (_properties.isEmpty && !_welcomeModalSeen) {
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted) return;
-        final result = await WelcomeWalkthroughDialog.show(context);
-        await _markWelcomeModalSeen();
-        if (result == 'add_property' && mounted) openAddProperty();
-      });
-    }
-  }
-
-  Future<void> _markWelcomeModalSeen() async {
-    final uid = Supabase.instance.client.auth.currentUser?.id;
-    if (uid == null) return;
-    try {
-      await Supabase.instance.client
-          .from('host_profiles')
-          .upsert({'id': uid, 'welcome_modal_seen': true});
-    } catch (_) {
-      // Best-effort — worst case the modal shows once more on a later login.
     }
   }
 
@@ -924,7 +881,22 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
+  /// From this window width the Chats tab shows its list and a chat side by side.
+  static const twoPanesFrom = 1024.0;
+
+  /// A chat the Chats tab should show beside its list (booking, home).
+  final chatRequest = ValueNotifier<(String, String)?>(null);
+
   void openChatLive(String bookingId, String propertyId) {
+    // On a wide desktop the chat opens beside the Chats list, not over the page.
+    if (showTab != null &&
+        MediaQuery.sizeOf(context).width >= twoPanesFrom) {
+      Navigator.of(context, rootNavigator: true)
+          .popUntil((route) => route is! PopupRoute);
+      chatRequest.value = (bookingId, propertyId);
+      showTab!(shellTabChats);
+      return;
+    }
     ChatLiveDialog.show(
       context,
       bookingId: bookingId,
@@ -952,8 +924,8 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// The new-link sheet, on [property] when the host came from a home.
-  void openGuestLink([Map<String, dynamic>? property]) {
-    AppWindow.show<void>(
+  Future<void> openGuestLink([Map<String, dynamic>? property]) {
+    return AppWindow.show<void>(
       context,
       (_) => GenerateGuestLinkDialog(
           property: property, isDev: _isDev, data: this),
@@ -1025,50 +997,7 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void openCalendar(Map<String, dynamic> property) {
-    final palette = context.palette;
-    final l10n = AppLocalizations.of(context);
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Row(children: [
-          Icon(Icons.calendar_month_rounded, color: palette.primary),
-          const SizedBox(width: 10),
-          Text(l10n.dashReservations),
-        ]),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: palette.primaryContainer,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.calendar_month_rounded,
-                  size: 36, color: palette.primary),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              property['name'] as String? ?? l10n.dashProperty,
-              style: GoogleFonts.manrope(
-                  fontWeight: FontWeight.w500, fontSize: 15),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              l10n.dashReservationsSoon,
-              style: GoogleFonts.manrope(
-                  color: palette.textSecondary, fontSize: 13),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l10n.dashClose)),
-        ],
-      ),
-    );
+    AppWindow.show<void>(
+        context, (_) => ReservationsWindow(data: this, home: property));
   }
 }

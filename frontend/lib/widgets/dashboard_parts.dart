@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_localizations.dart';
 import '../state/dashboard_data.dart';
 import '../theme/app_theme.dart';
+import 'auth/first_run.dart';
 
 /// Pieces of the old dashboard body, moved as they were (R0, 2026-12-18) so
 /// the Home, Chats and Properties tabs share one loading / error / empty
@@ -62,70 +63,14 @@ class DashboardLoadError extends StatelessWidget {
   }
 }
 
-/// A host with no properties yet: one sentence and the gold button.
+/// A host with no properties yet, on Home and on Properties.
 class DashboardEmpty extends StatelessWidget {
   final DashboardData data;
   const DashboardEmpty({super.key, required this.data});
 
   @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final l10n = AppLocalizations.of(context);
-    return LayoutBuilder(builder: (ctx, constraints) {
-      return SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(40, 40, 40, 40),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 96,
-                    height: 96,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: palette.brand,
-                    ),
-                    child: Icon(Icons.home_work_rounded,
-                        size: 48, color: palette.onFill),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    l10n.dashWelcomeTitle,
-                    style: GoogleFonts.marcellus(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w400,
-                        color: palette.textPrimary),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.dashWelcomeBody,
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.manrope(
-                        fontSize: 14,
-                        color: palette.textSecondary,
-                        height: 1.5),
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton.icon(
-                    onPressed: data.openAddProperty,
-                    icon: const Icon(Icons.add_rounded),
-                    label: Text(l10n.dashAddFirst),
-                    style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 24, vertical: 14)),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    });
-  }
+  Widget build(BuildContext context) =>
+      FirstRun(name: data.hostFirstName, onAdd: data.openAddProperty);
 }
 
 /// hours_saved (a numeric like 1.9 or 2.0) → "1.9" / "2".

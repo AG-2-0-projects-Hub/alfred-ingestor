@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
-import 'dart:ui';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -17,7 +17,7 @@ import '../services/locale_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/aurora_background.dart';
 import '../widgets/chat_text.dart';
-import '../widgets/glass_panel.dart';
+import '../widgets/guest/guest_parts.dart';
 import '../utils/chat_system_messages.dart';
 
 /// What the guest gets. Never an empty chat until the chat has actually opened.
@@ -31,12 +31,10 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen>
-    with SingleTickerProviderStateMixin {
+class _ChatScreenState extends State<ChatScreen> {
   String? _conversationId;
   String? _propertyName;
   String _hostName = '';
-  String? _guestLanguage;
   String _mode = 'autopilot';
   List<Map<String, dynamic>> _messages = [];
   // Guest messages shown instantly on send, before the realtime stream
@@ -48,10 +46,6 @@ class _ChatScreenState extends State<ChatScreen>
   bool _rateLimited = false;
   // Why the held voice note did not go out; null when it simply isn't sent yet.
   String? _voiceError;
-  final String _closedMessage =
-      'This conversation is no longer active. If you still need help, '
-      'please contact your host directly through the platform where you '
-      'made your booking.';
   // Guest Supabase client — scoped to this booking's JWT; separate from the
   // global singleton so the host's auth session is never affected.
   SupabaseClient? _guestClient;
@@ -94,7 +88,6 @@ class _ChatScreenState extends State<ChatScreen>
   StreamSubscription<List<Map<String, dynamic>>>? _subscription;
   StreamSubscription<List<Map<String, dynamic>>>? _convSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _modeSubscription;
-  late final AnimationController _pulseCtrl;
 
   // Returns the current guest JWT, refreshing it if it has expired or is
   // within 5 minutes of expiry. Called by the SupabaseClient accessToken getter.
@@ -115,19 +108,15 @@ class _ChatScreenState extends State<ChatScreen>
       // from reading the properties table, so it comes back with the token.
       final pn = (data['property_name'] as String?)?.trim();
       final hn = (data['host_name'] as String?)?.trim();
-      // The guest's language, so the system markers render in it rather than
-      // dropping a line of English into a Spanish conversation.
+      // The guest's language: the whole page follows it, system lines included,
+      // rather than dropping a line of English into a Spanish conversation.
       final lang = (data['language'] as String?)?.trim();
-      // Material's own texts (copy/paste menu) follow it too.
       localeController.setGuestLanguage(lang);
       if (mounted &&
-          ((pn != null && pn.isNotEmpty) ||
-              (hn != null && hn.isNotEmpty) ||
-              (lang != null && lang.isNotEmpty))) {
+          ((pn != null && pn.isNotEmpty) || (hn != null && hn.isNotEmpty))) {
         setState(() {
           if (pn != null && pn.isNotEmpty) _propertyName = pn;
           if (hn != null && hn.isNotEmpty) _hostName = hn;
-          if (lang != null && lang.isNotEmpty) _guestLanguage = lang;
         });
       }
       // Keep the realtime socket's auth in sync on refresh so RLS keeps
@@ -172,24 +161,8 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // The hand-over banner's dot holds still under reduced motion.
-    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
-      _pulseCtrl.stop();
-      _pulseCtrl.value = 0.5;
-    } else if (!_pulseCtrl.isAnimating) {
-      _pulseCtrl.repeat(reverse: true);
-    }
-  }
-
-  @override
   void initState() {
     super.initState();
-    _pulseCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
     if (widget.bookingId.trim().isEmpty) {
       _status = _ChatStatus.brokenLink;
     } else {
@@ -231,7 +204,6 @@ class _ChatScreenState extends State<ChatScreen>
     _subscription?.cancel();
     _convSubscription?.cancel();
     _modeSubscription?.cancel();
-    _pulseCtrl.dispose();
     _recordTimer?.cancel();
     if (_isRecording) {
       try {
@@ -270,7 +242,7 @@ class _ChatScreenState extends State<ChatScreen>
     // Stream the conversation row by booking_id. Always update _mode from
     // incoming rows (do NOT early-return once a conversation exists — the
     // host taking over flips mode from 'autopilot' to 'intervene' and the
-    // guest must see the banner appear without a refresh).
+    // guest must see the hand-over line without a refresh).
     _modeSubscription = _db
         .from('conversations')
         .stream(primaryKey: ['id'])
@@ -334,16 +306,22 @@ class _ChatScreenState extends State<ChatScreen>
     }
   }
 
-  void _scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 200),
-          curve: AppTheme.standardEasing,
-        );
-      }
+  // A lazy list only guesses where its end is until it has built it, so look
+  // again on arrival (seen: a chat with a long welcome opened short of the end).
+  void _scrollToBottom([int tries = 4]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || !_scrollController.hasClients) return;
+      final position = _scrollController.position;
+      // The later looks run after a layout, when the end is known better.
+      if (tries < 4 && position.extentAfter <= 1) return;
+      await _scrollController.animateTo(
+        position.maxScrollExtent,
+        duration: const Duration(milliseconds: 200),
+        curve: AppTheme.standardEasing,
+      );
+      if (tries > 1 && mounted) _scrollToBottom(tries - 1);
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   Future<void> _sendMessage({Map<String, dynamic>? retry}) async {
@@ -404,17 +382,32 @@ class _ChatScreenState extends State<ChatScreen>
     }
   }
 
+  AppLocalizations get _l10n => AppLocalizations.of(context);
+
+  void _say(String message, {Duration duration = const Duration(seconds: 4)}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(duration: duration, content: Text(message)));
+  }
+
+  /// Photos and voice notes need the conversation row. Says why when there is none.
+  Future<bool> _hasConversation() async {
+    if (_conversationId == null) {
+      try {
+        await _loadConversation();
+      } catch (_) {
+        if (mounted) _say(_l10n.r9GuestOffline);
+        return false;
+      }
+    }
+    if (!mounted) return false;
+    if (_conversationId != null) return true;
+    _say(_l10n.r9GuestTextFirst);
+    return false;
+  }
+
   Future<void> _pickAndSendImage() async {
-    if (_conversationId == null) {
-      await _loadConversation();
-    }
-    if (_conversationId == null) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Send a text message first to start the conversation.')),
-      );
-      return;
-    }
+    if (!await _hasConversation()) return;
     // Several photos are ONE turn — the web equivalent of a Telegram album — so
     // Alfred addresses them together instead of replying once per image.
     final result = await FilePicker.platform.pickFiles(
@@ -431,15 +424,8 @@ class _ChatScreenState extends State<ChatScreen>
     if (tooBig.isNotEmpty) {
       if (!mounted) return;
       final f = tooBig.first;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 5),
-          content: Text(
-            '${f.name} is ${_mb(f.bytes!.length)} MB — the maximum is 10 MB. '
-            'Please send a smaller image.',
-          ),
-        ),
-      );
+      _say(_l10n.r9GuestPhotoTooBig(f.name, _mb(f.bytes!.length)),
+          duration: const Duration(seconds: 5));
       return;
     }
 
@@ -469,39 +455,35 @@ class _ChatScreenState extends State<ChatScreen>
         });
         sent.add({'url': storagePath, 'kind': 'image', 'mime': contentType});
       }
-      if (sent.isEmpty) return;
-
-      // Ask Alfred to analyze them + respond, in a single turn (skipped
-      // server-side if the host has taken over). The reply arrives via the
-      // realtime messages stream.
-      try {
-        await ApiClient.postJson('/api/messages/web-incoming', {
-          'booking_id': widget.bookingId,
-          'media_items': sent,
-        });
-      } catch (_) {
-        // Non-fatal — the images are delivered; only the auto-reply is missed.
-      }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_friendlyUploadError(e, 'image'))),
-        );
-      }
+      if (mounted) _say(_friendlyUploadError(e, voice: false));
+    }
+    // The photos that did arrive are answered, even if a later one failed.
+    if (sent.isEmpty) return;
+    // Ask Sebastian to analyze them + respond, in a single turn (skipped
+    // server-side if the host has taken over). The reply arrives via the
+    // realtime messages stream.
+    try {
+      await ApiClient.postJson('/api/messages/web-incoming', {
+        'booking_id': widget.bookingId,
+        'media_items': sent,
+      });
+    } catch (_) {
+      // Non-fatal — the images are delivered; only the auto-reply is missed.
     }
   }
 
   /// Guests should never be shown a StorageException. Keep the full detail in
   /// the console for us; give them something they can act on.
-  String _friendlyUploadError(Object e, String what) {
-    debugPrint('chat_media upload failed ($what): $e');
+  String _friendlyUploadError(Object e, {required bool voice}) {
+    debugPrint('chat_media upload failed (${voice ? 'voice' : 'image'}): $e');
     final err = e.toString().toLowerCase();
     if (err.contains('413') ||
         err.contains('maximum allowed size') ||
         err.contains('too large')) {
-      return 'That $what is too large — the maximum is 10 MB.';
+      return voice ? _l10n.r9GuestVoiceRejected : _l10n.r9GuestPhotoRejected;
     }
-    return 'Couldn\'t send that $what. Please check your connection and try again.';
+    return voice ? _l10n.r9GuestVoiceFailed : _l10n.r9GuestPhotoFailed;
   }
 
   /// Sanity check on the finished WAV: what the header claims vs the wall clock
@@ -542,18 +524,9 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Future<void> _startRecording() async {
-    if (_conversationId == null) {
-      // The conversation already exists — /api/guest-token creates it with the
-      // welcome message — so a null id here just means the load hasn't landed.
-      await _loadConversation();
-    }
-    if (_conversationId == null) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Send a text message first to start the conversation.')),
-      );
-      return;
-    }
+    // The conversation already exists — /api/guest-token creates it with the
+    // welcome message — so a null id here just means the load hasn't landed.
+    if (!await _hasConversation()) return;
     try {
       // getUserMedia is the only call that makes the browser show its mic
       // prompt, so we go straight to it (never gate on a permission query —
@@ -597,25 +570,22 @@ class _ChatScreenState extends State<ChatScreen>
       // getUserMedia's failure modes need distinct advice — "blocked" and "no
       // microphone" are different problems, and a raw DOMException helps nobody.
       final err = e.toString().toLowerCase();
-      final String message;
-      if (err.contains('notfound') || err.contains('devicesnotfound')) {
-        message = 'No microphone found. Connect one, or check that microphone '
-            'access is enabled in your system settings, then try again.';
-      } else if (err.contains('notallowed') ||
-          err.contains('permission') ||
-          err.contains('denied')) {
-        message = 'Microphone blocked. Open the padlock in your browser\'s '
-            'address bar, set Microphone to "Allow", then reload and try again.';
-      } else if (err.contains('notreadable') || err.contains('trackstart')) {
-        message = 'Your microphone is being used by another app. Close it and '
-            'try again.';
-      } else {
-        message = 'Could not start recording. Please try again.';
+      var message = err.contains('notfound') || err.contains('devicesnotfound')
+          ? _l10n.r9GuestNoMic
+          : err.contains('notallowed') ||
+                  err.contains('permission') ||
+                  err.contains('denied')
+              ? _l10n.r9GuestMicBlocked
+              : err.contains('notreadable') || err.contains('trackstart')
+                  ? _l10n.r9GuestMicBusy
+                  : _l10n.r9GuestMicFailed;
+      // Browsers inside other apps often refuse the microphone outright.
+      if (RegExp(r'Instagram|FBA[NV]|FB_IAB|WhatsApp|; wv\)')
+          .hasMatch(web.window.navigator.userAgent)) {
+        message = '$message ${_l10n.r9GuestInApp}';
       }
       debugPrint('voice recording failed: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(duration: const Duration(seconds: 6), content: Text(message)),
-      );
+      _say(message, duration: const Duration(seconds: 6));
     }
   }
 
@@ -671,9 +641,7 @@ class _ChatScreenState extends State<ChatScreen>
         _pendingVoiceWav = null;
         _recordSeconds = 0;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not prepare that recording. Please try again.')),
-      );
+      _say(_l10n.r9GuestPrepareFailed);
     }
   }
 
@@ -744,10 +712,10 @@ class _ChatScreenState extends State<ChatScreen>
     if (discardedWav == null) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('Recording discarded.'),
+        content: Text(_l10n.r9GuestDiscarded),
         duration: const Duration(seconds: 4),
         action: SnackBarAction(
-          label: 'Undo',
+          label: _l10n.r9GuestUndo,
           onPressed: () {
             if (!mounted) return;
             // Guard against overwriting a newer take: if the guest recorded
@@ -780,15 +748,8 @@ class _ChatScreenState extends State<ChatScreen>
       _auditWav(bytes, recordedSeconds);
       if (bytes.length > _maxMediaBytes) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            duration: const Duration(seconds: 5),
-            content: Text(
-              'That voice note is ${_mb(bytes.length)} MB — the maximum is '
-              '10 MB. Please record a shorter one.',
-            ),
-          ),
-        );
+        _say(_l10n.r9GuestVoiceTooBig(_mb(bytes.length)),
+            duration: const Duration(seconds: 5));
         return;
       }
       final filename = 'voice_${DateTime.now().millisecondsSinceEpoch}.wav';
@@ -821,11 +782,10 @@ class _ChatScreenState extends State<ChatScreen>
         // Non-fatal — the voice note is delivered; only the auto-reply is missed.
       }
     } catch (e) {
-      final message = _friendlyUploadError(e, 'voice note');
       if (!mounted) return;
+      final message = _friendlyUploadError(e, voice: true);
       if (_isRecording || _pendingVoiceWav != null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(message)));
+        _say(message);
         return;
       }
       // Keep the take: the review bar says why and Send tries again.
@@ -841,165 +801,19 @@ class _ChatScreenState extends State<ChatScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.transparent,
-      extendBodyBehindAppBar: true,
       resizeToAvoidBottomInset: true,
-      appBar: _buildAppBar(),
       body: AuroraBackground(
         intensity: 0.45,
-        child: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              const SizedBox(height: kToolbarHeight + 24),
-              if (_status == _ChatStatus.open && _mode == 'intervene')
-                _buildInterventionBanner(),
-              Expanded(
-                child: _status == _ChatStatus.open
-                    ? _buildThread()
-                    : _buildStatus(),
-              ),
-              if (_status == _ChatStatus.open) _buildInputBar(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  PreferredSizeWidget _buildAppBar() {
-    return PreferredSize(
-      preferredSize: const Size.fromHeight(kToolbarHeight),
-      child: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: AppBar(
-            backgroundColor: context.palette.glassTint,
-            elevation: 0,
-            surfaceTintColor: Colors.transparent,
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: context.palette.brand,
-                  ),
-                  child: Icon(Icons.support_agent,
-                      color: context.palette.onFill, size: 18),
-                ),
-                const SizedBox(width: 10),
-                // When the official listing name is known, lead with it as the
-                // header and keep the Alfred identity as a small concierge tag.
-                // Falls back to plain "Alfred" branding when no name is loaded.
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: _propertyName != null
-                        ? [
-                            Text(
-                              _propertyName!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.manrope(
-                                  fontWeight: FontWeight.w500,
-                                  fontSize: 16,
-                                  height: 1.1,
-                                  color: context.palette.textPrimary),
-                            ),
-                            Text(
-                              '${AppLocalizations.of(context).butlerName} · Concierge',
-                              style: GoogleFonts.manrope(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
-                                  color: context.palette.primary),
-                            ),
-                          ]
-                        : [
-                            Text(AppLocalizations.of(context).butlerName,
-                                style: GoogleFonts.marcellus(
-                                    fontWeight: FontWeight.w400,
-                                    fontSize: 18,
-                                    color: context.palette.primary)),
-                          ],
-                  ),
-                ),
-              ],
+        child: Column(
+          children: [
+            GuestHeader(homeName: _propertyName),
+            Expanded(
+              child: _status == _ChatStatus.open
+                  ? _buildThread()
+                  : _buildStatus(),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInterventionBanner() {
-    final amber = context.palette.hand;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: amber.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: amber.withValues(alpha: 0.35)),
-              boxShadow: [
-                BoxShadow(
-                  color: amber.withValues(alpha: 0.22),
-                  blurRadius: 18,
-                  spreadRadius: -2,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                AnimatedBuilder(
-                  animation: _pulseCtrl,
-                  builder: (_, __) {
-                    final t = _pulseCtrl.value;
-                    return Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: amber,
-                        boxShadow: [
-                          BoxShadow(
-                            color: amber.withValues(alpha: 0.55 + 0.35 * t),
-                            blurRadius: 6 + 6 * t,
-                            spreadRadius: 0,
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    ChatSystemMessages.formatForGuest(
-                      _hostIsHere
-                          ? ChatSystemMessages.hostJoined
-                          : ChatSystemMessages.intervene,
-                      hostName: _hostName,
-                      language: _guestLanguage,
-                    ),
-                    style: GoogleFonts.manrope(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: context.palette.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+            if (_status == _ChatStatus.open) _buildInputBar(),
+          ],
         ),
       ),
     );
@@ -1010,7 +824,7 @@ class _ChatScreenState extends State<ChatScreen>
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Text(
-          'Send a message to start the conversation.',
+          _l10n.r9GuestEmpty,
           textAlign: TextAlign.center,
           style: GoogleFonts.manrope(
               color: context.palette.textSecondary, fontSize: 14, height: 1.5),
@@ -1022,26 +836,42 @@ class _ChatScreenState extends State<ChatScreen>
   Widget _buildThread() {
     final visible = [
       ..._withHostJoined(_dedupeSystemMarkers(_messages)),
+      // Handed over with no line stored for it (yet): say it at the end.
+      if (_mode == 'intervene' && !_handOverShown)
+        <String, dynamic>{
+          'sender_type': 'system',
+          'content': ChatSystemMessages.intervene,
+        },
       ..._optimistic,
     ];
     if (visible.isEmpty && !_isWaiting) return _buildEmptyState();
-    return ListView.builder(
-      controller: _scrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      itemCount: visible.length + (_isWaiting ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index == visible.length) return _buildTypingIndicator();
-        return _buildBubble(visible[index]);
-      },
+    return LayoutBuilder(
+      builder: (context, box) => ListView.builder(
+        controller: _scrollController,
+        padding: EdgeInsets.symmetric(
+            horizontal: max(16, (box.maxWidth - guestColumnWidth) / 2),
+            vertical: 8),
+        itemCount: visible.length + (_isWaiting ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index == visible.length) return _buildTypingIndicator();
+          return _buildBubble(visible[index],
+              first: index == 0 ||
+                  visible[index - 1]['sender_type'] !=
+                      visible[index]['sender_type']);
+        },
+      ),
     );
   }
 
-  // Has the host written since the last hand-over? Same rule as the backend's
-  // _host_is_writing.
-  bool get _hostIsHere {
+  // Is the hand-over already told: its own line, or the host writing?
+  bool get _handOverShown {
     for (final m in _messages.reversed) {
       if (m['sender_type'] == 'host') return true;
-      if (m['sender_type'] == 'system') return false;
+      if (m['sender_type'] == 'system') {
+        return ChatSystemMessages.inferModeFromSystemMessage(
+                (m['content'] as String?) ?? '') ==
+            'intervene';
+      }
     }
     return false;
   }
@@ -1066,119 +896,64 @@ class _ChatScreenState extends State<ChatScreen>
     return out;
   }
 
-  // Everything that replaces the chat and its input bar.
+  // Everything that replaces the chat and its input bar. In the guest's
+  // language once we know it, the phone's until then.
   Widget _buildStatus() {
-    // No guest language from the server yet, so these follow the phone's.
-    final es = WidgetsBinding.instance.platformDispatcher.locale.languageCode ==
-        'es';
+    final l10n = _l10n;
     return switch (_status) {
-      _ChatStatus.closed => _buildNotice(
-          Icons.lock_outline_rounded,
-          'This conversation has ended',
-          body: _closedMessage,
+      _ChatStatus.closed => GuestNotice(
+          icon: Icons.lock_outline_rounded,
+          title: l10n.r9GuestClosedTitle,
+          body: l10n.r9GuestClosedBody,
         ),
-      _ChatStatus.brokenLink => _buildNotice(
-          Icons.link_off_rounded,
-          es
-              ? 'Este enlace no funciona. Pide uno nuevo a tu anfitrión.'
-              : "This link doesn't work. Ask your host for a new one.",
+      _ChatStatus.brokenLink => GuestNotice(
+          icon: Icons.link_off_rounded,
+          title: l10n.r9GuestBrokenLink,
         ),
-      _ChatStatus.couldNotOpen => _buildNotice(
-          Icons.cloud_off_rounded,
-          es ? 'No pudimos abrir tu chat.' : "We couldn't open your chat.",
-          body: !_rateLimited
-              ? null
-              : es
-                  ? 'Espera unos minutos e inténtalo de nuevo.'
-                  : 'Wait a few minutes, then try again.',
+      _ChatStatus.couldNotOpen => GuestNotice(
+          icon: Icons.cloud_off_rounded,
+          title: l10n.r9GuestCouldNotOpen,
+          body: _rateLimited ? l10n.r9GuestWait : null,
           action: FilledButton(
             onPressed: _bootstrapGuestSession,
-            child: Text(es ? 'Reintentar' : 'Try again'),
+            child: Text(l10n.r9GuestRetry),
           ),
         ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => Center(
+          child: CircularProgressIndicator(semanticsLabel: l10n.r9GuestOpening)),
     };
   }
 
-  Widget _buildNotice(IconData icon, String title,
-      {String? body, Widget? action}) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28),
-        child: GlassPanel(
-          radius: 20,
-          blurSigma: 18,
-          tint: context.palette.glassTint,
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 40, color: context.palette.textSecondary),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.marcellus(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w400,
-                  color: context.palette.textPrimary,
-                ),
-              ),
-              if (body != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  body,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.manrope(
-                    fontSize: 14,
-                    height: 1.5,
-                    color: context.palette.textSecondary,
-                  ),
-                ),
-              ],
-              if (action != null) ...[
-                const SizedBox(height: 20),
-                action,
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildImageBubble(String storagePath, bool isGuest) {
+  Widget _buildImageBubble(String storagePath) {
     final publicUrl = Supabase.instance.client.storage
         .from('chat_media')
         .getPublicUrl(storagePath);
-    return Align(
-      alignment: isGuest ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        constraints: const BoxConstraints(maxWidth: 280),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Image.network(
-            publicUrl,
-            fit: BoxFit.cover,
-            loadingBuilder: (_, child, loadingProgress) {
-              if (loadingProgress == null) return child;
-              return Container(
-                width: 200,
-                height: 150,
-                color: context.palette.surfaceAlt,
-                child: Center(
-                  child: CircularProgressIndicator(color: context.palette.primary),
-                ),
-              );
-            },
-            errorBuilder: (_, __, ___) => Container(
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 280),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.network(
+          publicUrl,
+          fit: BoxFit.cover,
+          semanticLabel: _l10n.r9GuestImage,
+          loadingBuilder: (_, child, loadingProgress) {
+            if (loadingProgress == null) return child;
+            return Container(
               width: 200,
-              height: 80,
+              height: 150,
               color: context.palette.surfaceAlt,
               child: Center(
-                child: Icon(Icons.broken_image_outlined, color: context.palette.textMuted),
+                child: CircularProgressIndicator(color: context.palette.primary),
               ),
+            );
+          },
+          errorBuilder: (_, __, ___) => Container(
+            width: 200,
+            height: 80,
+            color: context.palette.surfaceAlt,
+            child: Center(
+              child: Icon(Icons.broken_image_outlined,
+                  color: context.palette.textMuted),
             ),
           ),
         ),
@@ -1206,82 +981,50 @@ class _ChatScreenState extends State<ChatScreen>
     return out;
   }
 
-  Widget _buildBubble(Map<String, dynamic> msg) {
+  Widget _buildBubble(Map<String, dynamic> msg, {required bool first}) {
+    final l10n = _l10n;
     if (msg['sender_type'] == 'system') {
-      final text = ChatSystemMessages.formatForGuest(
+      return GuestSystemLine(ChatSystemMessages.formatForGuest(
         msg['content'] as String,
         hostName: _hostName,
-        language: _guestLanguage,
-      );
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Center(
-          child: MessageText(
-            text,
-            style: GoogleFonts.manrope(
-              fontSize: 11,
-              color: context.palette.textMuted,
-              fontStyle: FontStyle.italic,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ),
-      );
+        // The page's language: the guest's, else the phone's.
+        language: l10n.localeName,
+      ));
     }
-    final isGuest = msg['sender_type'] == 'guest';
-    final messageType = msg['message_type'] as String? ?? 'text';
-    if (messageType == 'image') {
-      return _buildImageBubble(msg['media_url'] as String, isGuest);
-    }
-    if (messageType == 'audio') {
-      return _AudioBubble(
-        storagePath: msg['media_url'] as String,
-        isGuest: isGuest,
-      );
-    }
-    final p = context.palette;
-    final (bg, fg) = switch (msg['sender_type']) {
-      'guest' => (p.surface, p.textPrimary),
-      'host' => (p.textPrimary, p.background),
-      _ => (p.brand, p.onFill),
+    final from = switch (msg['sender_type']) {
+      'guest' => GuestSender.guest,
+      'host' => GuestSender.host,
+      _ => GuestSender.assistant,
     };
-    final bubble = Align(
-      alignment: isGuest ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        constraints: const BoxConstraints(maxWidth: 520),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isGuest ? 16 : 4),
-            bottomRight: Radius.circular(isGuest ? 4 : 16),
-          ),
-          border: isGuest ? Border.all(color: context.palette.border) : null,
-          boxShadow: context.palette.cardShadow,
-        ),
-        child: MessageText(
-          msg['content'] as String,
-          style: GoogleFonts.manrope(color: fg, fontSize: 14, height: 1.45),
-        ),
-      ),
-    );
+    final mine = from == GuestSender.guest;
     final error = msg['_error'] as String?;
-    if (error == null) return bubble;
-    final es = ChatSystemMessages.isSpanish(_guestLanguage);
-    final label = error == 'rate'
-        ? (es
-            ? 'No se envió · Espera un momento y reintenta'
-            : 'Not sent · Wait a moment, then retry')
-        : (es ? 'No se envió · Toca para reintentar' : 'Not sent · Tap to retry');
+    final content = switch (msg['message_type'] as String? ?? 'text') {
+      'image' => _buildImageBubble(msg['media_url'] as String),
+      'audio' => _AudioBubble(storagePath: msg['media_url'] as String),
+      _ => GuestBubble(
+          text: msg['content'] as String, from: from, failed: error != null),
+    };
+    final row = GuestRow(
+      mine: mine,
+      sender: !first || mine
+          ? null
+          : from == GuestSender.assistant
+              ? l10n.butlerName
+              : _hostName.isEmpty
+                  ? l10n.r9GuestHost
+                  : _hostName,
+      time: guestTime(context, msg['created_at']),
+      child: content,
+    );
+    if (error == null) return row;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Opacity(opacity: 0.6, child: bubble),
+        row,
         RetryLine(
-          label: label,
+          label: error == 'rate'
+              ? l10n.r9GuestNotSentRate
+              : l10n.r9GuestNotSent,
           onPressed: _isWaiting ? null : () => _sendMessage(retry: msg),
         ),
       ],
@@ -1297,7 +1040,6 @@ class _ChatScreenState extends State<ChatScreen>
         decoration: BoxDecoration(
           color: context.palette.brand,
           borderRadius: BorderRadius.circular(16),
-          boxShadow: context.palette.cardShadow,
         ),
         child: const _TypingDots(),
       ),
@@ -1331,8 +1073,8 @@ class _ChatScreenState extends State<ChatScreen>
         Expanded(
           child: Text(
             nearLimit
-                ? '${remaining}s left'
-                : 'Recording — max ${_clock(_maxRecordSeconds)}',
+                ? _l10n.r9GuestSecondsLeft(remaining)
+                : _l10n.r9GuestRecordingMax(_clock(_maxRecordSeconds)),
             style: GoogleFonts.manrope(
               fontSize: 12,
               color: nearLimit ? danger : context.palette.textMuted,
@@ -1357,10 +1099,12 @@ class _ChatScreenState extends State<ChatScreen>
             strokeWidth: 2, color: context.palette.primary),
         ),
         const SizedBox(width: 12),
-        Text(
-          'Preparing voice note…',
-          style: GoogleFonts.manrope(
-              fontSize: 13, color: context.palette.textSecondary),
+        Expanded(
+          child: Text(
+            _l10n.r9GuestPreparing,
+            style: GoogleFonts.manrope(
+                fontSize: 13, color: context.palette.textSecondary),
+          ),
         ),
       ],
     );
@@ -1387,7 +1131,7 @@ class _ChatScreenState extends State<ChatScreen>
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            _voiceError ?? 'Voice note ready',
+            _voiceError ?? _l10n.r9GuestVoiceReady,
             style: GoogleFonts.manrope(
                 fontSize: 12,
                 color: _voiceError == null
@@ -1399,23 +1143,16 @@ class _ChatScreenState extends State<ChatScreen>
         ),
         IconButton(
           onPressed: _discardPendingVoice,
-          tooltip: 'Delete recording',
+          tooltip: _l10n.r9GuestDelete,
           icon: const Icon(Icons.delete_outline_rounded, size: 20),
           color: context.palette.danger,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         ),
         const SizedBox(width: 4),
-        IconButton(
+        GoldSend(
           onPressed: _isWaiting ? null : _sendPendingVoice,
-          tooltip: 'Send voice note',
-          icon: const Icon(Icons.send, size: 20),
-          style: IconButton.styleFrom(
-            backgroundColor: context.palette.brand,
-            foregroundColor: context.palette.onFill,
-            disabledBackgroundColor: context.palette.border,
-            padding: const EdgeInsets.all(12),
-          ),
+          label: _l10n.r9GuestSendVoice,
         ),
       ],
     );
@@ -1424,73 +1161,26 @@ class _ChatScreenState extends State<ChatScreen>
   Widget _buildInputBar() {
     return SafeArea(
       top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: GlassPanel(
-          radius: 28,
-          blurSigma: 20,
-          tint: context.palette.glassTintStrong,
-          padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
-          child: _isRecording
-              ? _buildRecordingBar()
-              : _processingVoice
-                  ? _buildVoiceProcessingBar()
-                  : _pendingVoiceWav != null
-                      ? _buildVoiceReviewBar()
-                      : Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _controller,
-                  focusNode: _inputFocus,
-                  decoration: InputDecoration(
-                    hintText: 'Type a message...',
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
-                    ),
-                    hintStyle:
-                        GoogleFonts.manrope(color: context.palette.textMuted, fontSize: 14),
-                  ),
-                  style: GoogleFonts.manrope(fontSize: 14),
-                  onSubmitted: (_) => _sendMessage(),
-                  textInputAction: TextInputAction.send,
-                ),
-              ),
-              IconButton(
-                onPressed: _isWaiting ? null : _pickAndSendImage,
-                icon: const Icon(Icons.image_outlined, size: 20),
-                color: context.palette.textSecondary,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              ),
-              IconButton(
-                // Only ever "start" here: once recording, this whole Row is
-                // replaced by the recording bar, whose Stop button takes this
-                // button's place.
-                onPressed: _isWaiting ? null : _startRecording,
-                tooltip: 'Record a voice note',
-                icon: const Icon(Icons.mic_none_rounded, size: 20),
-                color: context.palette.textSecondary,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              ),
-              const SizedBox(width: 4),
-              IconButton(
-                onPressed: _isWaiting ? null : _sendMessage,
-                icon: const Icon(Icons.send, size: 20),
-                style: IconButton.styleFrom(
-                  backgroundColor: context.palette.brand,
-                  foregroundColor: context.palette.onFill,
-                  disabledBackgroundColor: context.palette.border,
-                  padding: const EdgeInsets.all(12),
-                ),
-              ),
-            ],
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: guestColumnWidth),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: _isRecording
+                ? GuestPill(child: _buildRecordingBar())
+                : _processingVoice
+                    ? GuestPill(child: _buildVoiceProcessingBar())
+                    : _pendingVoiceWav != null
+                        ? GuestPill(child: _buildVoiceReviewBar())
+                        : GuestComposer(
+                            controller: _controller,
+                            focusNode: _inputFocus,
+                            busy: _isWaiting,
+                            onSend: _sendMessage,
+                            onPhoto: _pickAndSendImage,
+                            onMic: _startRecording,
+                          ),
           ),
         ),
       ),
@@ -1561,7 +1251,7 @@ class _StopRecordingButtonState extends State<_StopRecordingButton>
           ),
           child: IconButton(
             onPressed: widget.onPressed,
-            tooltip: 'Stop recording',
+            tooltip: AppLocalizations.of(context).r9GuestStop,
             icon: const Icon(Icons.stop_rounded, size: 20),
             style: IconButton.styleFrom(
               backgroundColor: danger,
@@ -1575,9 +1265,7 @@ class _StopRecordingButtonState extends State<_StopRecordingButton>
   }
 }
 
-/// The "you are being recorded" tell. Its own widget with its own ticker:
-/// _ChatScreenState is a SingleTickerProviderStateMixin and its _pulseCtrl is
-/// already spoken for by the intervention banner.
+/// The "you are being recorded" tell, with its own ticker.
 class _RecordingDot extends StatefulWidget {
   const _RecordingDot();
 
@@ -1649,8 +1337,7 @@ class _RecordingDotState extends State<_RecordingDot>
 
 class _AudioBubble extends StatefulWidget {
   final String storagePath;
-  final bool isGuest;
-  const _AudioBubble({required this.storagePath, required this.isGuest});
+  const _AudioBubble({required this.storagePath});
 
   @override
   State<_AudioBubble> createState() => _AudioBubbleState();
@@ -1688,41 +1375,39 @@ class _AudioBubbleState extends State<_AudioBubble> {
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: widget.isGuest ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: context.palette.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: context.palette.border),
-          boxShadow: context.palette.cardShadow,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              onPressed: _togglePlay,
-              icon: Icon(
-                _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                size: 22,
-              ),
-              tooltip: _playing ? 'Pause' : 'Play',
-              color: context.palette.primary,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: context.palette.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.palette.borderStrong),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            onPressed: _togglePlay,
+            icon: Icon(
+              _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              size: 22,
             ),
-            const SizedBox(width: 6),
-            Text(
-              'Voice message',
+            tooltip: _playing ? l10n.r9GuestPause : l10n.r9GuestPlay,
+            color: context.palette.primary,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              l10n.r9GuestVoiceMessage,
               style: GoogleFonts.manrope(
                 fontSize: 13,
                 color: context.palette.textPrimary,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

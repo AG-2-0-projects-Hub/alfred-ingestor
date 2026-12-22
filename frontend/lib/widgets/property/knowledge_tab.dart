@@ -622,6 +622,8 @@ class _KnowledgeTabState extends State<KnowledgeTab> {
           decoration: InputDecoration(
             hintText: _l.r4KHint,
             hintMaxLines: 2,
+            helperText: _l.r4KForget,
+            helperMaxLines: 2,
           ),
         ),
         if (_knowledgeError != null) ...[

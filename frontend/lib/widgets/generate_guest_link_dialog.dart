@@ -390,7 +390,7 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
         _picker(l10n, home),
         if (blocked) ...[
           const SizedBox(height: 4),
-          Text(notReadyReason(l10n, propertyPhase(home)),
+          Text(homeNotReadyReason(l10n, home),
               style: GoogleFonts.manrope(fontSize: 13, color: p.textSecondary)),
         ],
         const SizedBox(height: 12),
@@ -497,7 +497,7 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
                     // Explicit colours: the reason has to be readable.
                     name(h, _blocked(h) ? p.textSecondary : p.textPrimary),
                     if (_blocked(h))
-                      Text(notReadyReason(l10n, propertyPhase(h)),
+                      Text(homeNotReadyReason(l10n, h),
                           style: GoogleFonts.manrope(
                               fontSize: 11, color: p.textSecondary)),
                   ],

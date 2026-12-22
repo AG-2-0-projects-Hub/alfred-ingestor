@@ -6,7 +6,11 @@ import type { BrowserContext } from 'playwright';
 // browser. Call it before the first page opens, then check that the returned list is empty.
 export async function watchAppErrors(ctx: BrowserContext): Promise<string[]> {
   const errors: string[] = [];
-  ctx.on('weberror', (e) => errors.push(e.error().message.split('\n')[0]));
+  ctx.on('weberror', (e) => {
+    const line = e.error().message.split('\n')[0];
+    // A scenario's own init script in a frame without storage (about:blank), not the app.
+    if (!/'(local|session)Storage' property from 'Window'/.test(line)) errors.push(line);
+  });
   await ctx.route('**/assets/.env', async (r) => {
     const res = await r.fetch();
     const settings = (await res.text()).replace(/^SENTRY_DSN=.*$/m, '');

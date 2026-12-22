@@ -29,72 +29,59 @@ class ChatPane extends StatelessWidget {
     this.note,
   });
 
-  /// Below this the chat's own one-column layout is used, as on a phone.
-  static const _twoColumnsFrom = 760.0;
-
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final l10n = AppLocalizations.of(context);
-    return LayoutBuilder(builder: (context, box) {
-      // The chat decides between its one- and two-column layouts from the
-      // screen's width. Inside the pane the room is the pane's, so it is told
-      // that (and that is all it reads: typing and sending do not depend on it).
-      final mq = MediaQuery.of(context);
-      final width = box.maxWidth < _twoColumnsFrom ? 599.0 : box.maxWidth;
-      return MediaQuery(
-        data: mq.copyWith(size: Size(width, box.maxHeight)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (onBack != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: onBack,
-                  style: TextButton.styleFrom(
-                      foregroundColor: p.textPrimary,
-                      minimumSize: const Size(44, 44),
-                      visualDensity: VisualDensity.standard),
-                  icon: const Icon(Icons.chevron_left_rounded),
-                  label: Text(l10n.shellNavChats,
-                      semanticsLabel: l10n.r2BackToChats),
-                ),
-              ),
-            if (note != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Row(children: [
-                    Icon(Icons.info_outline_rounded,
-                        size: 16, color: p.textSecondary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(note!,
-                          style: GoogleFonts.manrope(
-                              fontSize: 13, color: p.textPrimary)),
-                    ),
-                  ]),
-                ),
-              ),
-            Expanded(
-              child: KeyedSubtree(
-                key: GlobalObjectKey('chat-pane-$bookingId'),
-                child: ChatLiveDialog(
-                  embedded: true,
-                  bookingId: bookingId,
-                  propertyId: propertyId,
-                  propertyName: data.propertyNameOf(propertyId),
-                  onResolved: data.onChatResolved,
-                  onClose: onClose,
-                ),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (onBack != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: onBack,
+              style: TextButton.styleFrom(
+                  foregroundColor: p.textPrimary,
+                  minimumSize: const Size(44, 44),
+                  visualDensity: VisualDensity.standard),
+              icon: const Icon(Icons.chevron_left_rounded),
+              label: Text(l10n.shellNavChats,
+                  semanticsLabel: l10n.r2BackToChats),
             ),
-          ],
+          ),
+        if (note != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Row(children: [
+                Icon(Icons.info_outline_rounded,
+                    size: 16, color: p.textSecondary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(note!,
+                      style: GoogleFonts.manrope(
+                          fontSize: 13, color: p.textPrimary)),
+                ),
+              ]),
+            ),
+          ),
+        Expanded(
+          child: KeyedSubtree(
+            key: GlobalObjectKey('chat-pane-$bookingId'),
+            child: ChatLiveDialog(
+              embedded: true,
+              bookingId: bookingId,
+              propertyId: propertyId,
+              propertyName: data.propertyNameOf(propertyId),
+              onResolved: data.onChatResolved,
+              onClose: onClose,
+            ),
+          ),
         ),
-      );
-    });
+      ],
+    );
   }
 }
 

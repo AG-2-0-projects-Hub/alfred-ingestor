@@ -152,11 +152,21 @@ BasicValue? basicValue(Map<String, dynamic>? masterJson, BasicField f) {
   return null;
 }
 
-/// filled / total of the 12 fields.
-({int filled, int total}) basicsMeter(Map<String, dynamic>? masterJson) => (
-      filled: basicFields.where((f) => basicValue(masterJson, f) != null).length,
-      total: basicFields.length,
-    );
+/// The rows of "Lo básico". Not every home has a door code: it is listed (and
+/// counted) only when there is one.
+List<BasicField> shownBasics(Map<String, dynamic>? masterJson) => [
+      for (final f in basicFields)
+        if (f.id != 'doorCode' || basicValue(masterJson, f) != null) f
+    ];
+
+/// filled / total of the rows shown.
+({int filled, int total}) basicsMeter(Map<String, dynamic>? masterJson) {
+  final shown = shownBasics(masterJson);
+  return (
+    filled: shown.where((f) => basicValue(masterJson, f) != null).length,
+    total: shown.length,
+  );
+}
 
 /// "••••" for a secret; the text otherwise.
 String masked(String value) => '•' * (value.length.clamp(4, 8));

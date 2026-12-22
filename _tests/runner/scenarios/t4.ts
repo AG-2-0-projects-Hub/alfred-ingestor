@@ -6,9 +6,9 @@ import { judgeScreenshot } from '../lib/screenshot-judge.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // T4 — guest-links-01
-// Layer 2 (Playwright + staging backend). The one "Guest Links" block (B3b), in the live chat
-// popup, the live chat page (desktop and phone); and the new-link sheet's links:
-//   - a header, one line, and a Copy button per channel (web always; WhatsApp and Telegram only
+// Layer 2 (Playwright + staging backend). The one guest links block (B3b, R5), in the live chat
+// popup, the live chat page (desktop: side panel; phone: ⋮ > Guest links); and the new-link sheet's links:
+//   - "{guest}’s links", one line, and a Copy button per channel (web always; WhatsApp and Telegram only
 //     when the app is set up with them); no raw web addresses on screen;
 //   - Copy puts the right link on the clipboard (web link, wa.me link with the booking in its
 //     message, t.me link with ?start=);
@@ -84,8 +84,8 @@ export async function runT4(): Promise<ScenarioResult> {
     const looksRight = async (p: Page, where: string) => {
       await semantics(p);
       const text = await screenText(p);
-      check(`${where}: header and line`, text.includes('Guest Links') && text.includes('Send your guest one of these. Sebastian answers on whichever they use.'));
-      check(`${where}: web row`, text.includes('Guest chat web link'));
+      check(`${where}: header and line`, text.includes(`${guestName}’s links`) && text.includes(`Sebastian answers on whichever ${guestName} uses.`));
+      check(`${where}: web row`, text.includes('Web chat'));
       check(`${where}: WhatsApp row ${hasWhatsapp ? 'shown' : 'hidden'}`, text.includes('WhatsApp') === hasWhatsapp);
       check(`${where}: Telegram row ${hasTelegram ? 'shown' : 'hidden'}`, text.includes('Telegram') === hasTelegram);
       check(`${where}: no raw web address on screen`, !text.includes('http') && !text.includes('chat?booking='));
@@ -93,7 +93,9 @@ export async function runT4(): Promise<ScenarioResult> {
     };
 
     // ── 1. The live chat popup on the dashboard ──
-    let ctx = await newCtx(false);
+    // Under 1024 px wide: from there the dashboard opens the chat beside the Chats list instead.
+    const WINDOW = { width: 1000, height: 2000 };
+    let ctx = await newCtx(false, WINDOW);
     page = await ctx.newPage();
     await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
     await page.waitForTimeout(8_000);
@@ -114,7 +116,7 @@ export async function runT4(): Promise<ScenarioResult> {
       await page!.waitForTimeout(300);
       return said;
     };
-    const said = await copy('Guest chat web link');
+    const said = await copy('Web chat');
     const web = await clip(page);
     check('popup: Copy puts the web link on the clipboard', /^https?:\/\//.test(web) && web.includes(booking), web.replace(booking, '<booking>').slice(0, 80));
     check('popup: the button says Copied', said);
@@ -131,7 +133,7 @@ export async function runT4(): Promise<ScenarioResult> {
     await ctx.close();
 
     // ── 2. The clipboard is blocked: the link is shown, selectable ──
-    ctx = await newCtx(true);
+    ctx = await newCtx(true, WINDOW);
     page = await ctx.newPage();
     await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
     await page.waitForTimeout(8_000);
@@ -139,7 +141,7 @@ export async function runT4(): Promise<ScenarioResult> {
     await page.getByRole('button', { name: new RegExp(guestName) }).first().click();
     await page.waitForTimeout(4_000);
     await semantics(page);
-    await page.getByRole('button', { name: 'Copy Guest chat web link', exact: true }).last().click();
+    await page.getByRole('button', { name: 'Copy Web chat', exact: true }).last().click();
     await page.waitForTimeout(1_500);
     await semantics(page);
     const blockedText = await screenText(page);
@@ -149,7 +151,7 @@ export async function runT4(): Promise<ScenarioResult> {
     let verdict = { pass: false, notes: 'judge unavailable' };
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
-        verdict = await judgeScreenshot(png, "A dialog with a Guest Links section. Under the first row (Guest chat web link) there is a small line \"Couldn't copy automatically. Select the link and copy it:\" followed by a web address that contains \"chat?booking=\".");
+        verdict = await judgeScreenshot(png, "A chat window with a side panel holding the guest's links (a heading ending in \"links\"). Under the \"Web chat\" row there is a small line \"Couldn't copy automatically. Select the link and copy it:\" followed by a web address that contains \"chat?booking=\".");
         break;
       } catch (e) {
         verdict = { pass: false, notes: `judge unavailable: ${(e as Error).message.slice(0, 60)}` };
@@ -157,11 +159,11 @@ export async function runT4(): Promise<ScenarioResult> {
       }
     }
     check('blocked: shows the link to select', verdict.pass, verdict.notes.slice(0, 120));
-    check('blocked: never says Copied', !blockedText.includes('Copied Guest chat web link') && !blockedText.includes('Copied!'));
+    check('blocked: never says Copied', !blockedText.includes('Copied Web chat') && !blockedText.includes('Copied!'));
     await shot(page, 'popup-blocked');
     await ctx.close();
 
-    // ── 3. The live chat page: desktop, then phone (the sheet behind the link icon) ──
+    // ── 3. The live chat page: desktop, then phone (⋮ > Guest links) ──
     ctx = await newCtx(false, VP);
     page = await ctx.newPage();
     await page.goto(stagingUrlWithBypass(`/chat-live?booking=${booking}&property=${PROP}`), { waitUntil: 'networkidle', timeout: 60_000 });
@@ -171,7 +173,10 @@ export async function runT4(): Promise<ScenarioResult> {
     await page.setViewportSize({ width: 400, height: 860 });
     await page.waitForTimeout(2_000);
     await semantics(page);
-    await page.getByRole('button', { name: 'Guest links' }).first().click();
+    await page.getByRole('button', { name: 'More', exact: true }).first().click();
+    await page.waitForTimeout(800);
+    await semantics(page);
+    await page.getByRole('menuitem', { name: 'Guest links' }).first().click();
     await page.waitForTimeout(1_500);
     await looksRight(page, 'page phone sheet');
     await shot(page, 'page-phone-sheet');

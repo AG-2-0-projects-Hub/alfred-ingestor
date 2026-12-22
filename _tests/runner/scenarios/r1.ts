@@ -154,7 +154,7 @@ export async function runR1(): Promise<ScenarioResult> {
       need('conflict home: line and Review', (await sees(p, "Some details don't match")) && (await has(p, 'Review: Villa Los Arcos')));
       need('failed home: line and Retry', (await sees(p, 'Training failed')) && (await has(p, 'Retry: Cabaña Sur')));
       need('stopped home: line and Continue', (await sees(p, 'Training stopped')) && (await has(p, 'Continue training: Depa Norte')));
-      need('unreadable link home: tag, line and Review', (await sees(p, 'Check the link')) && (await sees(p, "We couldn't read your listing")) && (await has(p, 'Review: Casa Link')));
+      need('unreadable link home: tag, line and Fix link', (await sees(p, 'Check the link')) && (await sees(p, "Sebastian couldn't open your Airbnb link")) && (await has(p, 'Fix link: Casa Link')));
       need('training home: line, no button', (await sees(p, 'Sebastian is training…')) && !(await has(p, 'Open Ático Sol')));
       need('homes without a chip offer the guest link', (await btn(p, 'Guest link').count()) >= 2);
       need('phone: "+ Add property" by the heading, no tile', (await has(p, '+ Add property')) && !(await sees(p, 'Connect your Airbnb listing', 500)));
@@ -315,7 +315,7 @@ export async function runR1(): Promise<ScenarioResult> {
       need('es value line', await sees(p, /Este mes Sebastián respondió 42 mensajes y te ahorró 1[.,]4 h/));
       need('es sections', (await sees(p, 'Atención')) && (await sees(p, 'Tus propiedades')) && (await has(p, '+ Agregar propiedad')));
       need('es row buttons', (await has(p, 'Ver el chat de Ana')) && (await has(p, 'Responder a Luis')) && (await sees(p, 'Foto')));
-      need('es home problems', (await has(p, 'Revisar: Villa Los Arcos')) && (await has(p, 'Reintentar: Cabaña Sur')) && (await has(p, 'Continuar entrenamiento: Depa Norte')) && (await has(p, 'Revisar: Casa Link')));
+      need('es home problems', (await has(p, 'Revisar: Villa Los Arcos')) && (await has(p, 'Reintentar: Cabaña Sur')) && (await has(p, 'Continuar entrenamiento: Depa Norte')) && (await has(p, 'Corregir link: Casa Link')));
       need('es card lines', (await sees(p, 'La estancia de Pablo terminó')) && (await sees(p, 'Sin huéspedes ahora')) && (await sees(p, /Huésped: Marta · /)));
       await shot(p, 'r1-390-es-full');
       await ctx.close();

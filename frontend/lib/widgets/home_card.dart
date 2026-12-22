@@ -10,6 +10,7 @@ import '../utils/relative_time.dart';
 import 'alfred_writing.dart';
 import 'attention_row.dart';
 import 'conversation_pill.dart';
+import 'property/link_fix.dart';
 import 'property_card.dart';
 
 /// The home's own state in one line, here and on the Properties row; null when
@@ -17,11 +18,14 @@ import 'property_card.dart';
 String? homeSetupLine(AppLocalizations l10n, Map<String, dynamic> home) {
   final phase = propertyPhase(home);
   if (phase == PropertyPhase.processing) return l10n.homeLineTraining;
+  if (linkState(home) == LinkState.reading) return l10n.r3Rereading;
   return switch (setupNeed(home)) {
     HomeNeed.conflict => l10n.homeLineConflict,
     HomeNeed.failed => l10n.homeLineError,
     HomeNeed.stopped => l10n.homeLineStalled,
-    HomeNeed.link => l10n.homeLineLink,
+    HomeNeed.link => linkReadPartly(home) && linkState(home) == LinkState.degraded
+        ? l10n.rfLinkPartlyLine
+        : l10n.rfLinkBlockedLine,
     _ => phase == PropertyPhase.other ? l10n.homeLineOther : null,
   };
 }
@@ -104,7 +108,7 @@ class _HomeCardState extends State<HomeCard> {
       HomeNeed.stopped => (l10n.homeContinue, p.skins.warningInk),
       HomeNeed.failed => (l10n.homeRetry, p.skins.dangerInk),
       HomeNeed.conflict => (l10n.homeReview, p.skins.warningInk),
-      HomeNeed.link => (l10n.homeReview, p.skins.warningInk),
+      HomeNeed.link => (l10n.rfFixLink, p.skins.warningInk),
       _ => null,
     };
     // Home is about guests: a ready home opens its chats and "New Guest Link"
@@ -118,7 +122,12 @@ class _HomeCardState extends State<HomeCard> {
         ? null
         : setupLabel != null
             ? OutlinedButton(
-                onPressed: open,
+                // A broken link is fixed right here; the card still opens
+                // the details.
+                onPressed: need == HomeNeed.link
+                    ? () => showLinkFix(context, home,
+                        onSent: () => data.loadProperties(silent: true))
+                    : open,
                 style: _outline(setupLabel.$2),
                 child: Text(setupLabel.$1,
                     semanticsLabel: '${setupLabel.$1}: $name'),

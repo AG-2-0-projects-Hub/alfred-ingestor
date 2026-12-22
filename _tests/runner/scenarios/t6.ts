@@ -256,7 +256,7 @@ export async function runT6(): Promise<ScenarioResult> {
       await page.waitForTimeout(8_000);
       await semantics(page);
       if (!phone) {
-        const g = await isGold(page, 'Copy Guest chat web link');
+        const g = await isGold(page, 'Copy Web chat');
         check('desktop chat: Copy is NOT gold', !g.gold, g.rgb);
         await shot(page, `desktop-chat-${theme}`);
       }

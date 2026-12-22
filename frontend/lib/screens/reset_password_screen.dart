@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/app_localizations.dart';
 import '../services/push_notification_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/auth/auth_card.dart';
 import 'auth_screen.dart';
 import 'app_shell.dart';
 
@@ -27,7 +29,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   bool _isLoading = false;
   bool _showPassword = false;
-  String? _fieldError;
+  // A key into the texts, not a String, so a visible error follows a language switch.
+  String Function(AppLocalizations)? _fieldError;
 
   static const _minPasswordLength = 8;
 
@@ -60,20 +63,18 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   /// Same rules as auth_screen.dart's sign-up validation, duplicated rather
   /// than shared: only two call sites, and this keeps each screen's
   /// validation self-contained per this codebase's existing convention.
-  (String?, FocusNode?) _validateNewPassword(String password, String confirm) {
+  (String Function(AppLocalizations)?, FocusNode?) _validateNewPassword(
+      String password, String confirm) {
     if (password.length < _minPasswordLength) {
-      return ('Use at least $_minPasswordLength characters.', _passwordFocus);
+      return ((l) => l.authPasswordTooShort(_minPasswordLength), _passwordFocus);
     }
     if (!RegExp(r'[a-z]').hasMatch(password) ||
         !RegExp(r'[A-Z]').hasMatch(password) ||
         !RegExp(r'\d').hasMatch(password)) {
-      return (
-        'Use upper- and lower-case letters and at least one number.',
-        _passwordFocus,
-      );
+      return ((l) => l.authPasswordTooSimple, _passwordFocus);
     }
     if (password != confirm) {
-      return ("Passwords don't match.", _confirmFocus);
+      return ((l) => l.authPasswordMismatch, _confirmFocus);
     }
     return (null, null);
   }
@@ -93,28 +94,18 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       _fieldError = null;
     });
     try {
-      await Supabase.instance.client.auth.updateUser(
-        UserAttributes(password: password),
-      );
+      await Supabase.instance.client.auth
+          .updateUser(UserAttributes(password: password))
+          .timeout(authTimeout);
+      // Lets the browser offer to save the new password.
+      TextInput.finishAutofillContext();
       if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const AppShell()),
         );
       }
-    } on AuthException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message, style: context.onFillStyle), backgroundColor: context.palette.danger),
-        );
-      }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Something went wrong. Please try again.', style: context.onFillStyle),
-              backgroundColor: context.palette.danger),
-        );
-      }
+      if (mounted) setState(() => _fieldError = (l) => authErrorText(l, e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -137,156 +128,67 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.palette.background,
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: context.palette.primaryContainer,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(Icons.home_work_rounded,
-                          color: context.palette.primary, size: 20),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Larium',
-                      style: GoogleFonts.marcellus(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w400,
-                        color: context.palette.primary,
-                      ),
-                    ),
-                  ],
+    final l10n = AppLocalizations.of(context);
+    void clearError(String _) {
+      if (_fieldError != null) setState(() => _fieldError = null);
+    }
+
+    return AuthPage(
+      child: AutofillGroup(
+        onDisposeAction: AutofillContextAction.cancel,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AuthHeading(l10n.r9ResetTitle, body: l10n.r9ResetSubtitle),
+            const SizedBox(height: 24),
+            TextField(
+              controller: _passwordController,
+              focusNode: _passwordFocus,
+              autofillHints: const [AutofillHints.newPassword],
+              onChanged: clearError,
+              decoration: InputDecoration(
+                labelText: l10n.r9ResetNewPassword,
+                helperText: l10n.authPasswordHelper(_minPasswordLength),
+                helperMaxLines: 3,
+                suffixIcon: PasswordEye(
+                  shown: _showPassword,
+                  onPressed: () =>
+                      setState(() => _showPassword = !_showPassword),
                 ),
-                const SizedBox(height: 32),
-                Text(
-                  'Set a new password',
-                  style: GoogleFonts.marcellus(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w400,
-                    color: context.palette.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Choose a new password for your account',
-                  style: GoogleFonts.manrope(
-                    fontSize: 14,
-                    color: context.palette.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 32),
-                TextField(
-                  controller: _passwordController,
-                  focusNode: _passwordFocus,
-                  onChanged: (_) {
-                    if (_fieldError != null) setState(() => _fieldError = null);
-                  },
-                  decoration: InputDecoration(
-                    labelText: 'New password',
-                    helperText:
-                        'At least 8 characters, with upper- and lower-case and a number',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: IconButton(
-                        icon: Icon(
-                          _showPassword
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                          size: 20,
-                          color: context.palette.textMuted,
-                        ),
-                        splashRadius: 22,
-                        tooltip: _showPassword ? 'Hide password' : 'Show password',
-                        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                        padding: EdgeInsets.zero,
-                        onPressed: () =>
-                            setState(() => _showPassword = !_showPassword),
-                      ),
-                    ),
-                  ),
-                  obscureText: !_showPassword,
-                  textInputAction: TextInputAction.next,
-                  autofocus: true,
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _confirmController,
-                  focusNode: _confirmFocus,
-                  onChanged: (_) {
-                    if (_fieldError != null) setState(() => _fieldError = null);
-                  },
-                  decoration: const InputDecoration(
-                    labelText: 'Confirm password',
-                    prefixIcon: Icon(Icons.lock_outline),
-                  ),
-                  obscureText: !_showPassword,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _isLoading ? null : _submit(),
-                ),
-                if (_fieldError != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    _fieldError!,
-                    style: GoogleFonts.manrope(
-                        fontSize: 13, color: context.palette.danger),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                SizedBox(
-                  height: 48,
-                  child: FilledButton(
-                    onPressed: _isLoading ? null : _submit,
-                    child: _isLoading
-                        ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: context.palette.textMuted,
-                            ),
-                          )
-                        : Text(
-                            'Set new password',
-                            style: GoogleFonts.manrope(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Center(
-                  child: TextButton(
-                    onPressed: _isLoading ? null : _cancel,
-                    child: Text(
-                      'Cancel and sign in',
-                      style: GoogleFonts.manrope(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: context.palette.textSecondary,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
+              obscureText: !_showPassword,
+              textInputAction: TextInputAction.next,
+              autofocus: true,
             ),
-          ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _confirmController,
+              focusNode: _confirmFocus,
+              autofillHints: const [AutofillHints.newPassword],
+              onChanged: clearError,
+              decoration:
+                  InputDecoration(labelText: l10n.authConfirmPasswordLabel),
+              obscureText: !_showPassword,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _isLoading ? null : _submit(),
+            ),
+            if (_fieldError != null) AuthError(_fieldError!(l10n)),
+            const SizedBox(height: 20),
+            AuthButton(
+              label: l10n.r9ResetButton,
+              busy: _isLoading,
+              onPressed: _submit,
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: AuthLink(
+                label: l10n.r9ResetCancel,
+                color: context.palette.textSecondary,
+                onPressed: _isLoading ? null : _cancel,
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -242,7 +242,7 @@ export async function runR8(): Promise<ScenarioResult> {
       await type(p, textbox(p, /Airbnb link/), 'https://example.com/x');
       await semantics(p);
       t = await screenText(p);
-      check('A a link that is not Airbnb: Train off, other reason', (await disabled(button(p, 'Train').last())) && t.includes("That doesn't look like an Airbnb link"));
+      check('A a link that is not Airbnb: Train off, other reason', (await disabled(button(p, 'Train').last())) && t.includes("That's not an Airbnb link"));
       await textbox(p, /Airbnb link/).fill('');
       await textbox(p, /Airbnb link/).click();
       await p.keyboard.press('Control+A');

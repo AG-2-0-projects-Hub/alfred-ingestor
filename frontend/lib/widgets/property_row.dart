@@ -9,6 +9,7 @@ import '../utils/relative_time.dart';
 import '../utils/row_rules.dart';
 import 'alfred_writing.dart';
 import 'home_card.dart';
+import 'property/link_fix.dart';
 import 'property_card.dart';
 
 /// The home's one state line, with what it was built from. Shared by this row
@@ -172,9 +173,9 @@ class _PropertyRowState extends State<PropertyRow> {
     final fix = switch (actions.fix) {
       HomeNeed.stopped => (l10n.r3Continue, l10n.homeContinue, p.skins.warningInk),
       HomeNeed.failed => (l10n.homeRetry, l10n.homeRetry, p.skins.dangerInk),
-      HomeNeed.conflict ||
-      HomeNeed.link =>
+      HomeNeed.conflict =>
         (l10n.homeReview, l10n.homeReview, p.skins.warningInk),
+      HomeNeed.link => (l10n.rfFixLink, l10n.rfFixLink, p.skins.warningInk),
       _ => null,
     };
     final buttons = <Widget>[
@@ -197,7 +198,12 @@ class _PropertyRowState extends State<PropertyRow> {
         ),
       if (fix != null)
         OutlinedButton(
-          onPressed: openDetails,
+          // A broken link is fixed right here; the row still opens the
+          // details.
+          onPressed: actions.fix == HomeNeed.link
+              ? () => showLinkFix(context, home,
+                  onSent: () => data.loadProperties(silent: true))
+              : openDetails,
           style: _outline(fix.$3),
           child: Text(fix.$1, semanticsLabel: '${fix.$2}: $name'),
         ),

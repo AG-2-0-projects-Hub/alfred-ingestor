@@ -158,7 +158,7 @@ class _AppShellState extends State<AppShell> {
     final props = _data.properties;
     if (props.isEmpty) return l10n.shellNoHome;
     if (props.length == 1)
-      return notReadyReason(l10n, propertyPhase(props.first));
+      return homeNotReadyReason(l10n, props.first);
     return l10n.shellNoReadyHome;
   }
 

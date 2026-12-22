@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../profile/profile_parts.dart';
+import '../stored_file_row.dart';
 import 'property_actions.dart';
 import 'property_controller.dart';
 import 'property_walkthrough.dart';
@@ -37,21 +38,10 @@ class FilesTab extends StatelessWidget {
           else
             for (final n in names)
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
+                padding: const EdgeInsets.symmetric(vertical: 4),
                 decoration: BoxDecoration(
                     border: Border(top: BorderSide(color: p.border))),
-                child: Row(children: [
-                  Icon(Icons.insert_drive_file_outlined,
-                      size: 20, color: p.textSecondary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(n,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.manrope(
-                            fontSize: 14, color: p.textPrimary)),
-                  ),
-                ]),
+                child: StoredFileRow(propertyId: controller.id, name: n),
               ),
           const SizedBox(height: 12),
           wt.highlight(

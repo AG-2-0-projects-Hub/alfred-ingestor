@@ -153,6 +153,11 @@ export async function fakeDashboard(ctx: BrowserContext, data: FakeData) {
         return { conversation_id: m.conversation_id, sender_type: m.sender_type, created_at: seeded.get(key) };
       });
     }
+    // A chat window reads its guest and conversation by booking; the app asks for a plain list and
+    // expects one row.
+    if ((table === 'guests' || table === 'conversations') && url.searchParams.get('booking_id')?.startsWith('eq.')) {
+      rows = filtered(rows as Record<string, unknown>[], url);
+    }
     // A single row asked for (a chat window) gets the one its filters name.
     if (req.headers()['accept']?.includes('pgrst.object')) return json(r, filtered(rows as Record<string, unknown>[], url)[0] ?? null);
     return json(r, rows);

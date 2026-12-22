@@ -9,9 +9,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
+import '../utils/airbnb_link.dart';
 import '../widgets/aurora_background.dart';
 import '../widgets/drop_zone.dart';
 import '../widgets/glass_panel.dart';
+import '../widgets/property/link_fix.dart';
 import '../widgets/voice_recorder.dart';
 import '../widgets/conflict_questionnaire.dart';
 import '../widgets/add_property_walkthrough_panel.dart';
@@ -48,6 +50,8 @@ class AddPropertyScreen extends StatefulWidget {
 class _AddPropertyScreenState extends State<AddPropertyScreen> {
   final _nicknameController = TextEditingController();
   final _urlController = TextEditingController();
+  // The link a refused Train found on another home, and that home's name.
+  String? _takenUrl, _takenBy;
   final _scrollController = ScrollController();
   final _urlSectionKey = GlobalKey();
   final _uploadSectionKey = GlobalKey();
@@ -414,6 +418,42 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     }
   }
 
+  // "Fix link" / "Try again" on the failed screen was accepted: the backend is
+  // already running again, so follow it here.
+  void _followLinkRun(String url) {
+    if (!mounted) return;
+    if (url.isNotEmpty) _urlController.text = url;
+    setState(() {
+      _isIngesting = true;
+      _propertyStatus = 'Ingesting';
+      _scrapeRetry = {};
+      _pollFails = 0;
+    });
+    _syncProgress();
+    _subscribeToProperty(_resolvedPropertyId ?? _propertyId);
+  }
+
+  Future<void> _fixLink() async {
+    final l10n = AppLocalizations.of(context);
+    final id = _resolvedPropertyId ?? _propertyId;
+    final retry = retryScrape(l10n, id);
+    var sent = '';
+    await showLinkFix(
+      context,
+      {
+        'id': id,
+        'airbnb_url': _urlController.text.trim(),
+        'status': 'Ingest_Error',
+        'scrape_retry': _scrapeRetry,
+      },
+      send: (url) {
+        sent = url;
+        return retry(url);
+      },
+      onSent: () => _followLinkRun(sent),
+    );
+  }
+
   GlobalKey _keyFor(WalkthroughScreen screen) => switch (screen) {
         WalkthroughScreen.url => _urlSectionKey,
         WalkthroughScreen.upload => _uploadSectionKey,
@@ -486,8 +526,10 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
   }
 
   Future<void> _startIngest() async {
-    final url = _urlController.text.trim();
-    if (url.isEmpty || _isIngesting) return;
+    final typed = _urlController.text.trim();
+    if (typed.isEmpty || _isIngesting) return;
+    // With https:// added; the dev button may send anything.
+    final url = checkAirbnbLink(typed).url ?? typed;
 
     setState(() {
       _isIngesting = true;
@@ -503,6 +545,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
       _hasListing = false;
       _offline = false;
       _pollFails = 0;
+      _takenUrl = null;
     });
     _syncProgress();
 
@@ -565,10 +608,10 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
       // backend's own watchdog is what used to be a blind 6-minute timer.
       await _flowCompleter?.future;
     } on ApiException catch (e) {
-      _showError(e.userMessage, onRetry: e.retry ? _startIngest : null);
+      await _trainFailed(url, e.userMessage, retry: e.retry);
     } catch (e) {
-      _showError(AppLocalizations.of(context).r8ErrNoReach,
-          onRetry: _startIngest);
+      await _trainFailed(url, AppLocalizations.of(context).r8ErrNoReach,
+          retry: true);
     } finally {
       if (showWaitDialog && mounted && !_waitDialogDismissed) {
         await popTrainingWaitDialog(context, _waitDialogRoute);
@@ -587,6 +630,42 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
       setState(() => _isIngesting = false);
     }
   }
+
+  // A link belongs to one home, so the backend refuses a second one: said under
+  // the field, where a Retry could not work. Anything else keeps [message].
+  Future<void> _trainFailed(String url, String message,
+      {required bool retry}) async {
+    if (!mounted) return;
+    String? other;
+    try {
+      if (url.isNotEmpty) {
+        other = await linkTakenBy(AppLocalizations.of(context), url,
+            exceptId: _propertyId);
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    // A home with this very name is the one being added to: not a clash.
+    if (other == null || other == _nicknameController.text.trim()) {
+      _showError(message, onRetry: retry ? _startIngest : null);
+      return;
+    }
+    setState(() {
+      _takenUrl = url;
+      _takenBy = other;
+    });
+    // Train is pinned below the form: bring the field into view.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final field = _keyFor(WalkthroughScreen.url).currentContext;
+      if (field != null) {
+        Scrollable.ensureVisible(field,
+            duration: const Duration(milliseconds: 250));
+      }
+    });
+  }
+
+  bool get _linkTaken =>
+      _takenUrl != null &&
+      checkAirbnbLink(_urlController.text).url == _takenUrl;
 
   // Host-triggered Stop, first-training-run only (this screen never handles
   // a retrain or conflict resolution, so "in progress here" always means
@@ -965,6 +1044,9 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
                 decoration: InputDecoration(
                   labelText: l10n.r8LinkLabel,
                   hintText: l10n.r8LinkHint,
+                  errorText: linkIssueText(l10n, _urlController.text) ??
+                      (_linkTaken ? l10n.rfLinkTaken(_takenBy!) : null),
+                  errorMaxLines: 4,
                   helperText: l10n.r8LinkHelper,
                   helperMaxLines: 2,
                   border: const OutlineInputBorder(),
@@ -1368,14 +1450,12 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     final p = context.palette;
     // !_isMerging guards Train's auto-chained merge (User mode) — without
     // it the button re-enables the moment ingest finishes, while merge is
-    // still silently running in the background. The airbnb. check is a
-    // lightweight format guard — previously any non-empty text (a typo, a
-    // random link) triggered the full multi-minute Train flow before
-    // failing with a generic scrape error.
+    // still silently running in the background. The link check keeps a typo
+    // or a random link from starting the multi-minute flow; why it is refused
+    // shows under the field.
     final urlText = _urlController.text.trim();
-    final looksAirbnb = urlText.toLowerCase().contains('airbnb.');
-    final canIngest = urlText.isNotEmpty &&
-        looksAirbnb &&
+    final canIngest = checkAirbnbLink(urlText).url != null &&
+        !_linkTaken &&
         // Train is a one-shot action on this screen -- once a status
         // exists the property is already in motion (or done); Ingest_Error
         // shows its own Go to home instead of re-enabling this button.
@@ -1403,9 +1483,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     if (isForm) {
       leading = TextButton(onPressed: _leave, child: Text(l10n.r8Cancel));
       body = _buildForm(l10n, docked);
-      final hint = urlText.isEmpty
-          ? l10n.r8TrainHintEmpty
-          : (looksAirbnb ? null : l10n.r8TrainHintBad);
+      final hint = urlText.isEmpty ? l10n.r8TrainHintEmpty : null;
       footer = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1449,16 +1527,32 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
       leading = TextButton(onPressed: _leave, child: Text(l10n.r8GoHome));
       body = _buildConflicts(l10n, progress, name, conflictReport, effectiveId);
     } else if (isFailed) {
+      final linkFailed = _scrapeLinkNeedsAttention &&
+          _scrapeRetry['reason'] == 'unreachable';
       body = TrainingView(
         progress: progress,
         name: name,
-        failedMessage:
-            _scrapeLinkNeedsAttention ? l10n.scrapeCaveatGaveUp : null,
+        failedMessage: linkFailed
+            ? '${l10n.rfLinkBlockedHead}. ${l10n.rfLinkBlockedSub}\n$urlText'
+            : (_scrapeLinkNeedsAttention ? l10n.scrapeCaveatGaveUp : null),
       );
-      footer = FilledButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: Text(l10n.r8GoHome),
-      );
+      footer = linkFailed
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FilledButton(onPressed: _fixLink, child: Text(l10n.rfFixLink)),
+                const SizedBox(height: 4),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(l10n.r8GoHome),
+                ),
+              ],
+            )
+          : FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l10n.r8GoHome),
+            );
     } else {
       leading = TextButton(onPressed: _leave, child: Text(l10n.r8GoHome));
       body = TrainingView(

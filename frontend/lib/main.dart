@@ -144,6 +144,10 @@ Future<void> main() async {
     (options) {
       options.dsn = dotenv.env['SENTRY_DSN'] ?? '';
       options.environment = dotenv.env['ENVIRONMENT'] ?? 'local';
+      // A live-update channel that lost its connection reconnects by itself, and
+      // the screens also poll: every dropped Wi-Fi would e-mail us otherwise.
+      options.beforeSend = (event, hint) =>
+          event.throwable is RealtimeSubscribeException ? null : event;
     },
     appRunner: () => runApp(const IngestorApp()),
   );
@@ -256,7 +260,9 @@ class _IngestorAppState extends State<IngestorApp> {
         localeController.signedOut();
       }
       if (mounted) setState(() {});
-    });
+      // An expired e-mail link or no connection: the screens already say so.
+      // Without this it counts as a crash.
+    }, onError: (Object _) {});
   }
 
   bool _tearingDown = false;

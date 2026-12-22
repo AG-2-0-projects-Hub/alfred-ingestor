@@ -4,8 +4,10 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/dashboard_data.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/property_phase.dart';
 import '../../utils/property_summary.dart';
 import '../property_row.dart';
+import 'link_fix.dart';
 import 'photo_gallery.dart';
 import 'property_actions.dart';
 import 'property_controller.dart';
@@ -40,11 +42,10 @@ class PropertyHeader extends StatelessWidget {
     final name = home['name'] as String? ?? l.dashProperty;
     final state = propertyStateLine(l, data, home);
     final media = (home['master_json'] as Map?)?['media'] as Map?;
-    final attention =
-        controller.scrapeLinkNeedsAttention && !controller.scrapeLinkRetrying;
-    // Gold only when nothing is waiting on the host (the setup banner's own
-    // button is the gold one otherwise).
-    final gold = controller.setupStep(l) == null;
+    final attention = linkNeedsFix(home);
+    // Gold only when nothing is waiting on the host (the setup banner's or
+    // "Fix link" is the gold one otherwise).
+    final gold = controller.setupStep(l) == null && !attention;
     final height = min(mq.size.width >= 900 ? 340.0 : 280.0, mq.size.height * 0.5);
 
     Widget round(Widget child) => Material(
@@ -74,7 +75,7 @@ class PropertyHeader extends StatelessWidget {
         onSelected: (v) {
           switch (v) {
             case 'link':
-              PropertyActions.fixLink(context, controller);
+              showLinkFix(context, home, onSent: controller.refresh);
             case 'retrain':
               PropertyActions.openEdit(context, controller);
             case 'delete':
@@ -85,7 +86,6 @@ class PropertyHeader extends StatelessWidget {
           if ((home['airbnb_url'] as String? ?? '').isNotEmpty)
             PopupMenuItem(
               value: 'link',
-              enabled: !controller.scrapeLinkRetrying,
               child: Row(children: [
                 if (attention) ...[
                   Icon(Icons.warning_amber_rounded,

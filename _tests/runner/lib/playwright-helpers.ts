@@ -11,14 +11,6 @@ export const REPORTS_DIR = resolve(__dirname, '../../reports');
 // calibrated for this size — change them together if the viewport changes.
 export const VP = { width: 1440, height: 900 } as const;
 
-// Auth screen — right-column form layout
-export const AUTH = {
-  x:          0.75,
-  emailY:     0.46,
-  passwordY:  0.515,
-  submitY:    0.60,
-} as const;
-
 // Dashboard — AppBar trailing area (wide viewport, TextButton.icon "Logout")
 export const DASHBOARD = {
   logoutX:       0.93,
@@ -58,28 +50,36 @@ export async function hydratePage(page: Page, path = ''): Promise<void> {
   await page.waitForTimeout(6_000);
 }
 
-// Fills in email + password on the auth screen and clicks Sign In.
-// Assumes the page is already on the auth screen (call hydratePage first).
+// Signs in with the keyboard, so no screen position matters: the email field has the focus when
+// the page opens, Tab goes to the password, Enter sends. Assumes the auth screen is showing.
+export async function typeSignIn(page: Page, email: string, password: string): Promise<void> {
+  // Typed keys are lost until Flutter's hidden input has the focus (seen on a busy computer).
+  const focused = (type: 'text' | 'password', timeout = 15_000) => page.waitForFunction((t) => {
+    const el = document.activeElement as HTMLInputElement | null;
+    return el?.tagName === 'INPUT' && (el.type === 'password') === (t === 'password');
+  }, type, { timeout });
+
+  // After a language menu or a button the focus is elsewhere: Tab to the field.
+  for (let i = 0; i < 8; i++) {
+    if (await focused('text', i ? 1_000 : 5_000).then(() => true, () => false)) break;
+    await page.keyboard.press('Tab');
+  }
+  await focused('text');
+  await page.waitForTimeout(400);
+  await page.keyboard.type(email, { delay: 30 });
+  await page.keyboard.press('Tab');
+  await focused('password');
+  await page.waitForTimeout(400);
+  await page.keyboard.type(password, { delay: 30 });
+  await page.keyboard.press('Enter');
+}
+
 export async function loginAs(
   page: Page,
   email: string = env.testHostEmail,
   password: string = env.testHostPassword,
 ): Promise<void> {
-  const vp = page.viewportSize() ?? VP;
-  const x = vp.width * AUTH.x;
-  // Typed keys are lost until Flutter's hidden input has the focus (seen on a busy computer).
-  const typing = () => page.waitForFunction(() => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? ''), null, { timeout: 10_000 });
-
-  await page.mouse.click(x, vp.height * AUTH.emailY);
-  await typing();
-  await page.waitForTimeout(400);
-  await page.keyboard.type(email, { delay: 30 });
-
-  await page.mouse.click(x, vp.height * AUTH.passwordY);
-  await page.waitForTimeout(400);
-  await page.keyboard.type(password, { delay: 30 });
-
-  await page.mouse.click(x, vp.height * AUTH.submitY);
+  await typeSignIn(page, email, password);
   await page.waitForTimeout(6_000); // wait for dashboard to hydrate
 }
 

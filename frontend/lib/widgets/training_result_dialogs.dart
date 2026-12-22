@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
+import '../utils/hold_text.dart';
 import '../utils/guest_name.dart';
 import 'app_window.dart';
 
@@ -194,7 +195,7 @@ class _GuestNameBlockState extends State<_GuestNameBlock> {
                 TextField(
                   controller: _controller,
                   autofocus: true,
-                  enabled: !_saving,
+                  inputFormatters: [if (_saving) holdText],
                   maxLength: kGuestNameMaxLength,
                   decoration: InputDecoration(
                       labelText: l10n.r8GuestNameLabel, counterText: ''),

@@ -72,7 +72,7 @@ const EN: Row[] = [
   ['Depa Parada', /Training stopped/, true, ['Delete Depa Parada', 'Continue training: Depa Parada'], false],
   ['Cabaña Falla', /Training failed/, true, ['Retry: Cabaña Falla'], false],
   ['Villa Conflicto', /Some details don't match/, true, ['Review: Villa Conflicto'], false],
-  ['Casa Link', /We couldn't read your listing/, true, ['Review: Casa Link'], true],
+  ['Casa Link', /Sebastian couldn't open your Airbnb link/, true, ['Fix link: Casa Link'], true],
   ['Casa Releyendo', /Sebastian is reading your listing again/, true, [], true],
   ['Casa Nueva', /Setup isn't finished/, true, [], false],
   ['Casa Doble', /Kim QA is waiting for your reply/, false, ['Reply to Kim QA: Casa Doble', 'Delete Casa Doble'], false],
@@ -121,13 +121,9 @@ export async function runR3(): Promise<ScenarioResult> {
     const p = await ctx.newPage();
     await hydratePage(p);
     page = p;
-    // With no homes the welcome window comes first (its "seen" write is answered by the fake).
+    // With no homes the first-run screen is the Home tab itself (no popup).
     await semantics(p);
-    if (!data.properties.length) {
-      welcomed = await sees(p, 'Welcome to Larium', 10_000);
-      await p.getByRole('button', { name: 'Maybe later' }).click();
-      await p.waitForTimeout(1_000);
-    }
+    if (!data.properties.length) welcomed = await sees(p, 'Add Your First Property', 10_000);
     await openTab(p, 'properties', opts.es ? 'es' : 'en');
     await p.waitForTimeout(1_500);
     return { ctx, p };
@@ -261,7 +257,7 @@ export async function runR3(): Promise<ScenarioResult> {
     // ── Each menu item ──
     for (const [item, opened] of [
       ['Guest link', async (p: Page) => (await count(p, 'Create link')) === 1],
-      ['Reservations', async (p: Page) => sees(p, 'Reservations calendar coming soon.', 5_000)],
+      ['Reservations', async (p: Page) => sees(p, 'Airbnb, Booking and other platforms: connection coming soon.', 5_000)],
       ['Chat history', async (p: Page) => (await p.getByRole('button', { name: /Guest/ }).count()) > 0],
     ] as const) {
       const { ctx, p } = await open(everyState(), { vp: { width: 390, height: 844 } });
@@ -350,7 +346,7 @@ export async function runR3(): Promise<ScenarioResult> {
     {
       const none = await open({ properties: [] });
       check('no homes: the welcome, as before', welcomed);
-      check('... then the tab\'s own empty screen', await sees(none.p, 'Welcome to Larium') && (await none.p.getByRole('button', { name: /first property/i }).count()) === 1);
+      check('... then the tab\'s own empty screen', await sees(none.p, 'Sebastian learns it') && (await none.p.getByRole('button', { name: /first property/i }).count()) === 1);
       await shot(none.p, 'r3-empty');
       await none.ctx.close();
       const many: FakeData = { properties: Array.from({ length: 30 }, (_, i) => ({ id: `m${i}`, name: `Casa ${i + 1}`, status: 'Trained', master: true })) };

@@ -8,10 +8,10 @@ BasicField f(String id) => basicFields.firstWhere((x) => x.id == id);
 
 void main() {
   group('basics', () {
-    test('twelve fields; none filled for an empty or missing master_json', () {
+    test('twelve fields, eleven shown without a door code', () {
       expect(basicFields.length, 12);
-      expect(basicsMeter(null), (filled: 0, total: 12));
-      expect(basicsMeter({}), (filled: 0, total: 12));
+      expect(basicsMeter(null), (filled: 0, total: 11));
+      expect(basicsMeter({}), (filled: 0, total: 11));
     });
 
     test('canonical places', () {

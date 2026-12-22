@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'home_card.dart';
+import 'property/link_fix.dart';
 import '../l10n/app_localizations.dart';
 import '../state/dashboard_data.dart';
 import '../theme/app_theme.dart';
@@ -240,7 +242,7 @@ class NotificationPanel extends StatelessWidget {
       HomeNeed.conflict => (l10n.homeLineConflict, l10n.homeReview),
       HomeNeed.failed => (l10n.homeLineError, l10n.homeRetry),
       HomeNeed.stopped => (l10n.homeLineStalled, l10n.homeContinue),
-      HomeNeed.link => (l10n.homeLineLink, l10n.homeReview),
+      HomeNeed.link => (homeSetupLine(l10n, home) ?? '', l10n.rfFixLink),
       HomeNeed.noGuestLink => (l10n.bellNoLink, l10n.homeGuestLink),
     };
     return Padding(
@@ -255,9 +257,16 @@ class NotificationPanel extends StatelessWidget {
           child: OutlinedButton(
             onPressed: () {
               onClose();
-              need == HomeNeed.noGuestLink
-                  ? data.openGuestLink(home)
-                  : data.openDrawer(home);
+              switch (need) {
+                case HomeNeed.noGuestLink:
+                  data.openGuestLink(home);
+                case HomeNeed.link:
+                  // The panel is gone by now: the window opens on the app.
+                  showLinkFix(data.context, home,
+                      onSent: () => data.loadProperties(silent: true));
+                default:
+                  data.openDrawer(home);
+              }
             },
             child: Text(label,
                 textAlign: TextAlign.center,

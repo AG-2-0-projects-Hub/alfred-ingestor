@@ -9,10 +9,15 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
+import '../utils/airbnb_link.dart';
 import '../utils/guest_name.dart';
+import '../utils/hold_text.dart';
+import '../utils/property_phase.dart';
 import '../utils/setup_status.dart';
 import '../widgets/drop_zone.dart';
 import '../widgets/file_thumbnail.dart';
+import '../widgets/property/link_fix.dart';
+import '../widgets/stored_file_row.dart';
 import '../widgets/setup_status_banner.dart';
 import '../widgets/voice_recorder.dart';
 import '../widgets/conflict_questionnaire.dart';
@@ -174,7 +179,11 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     _pollTimer = Timer.periodic(const Duration(seconds: 8), (_) async {
       // _resuming added 2026-09-17 -- _resumeTraining reuses this same
       // backstop now that it also waits on _flowCompleter.
-      if (!mounted || !(_isIngesting || _resuming)) {
+      // ... or while a link sent from here is being read.
+      final reading = const {'Ingesting', 'Ingested', 'Merging'}
+              .contains(_propertyStatus) ||
+          linkState(_home) == LinkState.reading;
+      if (!mounted || !(_isIngesting || _resuming || reading)) {
         _pollTimer?.cancel();
         return;
       }
@@ -200,6 +209,25 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
         }
       }
     });
+  }
+
+  /// The home as this screen last saw it: what it was opened with, plus every
+  /// row read since.
+  Map<String, dynamic> get _home => {...widget.property, ...?_row};
+
+  // "Fix link" / "Try again" was accepted: show the new state here.
+  Future<void> _onLinkSent() async {
+    try {
+      final row = await Supabase.instance.client
+          .from('properties')
+          .select()
+          .eq('id', _propertyId)
+          .maybeSingle();
+      if (row != null) _applyPropertyRow(row);
+    } catch (_) {
+      // The realtime listener and the timer below still pick it up.
+    }
+    if (mounted) _startPolling();
   }
 
   void _applyPropertyRow(Map<String, dynamic> row) {
@@ -333,12 +361,27 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
 
   Future<void> _deleteExistingFile(String filename) async {
     setState(() => _isDeletingFile = true);
+    // A file that stays in storage would be read again by a re-train: it only
+    // leaves the list once it is really gone.
     try {
-      await Supabase.instance.client.storage
-          .from('Property_assets')
-          .remove(['$_propertyId/user_uploads/$filename']);
+      final files =
+          Supabase.instance.client.storage.from('Property_assets');
+      final removed =
+          await files.remove([uploadPath(_propertyId, filename)]);
+      // Nothing removed: either it was already gone, or we weren't allowed.
+      if (removed.isEmpty &&
+          (await files.list(
+                  path: '$_propertyId/user_uploads',
+                  searchOptions: SearchOptions(search: filename)))
+              .any((f) => f.name == filename)) {
+        throw const StorageException('not removed');
+      }
     } catch (_) {
-      // Storage delete may fail if file doesn't exist — continue anyway
+      if (mounted) {
+        setState(() => _isDeletingFile = false);
+        _showError(AppLocalizations.of(context).r8EditRemoveFailed);
+      }
+      return;
     }
     try {
       final updated = Map<String, String>.from(_existingFiles)..remove(filename);
@@ -478,7 +521,8 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
         {
           'property_id': _propertyId,
           'property_name': _nicknameController.text.trim(),
-          'airbnb_url': widget.property['airbnb_url'] as String? ?? '',
+          // The live link: the one it was opened with may have been fixed since.
+          'airbnb_url': _home['airbnb_url'] as String? ?? '',
         },
         bearer: session?.accessToken,
         timeout: const Duration(seconds: 20),
@@ -761,32 +805,19 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
       decoration: BoxDecoration(
         border: last ? null : Border(bottom: BorderSide(color: p.border)),
       ),
-      child: Row(
-        children: [
-          FileThumbnail(propertyId: _propertyId, fileName: name, size: 32),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Tooltip(
-              message: name,
-              child: Text(name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.manrope(
-                      fontSize: 14, color: p.textPrimary)),
-            ),
-          ),
-          if (_isDeletingFile)
-            const SizedBox(
+      child: StoredFileRow(
+        propertyId: _propertyId,
+        name: name,
+        trailing: _isDeletingFile
+            ? const SizedBox(
                 width: 16,
                 height: 16,
                 child: CircularProgressIndicator(strokeWidth: 2))
-          else
-            IconButton(
-              icon: Icon(Icons.delete_outline, size: 20, color: p.danger),
-              tooltip: l10n.r8RemoveFile(name),
-              onPressed: () => _confirmDeleteFile(name),
-            ),
-        ],
+            : IconButton(
+                icon: Icon(Icons.delete_outline, size: 20, color: p.danger),
+                tooltip: l10n.r8RemoveFile(name),
+                onPressed: () => _confirmDeleteFile(name),
+              ),
       ),
     );
   }
@@ -842,7 +873,10 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     final canIngest =
         _filesToIngest.any((f) => f['status'] == 'queued') && !_isIngesting;
     final conflictReport = _masterJson?['conflict_report'] as List<dynamic>?;
-    final airbnbUrl = widget.property['airbnb_url'] as String? ?? '';
+    final airbnbUrl = _home['airbnb_url'] as String? ?? '';
+    final link = _isIngesting || _isMerging || _resuming
+        ? LinkState.ok
+        : linkState(_home);
     final names = [..._existingFiles.keys, ..._deletedFiles];
 
     final body = Column(
@@ -897,7 +931,11 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
               accent: displayStep.accent,
             );
           }
-          if (displayStep == null) return const SizedBox.shrink();
+          // A link that can't be opened replaces the "files didn't finish"
+          // step.
+          if (displayStep == null || link == LinkState.blocked) {
+            return const SizedBox.shrink();
+          }
           return Padding(
             padding: const EdgeInsets.only(bottom: 20),
             child: SetupStatusBanner(
@@ -909,6 +947,12 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
           );
         }),
 
+        if (link != LinkState.ok)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: LinkBanner(home: _home, onSent: _onLinkSent),
+          ),
+
         // The host's own name for it (editable)
         TextField(
           controller: _nicknameController,
@@ -919,22 +963,36 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
         ),
         const SizedBox(height: 20),
         _GuestNameField(propertyId: _propertyId, row: _row),
-        // Airbnb link (opens the listing)
-        if (airbnbUrl.isNotEmpty)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: TextButton.icon(
-                onPressed: () => launchUrl(
-                  Uri.parse(airbnbUrl),
-                  mode: LaunchMode.externalApplication,
-                ),
-                icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                label: Text(l10n.r8EditOpenLink),
+        // Airbnb link: what it is, open it, change it.
+        if (airbnbUrl.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(airbnbUrl,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.manrope(
+                  fontSize: 13, color: p.textSecondary)),
+          Wrap(spacing: 8, children: [
+            TextButton.icon(
+              onPressed: () => launchUrl(
+                // A link saved without https:// would open our own site.
+                Uri.parse(checkAirbnbLink(airbnbUrl).url ??
+                    (airbnbUrl.contains('://')
+                        ? airbnbUrl
+                        : 'https://$airbnbUrl')),
+                mode: LaunchMode.externalApplication,
               ),
+              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+              label: Text(l10n.r8EditOpenLink),
             ),
-          ),
+            TextButton.icon(
+              onPressed: _isIngesting || _isMerging
+                  ? null
+                  : () => showLinkFix(context, _home, onSent: _onLinkSent),
+              icon: const Icon(Icons.link_rounded, size: 16),
+              label: Text(l10n.rfChangeLink),
+            ),
+          ]),
+        ],
 
         // Existing files
         const SizedBox(height: 20),
@@ -1296,7 +1354,8 @@ class _GuestNameFieldState extends State<_GuestNameField> {
             Expanded(
               child: TextField(
                 controller: _controller,
-                enabled: row != null && !_saving,
+                enabled: row != null,
+                inputFormatters: [if (_saving) holdText],
                 maxLength: kGuestNameMaxLength,
                 decoration: InputDecoration(
                   labelText: AppLocalizations.of(context).r8GuestNameLabel,

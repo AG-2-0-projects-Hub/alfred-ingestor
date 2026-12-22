@@ -622,6 +622,39 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       (a wrongly-flagged real document), and whether it blocks training or just warns.
 - [ ] Anonymized guest-conversation training database (mini-project, queued 2026-09-19) — separate store of past guest conversation logs (beyond per-property knowledge) for eventual model fine-tuning. Needs its own design pass before scoping: a disclaimer shown to the host before upload explaining conversations will be anonymized, a full anonymization pass on names, and explicit detection + removal/flagging of payment and contact info (card numbers, phone, email) before anything lands in the training store. Retention policy and storage location undecided.
 
+- [ ] 🟡 **Guest photo or voice note: no answer if sending fails after the upload** (restyle R9, 2026-12-22). When
+      `/api/messages/web-incoming` fails once the file is already up, the guest sees neither an answer nor "Not sent".
+      Likely fix: the same "Not sent, tap to retry" line the typed messages have.
+      touches: `frontend/lib/screens/chat_screen.dart`
+
+- [ ] 🔵 **Small leftovers from the restyle** (R9 + RF, 2026-12-22): (1) "Email confirmed. Sign in to continue." never
+      shows after the confirmation link (`_AuthWatcher`); (2) opening a home that no longer exists is reported as an
+      error instead of "not found" (`.single()` with no row); (3) `host_profiles.welcome_modal_seen` is no longer
+      used; (4) "+ New link"'s reason chip can cover "Try again" on a broken-link page until you scroll.
+      touches: `frontend/lib/main.dart`, `frontend/lib/widgets/property/knowledge_tab.dart`, `frontend/lib/state/property_controller.dart`
+
+- [ ] 🔵 **Host chat: left out of the new chat window** (restyle R5, 2026-12-22): (1) "Call guest" button: the app holds
+      no guest phone; (2) voice messages from the host; (3) the WhatsApp "not delivered" warning is English only
+      (backend text); (4) `conversations.booking_id` has no unique rule in the database, the window expects one row
+      (staging has no duplicates).
+      touches: `frontend/lib/widgets/chat/host_chat_view.dart`, `backend/routers/messages.py`
+
+- [ ] 🔵 **Two staging errors that need a clean answer instead of a server error** (Sentry, 2026-12-22): (1) changing a
+      home's Airbnb link to one another of the host's homes already uses answers 500, so the host only sees "couldn't
+      save": say "You already have a home with this link"; (2) `stay-defaults` with an unknown home id answers 500
+      instead of 404.
+      touches: `backend/routers/ingest.py`, `backend/services/supabase_client.py`
+
+- [ ] 🟡 **Model test: Claude vs Gemini vs OpenRouter models, one winner per task** (founder, 2026-12-22; after the first
+      merge). Every AI call uses one model today (`gemini-3.6-flash`). Test each task on its own: guest chat, photos
+      (a vision-focused model), listing + files into facts, merge, voice notes, summaries. Score quality first, then
+      tokens, real cost per task and speed. No overkill: the cheapest model that is as good wins, and we keep Gemini
+      where nothing clearly beats it. When: once Prod is up and running and there is time. Test data: throwaway homes and made-up guests only, never real guest data, with
+      a spend cap agreed first. Before switching: privacy terms of the new provider, and guest chat's Google search
+      only works with Gemini. Reuse the harnesses in `_Context/*_harness`. Plan (Claude and OpenRouter now in the
+      first round): `_Context/Model_Routing_and_Eval_Plan_2026-10-02.md`. Goes well with cost measurement (A6).
+      touches: `backend/services/genai_factory.py`, `backend/services/gemini_client.py`, `backend/services/gemini_messenger.py`, `backend/services/gemini_merge_resolve.py`, `scraper/main.py`
+
 ## Done (came off the queue)
 
 - [x] **New homes trained without photos** (2026-12-20): Airbnb's gallery no longer reached Firecrawl's markdown; the scraper now reads the page's own photo tour. `cb6ead4`, PR #14, live on PROD (`alfred-scraper-00015-4mv`): a real listing gives 30 photos read, 20 kept, with a cover. No PROD home needed retraining.

@@ -93,7 +93,7 @@ export async function runD10(): Promise<ScenarioResult> {
     await load();
     need('failed load says so', await sees(page, ERROR));
     const failed = await screenText(page);
-    need('...and never shows the welcome / empty screen', !failed.includes('Welcome to Larium') && !failed.includes('Maybe later'));
+    need('...and never shows the welcome / empty screen', !failed.includes('Add Your First Property'));
     await shot(page, 'load-error');
     fake.fail = false;
     await button('Try again').click();
@@ -114,8 +114,8 @@ export async function runD10(): Promise<ScenarioResult> {
     await shot(page, 'needs-you-phone');
     await button(emergency).click();
     await page.waitForTimeout(4_000);
-    // The row behind the dialog names the guest; the chat header has the mode switch.
-    need('tapping it opens that guest\'s chat', await sees(page, /Autopilot|Intervene/));
+    // The row behind the dialog names the guest; the chat has the "who answers" switch.
+    need('tapping it opens that guest\'s chat', await sees(page, /Sebastian answers|I answer/));
     await shot(page, 'needs-you-opened');
 
     // ── A home that is not Ready still shows it ──
@@ -155,7 +155,7 @@ export async function runD10(): Promise<ScenarioResult> {
     // ── A host with really no properties still gets the welcome ──
     fake.empty = true;
     await load();
-    need('empty account still welcomed', await sees(page, 'Welcome to Larium'));
+    need('empty account still welcomed', await sees(page, 'Add Your First Property'));
 
     status = 'pass';
     details = notes.join(' | ');

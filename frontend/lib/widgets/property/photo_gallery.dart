@@ -95,6 +95,55 @@ class _PhotoGalleryState extends State<PhotoGallery> {
     }
   }
 
+  /// "Use as main photo", or a quiet label on the photo that already is.
+  Widget _mainControl(GalleryPhoto current, bool isMain) {
+    final l10n = AppLocalizations.of(context);
+    final glass = Colors.black.withValues(alpha: 0.6);
+    final style = GoogleFonts.manrope(
+        fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white);
+    if (widget.busy) {
+      return Material(
+        color: glass,
+        shape: const CircleBorder(),
+        child: const Padding(
+          padding: EdgeInsets.all(12),
+          child: SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2, color: Colors.white)),
+        ),
+      );
+    }
+    if (isMain) {
+      return Semantics(
+        container: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+              color: glass, borderRadius: BorderRadius.circular(16)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.check_rounded, size: 16, color: Colors.white),
+            const SizedBox(width: 6),
+            Text(l10n.rfMainPhoto, style: style),
+          ]),
+        ),
+      );
+    }
+    return TextButton(
+      onPressed: () => widget.onSetMain(current),
+      style: TextButton.styleFrom(
+        backgroundColor: glass,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(44, 44),
+        visualDensity: VisualDensity.standard,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        shape: const StadiumBorder(),
+      ),
+      child: Text(l10n.rfUseAsMain, style: style),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -213,6 +262,21 @@ class _PhotoGalleryState extends State<PhotoGallery> {
               if (n > 1 && wide) ...[arrow(true), arrow(false)],
               Positioned(top: 12, left: 12, child: widget.topLeft),
               Positioned(top: 12, right: 12, child: widget.topRight),
+              // Between the back arrow and the ⋮ menu, words always visible.
+              if (current != null)
+                Positioned(
+                  top: 12,
+                  left: 64,
+                  right: 64,
+                  height: 44,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _mainControl(current, isMain),
+                    ),
+                  ),
+                ),
               Positioned(
                 left: 20,
                 right: caption == null ? 20 : 76,
@@ -226,53 +290,16 @@ class _PhotoGalleryState extends State<PhotoGallery> {
                   child: Semantics(
                     container: true,
                     label: caption,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        if (widget.busy)
-                          round(const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: Colors.white)),
-                          ))
-                        else
-                          round(PopupMenuButton<GalleryPhoto>(
-                            tooltip: l10n.r4PhotoMenu,
-                            icon: const Icon(Icons.more_vert_rounded,
-                                color: Colors.white),
-                            style: IconButton.styleFrom(
-                                minimumSize: const Size(44, 44),
-                                visualDensity: VisualDensity.standard),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14)),
-                            onSelected: widget.onSetMain,
-                            itemBuilder: (_) => [
-                              PopupMenuItem(
-                                value: current,
-                                enabled: !isMain,
-                                child: Text(isMain
-                                    ? l10n.r4IsMain
-                                    : l10n.r4UseAsMain),
-                              ),
-                            ],
-                          )),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(caption!,
-                              style: GoogleFonts.manrope(
-                                  fontSize: 12, color: Colors.white)),
-                        ),
-                      ],
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(caption!,
+                          style: GoogleFonts.manrope(
+                              fontSize: 12, color: Colors.white)),
                     ),
                   ),
                 ),
