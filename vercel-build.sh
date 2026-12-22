@@ -4,7 +4,7 @@ set -euo pipefail
 # Install Flutter SDK if not present (Vercel build environment)
 if ! command -v flutter &>/dev/null; then
   echo "Installing Flutter SDK..."
-  git clone https://github.com/flutter/flutter.git -b stable --depth 1 /opt/flutter
+  git clone https://github.com/flutter/flutter.git -b 3.50.4 --depth 1 /opt/flutter
   export PATH="/opt/flutter/bin:$PATH"
 fi
 

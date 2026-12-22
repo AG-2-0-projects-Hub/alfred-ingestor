@@ -60,6 +60,7 @@ import { runR4 } from './scenarios/r4.ts';
 import { runR7 } from './scenarios/r7.ts';
 import { runR6 } from './scenarios/r6.ts';
 import { runR8 } from './scenarios/r8.ts';
+import { runS12 } from './scenarios/s12.ts';
 import { runS11 } from './scenarios/s11.ts';
 import { runS10 } from './scenarios/s10.ts';
 import { runS9 } from './scenarios/s9.ts';
@@ -238,6 +239,7 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     // Layer 2 — add a home and train (R8): form, wait window, steps, stalled/partial/failed/offline, Stop, leave, done and questions windows, Spanish
     runR8,
     // Layer 2 — round 2 check fixes (RF): door code, More about the home, main photo, files open, Fix link everywhere, Reservations
+    runS12,
     runS11,
     runS10,
     // Layer 2 — the host's chat window (R5): who answers, open issue, reply box in every mode and size, drafts, retry, es

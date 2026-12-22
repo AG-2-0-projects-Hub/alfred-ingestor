@@ -248,3 +248,38 @@ export function recorder() {
   };
   return { notes, artifacts, need, shot };
 }
+
+/** One finger, moved slowly from (x, y) by dy, resting before it lifts (no fling). Needs a hasTouch context. */
+export async function fingerDrag(page: Page, o: { x: number; y: number; dy: number; steps?: number }): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const at = (y: number) => [{ x: o.x, y }];
+  const steps = o.steps ?? 30;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(o.y) });
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(o.y + (o.dy * i) / steps) });
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(120);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+  await page.waitForTimeout(600);
+}
+
+/**
+ * Presses a button of a floating tip. Since Flutter 3.50 the accessibility tree keeps a tip's old place
+ * for a while after the page scrolled under it (on screen it is right), so wait for the real one.
+ */
+export async function pressTip(page: Page, name: string, ms = 12_000): Promise<void> {
+  const button = page.getByRole('button', { name, exact: true }).last();
+  const vp = page.viewportSize() ?? VP;
+  for (const end = Date.now() + ms; ; ) {
+    const b = await button.boundingBox({ timeout: 2_000 }).catch(() => null);
+    if (b && b.y >= 0 && b.y + b.height <= vp.height) return page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    if (Date.now() > end) throw new Error(`tip button "${name}" is not on screen (${JSON.stringify(b)})`);
+    // Any change of layout makes Flutter send the places again.
+    await page.setViewportSize({ width: vp.width, height: vp.height - 1 });
+    await page.waitForTimeout(300);
+    await page.setViewportSize(vp);
+    await page.waitForTimeout(500);
+  }
+}

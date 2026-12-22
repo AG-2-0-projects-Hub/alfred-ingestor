@@ -234,7 +234,7 @@ export async function runR0(): Promise<ScenarioResult> {
       await p.goto(stagingUrlWithBypass('/chat-live?booking=b1&property=p1'), { waitUntil: 'load', timeout: 60_000 });
       await p.waitForTimeout(7_000);
       await semantics(p);
-      need('an alert link (/chat-live) lands in the chat with no shell and no sign-in', (await tabBtn(p, 'Properties').count()) === 0 && !(await sees(p, 'Welcome back', 1_000)) && (await sees(p, /Sebastian answers/)));
+      need('an alert link (/chat-live) lands in the chat with no shell and no sign-in', (await tabBtn(p, 'Properties').count()) === 0 && !(await sees(p, 'Welcome back', 1_000)) && (await sees(p, /Automatic/)));
       await shot(p, 'r0-chat-live-no-shell');
       await ctx.close();
     }

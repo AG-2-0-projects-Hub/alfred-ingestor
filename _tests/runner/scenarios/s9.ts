@@ -2,19 +2,19 @@ import { chromium, type Browser, type BrowserContext, type Locator, type Page, t
 import { watchAppErrors } from '../lib/app-errors.ts';
 import { env, stagingUrlWithBypass } from '../lib/env.ts';
 import { fakeDashboard, type FakeData } from '../lib/fake-dashboard.ts';
-import { hydratePage, loginAs, openTab, qaHost, recorder, screenText, sees, semantics, VP } from '../lib/playwright-helpers.ts';
+import { fingerDrag, hydratePage, loginAs, openTab, qaHost, recorder, screenText, sees, semantics, VP } from '../lib/playwright-helpers.ts';
 import { qaLocale } from './i1.ts';
 import { chatsData } from './r2.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // S9 — host-chat-01 (restyle R5: the host's chat window)
 // Part A-C: homes, chats, messages and every backend call of the chat are invented in the browser
-// (nothing is written): the reply box in every mode at 360 / 390 / 932x340 / 1000 / 1440, the
+// (nothing is written): the reply box on Manual only, the switch in both modes, at 360 / 390 / 932x340 / 1000 / 1440, the
 // separator, the draft kept across rows, closing and crossing 900 px, a failed send and its one
-// retry, taking the chat over by sending, the WhatsApp refusal, the menu, Spanish; a 360 px phone with
+// retry, taking the chat over with the switch, scrolling with a finger, the WhatsApp refusal, the menu, Spanish; a 360 px phone with
 // the keyboard open, and a chat of 500 messages.
 // Part D: one real QA guest (archived afterwards): a guest message arriving while the host types,
-// the mode changed from another device, a real take-over by sending.
+// the mode changed from another device, a real take-over with the switch.
 
 const PROP = env.testPropertyId;
 const WARNING = 'WhatsApp did not deliver this: the guest last wrote more than 24 hours ago.';
@@ -25,7 +25,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Calls = {
   send: string[]; patch: string[]; announce: string[]; resolve: number; marks: string[];
-  failSends: number; delivery?: string; stayFails?: boolean; long?: number; announceMs?: number;
+  failSends: number; delivery?: string; stayFails?: boolean; long?: number;
 };
 
 export const chatData = (): FakeData => {
@@ -52,7 +52,8 @@ const thread = (conversationId: string) => {
 };
 
 const longThread = (conversationId: string, n: number) => Array.from({ length: n }, (_, i) => ({
-  id: uuid(`a${i}`), conversation_id: conversationId, sender_type: i % 2 ? 'ai' : 'guest', content: `Mensaje ${i + 1} de ${n}`,
+  id: uuid(`a${i}`), conversation_id: conversationId, sender_type: i % 2 ? 'ai' : 'guest', // Rows of many heights: the list corrects its guessed length while it moves.
+  content: `Mensaje ${i + 1} de ${n}. ${'Texto de prueba. '.repeat((i * 5) % 9)}`,
   message_type: 'text', status: 'delivered', created_at: new Date(Date.now() - (n - i) * 60_000).toISOString(),
   is_escalated_interaction: false, resolution_status: null,
 }));
@@ -122,7 +123,6 @@ export async function fakeChat(ctx: BrowserContext, data: FakeData, calls: Calls
   });
   await ctx.route('**/api/conversations/announce-transition', async (r) => {
     calls.announce.push(r.request().postDataJSON().kind);
-    if (calls.announceMs) await sleep(calls.announceMs);
     return json(r, { success: true });
   });
   await ctx.route('**/api/conversations/resolve', (r) => {
@@ -204,6 +204,9 @@ export async function runS9(): Promise<ScenarioResult> {
     const vp = p.viewportSize()!;
     return !!b && b.width > 0 && b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width + 1 && b.y + b.height <= vp.height + 1;
   };
+  // The Chats search box, up in the page, may still be there behind the chat.
+  const noReply = async (p: Page) => (await btn(p, 'Send').count()) === 0
+    && (await p.getByRole('textbox').evaluateAll((e) => e.every((x) => x.getBoundingClientRect().y < innerHeight * 0.6)));
   const isOn = (p: Page, n: string) => btn(p, n).first().evaluate((e) =>
     ['aria-selected', 'aria-current', 'aria-pressed', 'aria-checked'].some((a) => e.getAttribute(a) === 'true'));
   const click = async (p: Page, n: string | RegExp) => {
@@ -231,7 +234,7 @@ export async function runS9(): Promise<ScenarioResult> {
       // The " · " itself is not in the accessibility tree: see the screenshots.
       need('header: guest, home, dates', text.includes('Marina López') && /Loft Roma Norte \d+–\d+ [A-Z]/.test(text), text.slice(0, 200));
       need('phone: the chat is the whole screen with a back arrow', (await btn(p, 'Close').count()) === 1 && (await row(p, 'Emma Ruiz').count()) === 0);
-      need('I answer is on', (await isOn(p, 'I answer')) && !(await isOn(p, 'Sebastian answers')));
+      need('Manual is on', (await isOn(p, 'Manual')) && !(await isOn(p, 'Automatic')));
       need('open issue row with Resolve', text.includes('Open issue') && (await inView(p, btn(p, 'Resolve').first())));
       need('reply box and Send on screen', (await inView(p, box(p))) && (await inView(p, btn(p, 'Send').first())));
       await shot(p, 's9-390-light-i-answer');
@@ -240,8 +243,7 @@ export async function runS9(): Promise<ScenarioResult> {
       await click(p, 'Close');
       await row(p, 'Emma Ruiz').click();
       await settle(p, 2_500);
-      need('another chat starts with an empty box', (await typed(p)) === '');
-      need('Sebastian answers is on, the box is there too', (await isOn(p, 'Sebastian answers')) && (await inView(p, box(p))));
+      need('Automatic is on: no reply box, no Send', (await isOn(p, 'Automatic')) && (await noReply(p)));
       text = await screenText(p);
       need('no open issue row when there is none', !text.includes('Open issue'));
       await shot(p, 's9-390-light-sebastian');
@@ -264,34 +266,25 @@ export async function runS9(): Promise<ScenarioResult> {
       need('answering already: the mode is not written again', calls.patch.length === 0, calls.patch.join());
       await click(p, 'Resolve');
       await settle(p, 2_000);
-      need('Resolve: one call, Sebastian answers again', calls.resolve === 1 && (await isOn(p, 'Sebastian answers')) && (await sees(p, 'Issue resolved', 3_000)));
+      need('Resolve: one call, Automatic again, no reply box', calls.resolve === 1 && (await isOn(p, 'Automatic')) && (await sees(p, 'Issue resolved', 3_000)) && (await noReply(p)));
       await click(p, 'Close');
 
-      // Writing while Sebastian answers takes the chat, then sends.
+      // Taking a chat over: the switch, then write. The guest is told nothing until the host writes.
       await row(p, 'Emma Ruiz').click();
       await settle(p, 2_500);
       calls.delivery = WARNING;
+      await click(p, 'Manual');
+      need('Manual: the box appears, empty (another chat was typed in before)', (await isOn(p, 'Manual')) && (await typed(p)) === '');
+      need('taking over: mode saved, nothing announced to the guest', calls.patch.join() === 'intervene' && calls.announce.length === 0 && calls.marks.join() === '__SYS_TAKEOVER__' && calls.send.length === 2, `${calls.patch}|${calls.announce}|${calls.marks}|${calls.send.length}`);
       await type(p, 'Ya te ayudo.');
       await p.keyboard.press('Enter');
       await settle(p, 3_000);
-      need('take-over: mode written, guest told, message sent once', calls.patch.join() === 'intervene' && calls.announce.join() === 'intervene' && calls.marks.join() === '__SYS_INTERVENE__' && calls.send.length === 3, `${calls.patch}|${calls.announce}|${calls.send.length}`);
-      need('the switch moved to I answer and says how to go back', (await isOn(p, 'I answer')) && (await sees(p, /You're answering now/, 3_000)) && (await inView(p, btn(p, 'Let Sebastian answer').first())));
+      need('sent once, the switch did not move', calls.send.length === 3 && calls.patch.length === 1 && (await isOn(p, 'Manual')), `${calls.send.length}`);
+      need('one switch only: no second way back above the box', (await btn(p, 'Automatic').count()) === 1 && !/answering now|Back to Automatic/.test(await screenText(p)));
       need('the WhatsApp refusal is shown', (await screenText(p)).includes('WhatsApp did not deliver this'));
       await shot(p, 's9-390-light-took-over');
-      await click(p, 'Let Sebastian answer');
-      need('one tap hands it back', calls.patch.join() === 'intervene,autopilot' && calls.announce.join() === 'intervene,resume' && (await isOn(p, 'Sebastian answers')), calls.patch.join());
-
-      // A switch stays in flight while the guest is told (slow on purpose): typing must still work.
-      calls.announceMs = 8_000;
-      await btn(p, 'I answer').last().click();
-      await type(p, 'Ya voy');
-      const during = await p.evaluate(() => (document.activeElement as HTMLInputElement | null)?.value ?? '');
-      need('words typed while a switch is saving are kept', during === 'Ya voy', JSON.stringify(during));
-      await settle(p, 8_000);
-      need('and they are still in the box once the switch is done', (await typed(p)) === 'Ya voy');
-      await p.keyboard.press('Control+A');
-      await p.keyboard.press('Backspace');
-      calls.announceMs = 0;
+      await click(p, 'Automatic');
+      need('Automatic hands it back and the box goes', calls.patch.join() === 'intervene,autopilot' && calls.marks.join() === '__SYS_TAKEOVER__,__SYS_RESUME__' && (await noReply(p)), `${calls.patch}|${calls.marks}`);
 
       await click(p, 'More');
       const menu = (n: string) => p.getByRole('menuitem', { name: n });
@@ -332,9 +325,15 @@ export async function runS9(): Promise<ScenarioResult> {
       const calls = freshCalls();
       calls.long = 500;
       const { ctx, p } = await open({ calls });
-      await live(p, 'b3', 'p3');
+      await live(p, 'b2', 'p2');
       need('500 messages: the newest is on screen, with the reply box', (await sees(p, 'Mensaje 500 de 500', 10_000)) && (await inView(p, box(p))));
       await shot(p, 's9-390-light-500');
+      // A slow finger: it must not be pulled back to the end (founder, 2026-12-22: "stuck").
+      await fingerDrag(p, { x: 130, y: 420, dy: 230 });
+      await fingerDrag(p, { x: 130, y: 420, dy: 230 });
+      await settle(p, 500);
+      need('500 messages: a finger reads the older ones', !(await inView(p, p.getByText('Mensaje 500 de 500').first())) && (await screenText(p)).includes('de 500'));
+      await shot(p, 's9-390-light-500-older');
       await ctx.close();
     }
 
@@ -345,7 +344,7 @@ export async function runS9(): Promise<ScenarioResult> {
         for (const [b, prop, mode] of [['b2', 'p2', 'i-answer'], ['b3', 'p3', 'sebastian']]) {
           await live(p, b, prop);
           const label = `${w}x${h} ${theme} ${mode}`;
-          need(`${label}: reply box, Send and switch on screen`, (await inView(p, box(p))) && (await inView(p, btn(p, 'Send').first())) && (await inView(p, btn(p, 'I answer').first())) && (await inView(p, btn(p, 'Sebastian answers').first())));
+          need(`${label}: the switch on screen, the reply box on Manual only`, (mode === 'sebastian' ? await noReply(p) : (await inView(p, box(p))) && (await inView(p, btn(p, 'Send').first()))) && (await inView(p, btn(p, 'Manual').first())) && (await inView(p, btn(p, 'Automatic').first())));
           if (mode === 'i-answer') need(`${label}: Resolve on screen`, await inView(p, btn(p, 'Resolve').first()));
           const two = (await screenText(p)).includes('Stay') && (await btn(p, /^Copy /).count()) > 0;
           need(`${label}: side panel only from 700 px`, two === w >= 700, `${two}`);
@@ -385,8 +384,8 @@ export async function runS9(): Promise<ScenarioResult> {
         const { ctx, p } = await open({ vp });
         await live(p, 'b2', 'p2');
         const text = await screenText(p);
-        need(`es ${vp.width}: the switch and the issue row are Spanish`, (await btn(p, 'Responde Sebastián').count()) > 0 && (await btn(p, 'Respondo yo').count()) > 0 && text.includes('Pendiente') && (await btn(p, 'Resolver').count()) > 0);
-        need(`es ${vp.width}: no English left`, !/Sebastian answers|I answer|Open issue|Resolve\b|Guest links|Reply to|New messages|Who answers|Nothing pending/.test(text), text.slice(0, 300));
+        need(`es ${vp.width}: the switch and the issue row are Spanish`, (await btn(p, 'Automático').count()) > 0 && (await btn(p, 'Manual').count()) > 0 && text.includes('Pendiente') && (await btn(p, 'Resolver').count()) > 0);
+        need(`es ${vp.width}: no English left`, !/Automatic|Open issue|Resolve\b|Guest links|Reply to|New messages|Replies|Nothing pending/.test(text), text.slice(0, 300));
         await shot(p, `s9-${vp.width}-es`);
         await ctx.close();
       }
@@ -419,9 +418,12 @@ export async function runS9(): Promise<ScenarioResult> {
       let moved = false;
       for (let i = 0; i < 15 && !moved; i++) {
         await settle(p, 500);
-        moved = await isOn(p, 'Sebastian answers');
+        moved = await isOn(p, 'Automatic');
       }
       need('the switch follows without a reload', moved);
+      need('and the reply box is gone', await noReply(p));
+      await click(p, 'Manual');
+      need('back on Manual the typed words are there', (await typed(p)) === 'Un momento');
       await click(p, 'Send');
       let mode = '';
       for (let i = 0; i < 15 && mode !== 'intervene'; i++) {
@@ -434,7 +436,7 @@ export async function runS9(): Promise<ScenarioResult> {
         await sleep(1_000);
         rows = (await (await host.rest(`messages?conversation_id=eq.${(await conv()).id}&select=sender_type,content&order=created_at.asc`)).json()) as typeof rows;
       }
-      need('the message is stored once, after the take-over marker', rows.filter((m) => m.sender_type === 'host' && m.content === 'Un momento').length === 1 && rows.findIndex((m) => m.content === '__SYS_INTERVENE__') < rows.findIndex((m) => m.sender_type === 'host'));
+      need('the message is stored once, after the take-over marker', rows.filter((m) => m.sender_type === 'host' && m.content === 'Un momento').length === 1 && !rows.some((m) => m.content === '__SYS_INTERVENE__') && rows.findIndex((m) => m.content === '__SYS_TAKEOVER__') < rows.findIndex((m) => m.sender_type === 'host'));
       need('it reads as your own on screen', await sees(p, 'Un momento', 5_000));
       await shot(p, 's9-1440-dark-real');
       await ctx.close();

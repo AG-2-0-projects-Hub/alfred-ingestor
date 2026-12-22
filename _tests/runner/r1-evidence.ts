@@ -45,7 +45,7 @@ const TEXTS: [string, RegExp][] = [
   ['green card: line', /^Guest: Marta/],
   ['amber-state card: line', /^Some details don't match$/],
   ['tag: Urgent', /^Urgent$/],
-  ['tag: Autopilot', /^Autopilot$/],
+  ['tag: Automatic', /^Automatic$/],
   ['tag: Check the link', /^Check the link$/],
   ['neutral card: line', /^No guests right now$/],
 ];

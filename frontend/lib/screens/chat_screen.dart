@@ -16,6 +16,7 @@ import '../services/api_client.dart';
 import '../services/locale_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/aurora_background.dart';
+import '../widgets/chat/chat_message_list.dart';
 import '../widgets/chat_text.dart';
 import '../widgets/guest/guest_parts.dart';
 import '../utils/chat_system_messages.dart';
@@ -84,7 +85,6 @@ class _ChatScreenState extends State<ChatScreen> {
 
   static String _clock(int seconds) =>
       '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-  final _scrollController = ScrollController();
   StreamSubscription<List<Map<String, dynamic>>>? _subscription;
   StreamSubscription<List<Map<String, dynamic>>>? _convSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _modeSubscription;
@@ -213,7 +213,6 @@ class _ChatScreenState extends State<ChatScreen> {
     _stopMic();
     _controller.dispose();
     _inputFocus.dispose();
-    _scrollController.dispose();
     _guestClient?.dispose();
     _guestClient = null;
     super.dispose();
@@ -273,7 +272,6 @@ class _ChatScreenState extends State<ChatScreen> {
               _messages = data;
               pruneSent(_optimistic, data, 'guest');
             });
-            _scrollToBottom();
             _syncModeFromMessageStream(data);
           }
         });
@@ -306,24 +304,6 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  // A lazy list only guesses where its end is until it has built it, so look
-  // again on arrival (seen: a chat with a long welcome opened short of the end).
-  void _scrollToBottom([int tries = 4]) {
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted || !_scrollController.hasClients) return;
-      final position = _scrollController.position;
-      // The later looks run after a layout, when the end is known better.
-      if (tries < 4 && position.extentAfter <= 1) return;
-      await _scrollController.animateTo(
-        position.maxScrollExtent,
-        duration: const Duration(milliseconds: 200),
-        curve: AppTheme.standardEasing,
-      );
-      if (tries > 1 && mounted) _scrollToBottom(tries - 1);
-    });
-    WidgetsBinding.instance.ensureVisualUpdate();
-  }
-
   Future<void> _sendMessage({Map<String, dynamic>? retry}) async {
     final text =
         retry == null ? _controller.text.trim() : retry['content'] as String;
@@ -352,7 +332,6 @@ class _ChatScreenState extends State<ChatScreen> {
       bubble.remove('_error');
       if (retry == null) _optimistic.add(bubble);
     });
-    _scrollToBottom();
 
     try {
       await ApiClient.postJson(
@@ -368,7 +347,6 @@ class _ChatScreenState extends State<ChatScreen> {
       if (mounted) {
         setState(() => bubble['_error'] =
             e is ServerException && e.statusCode == 429 ? 'rate' : 'failed');
-        _scrollToBottom();
       }
     } finally {
       if (mounted) setState(() => _isWaiting = false);
@@ -835,23 +813,21 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget _buildThread() {
     final visible = [
-      ..._withHostJoined(_dedupeSystemMarkers(_messages)),
-      // Handed over with no line stored for it (yet): say it at the end.
-      if (_mode == 'intervene' && !_handOverShown)
+      ...ChatSystemMessages.guestThread(_messages),
+      if (_calledHostUntold)
         <String, dynamic>{
           'sender_type': 'system',
           'content': ChatSystemMessages.intervene,
         },
       ..._optimistic,
     ];
-    if (visible.isEmpty && !_isWaiting) return _buildEmptyState();
     return LayoutBuilder(
-      builder: (context, box) => ListView.builder(
-        controller: _scrollController,
+      builder: (context, box) => ChatMessageList(
+        sending: _isWaiting,
         padding: EdgeInsets.symmetric(
             horizontal: max(16, (box.maxWidth - guestColumnWidth) / 2),
             vertical: 8),
-        itemCount: visible.length + (_isWaiting ? 1 : 0),
+        count: visible.length + (_isWaiting ? 1 : 0),
         itemBuilder: (context, index) {
           if (index == visible.length) return _buildTypingIndicator();
           return _buildBubble(visible[index],
@@ -859,41 +835,21 @@ class _ChatScreenState extends State<ChatScreen> {
                   visible[index - 1]['sender_type'] !=
                       visible[index]['sender_type']);
         },
+        empty: _buildEmptyState(),
       ),
     );
   }
 
-  // Is the hand-over already told: its own line, or the host writing?
-  bool get _handOverShown {
+  // Sebastian said he would call the host and no line about it is stored (yet).
+  bool get _calledHostUntold {
+    if (_mode != 'intervene') return false;
     for (final m in _messages.reversed) {
-      if (m['sender_type'] == 'host') return true;
-      if (m['sender_type'] == 'system') {
-        return ChatSystemMessages.inferModeFromSystemMessage(
-                (m['content'] as String?) ?? '') ==
-            'intervene';
+      if (m['sender_type'] == 'host' || m['sender_type'] == 'system') {
+        return false;
       }
+      if (m['is_escalated_interaction'] == true) return true;
     }
     return false;
-  }
-
-  // "You are now speaking with your host" belongs above the host's first reply
-  // after a hand-over, never before anyone has written.
-  List<Map<String, dynamic>> _withHostJoined(
-      List<Map<String, dynamic>> messages) {
-    final out = <Map<String, dynamic>>[];
-    var hostHere = false;
-    for (final m in messages) {
-      if (m['sender_type'] == 'system') hostHere = false;
-      if (m['sender_type'] == 'host' && !hostHere) {
-        out.add({
-          'sender_type': 'system',
-          'content': ChatSystemMessages.hostJoined,
-        });
-        hostHere = true;
-      }
-      out.add(m);
-    }
-    return out;
   }
 
   // Everything that replaces the chat and its input bar. In the guest's
@@ -959,26 +915,6 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       ),
     );
-  }
-
-  // Collapses runs of consecutive identical system markers into one. A
-  // double-submit/retry race (or legacy data) can insert two back-to-back
-  // "__SYS_INTERVENE__" rows, which would otherwise render as two identical
-  // "You are now speaking with …" lines. Non-system messages always break a run.
-  List<Map<String, dynamic>> _dedupeSystemMarkers(
-      List<Map<String, dynamic>> messages) {
-    final out = <Map<String, dynamic>>[];
-    for (final m in messages) {
-      if (m['sender_type'] == 'system' && out.isNotEmpty) {
-        final prev = out.last;
-        if (prev['sender_type'] == 'system' &&
-            prev['content'] == m['content']) {
-          continue;
-        }
-      }
-      out.add(m);
-    }
-    return out;
   }
 
   Widget _buildBubble(Map<String, dynamic> msg, {required bool first}) {

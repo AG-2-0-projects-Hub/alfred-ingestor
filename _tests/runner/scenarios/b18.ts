@@ -1,6 +1,6 @@
 import { chromium, type BrowserContext, type Page, type Route } from 'playwright';
 import { env } from '../lib/env.ts';
-import { hydratePage, loginAs, qaHost, recorder, screenText, sees, semantics, tapFirstCardBody } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, pressTip, qaHost, recorder, screenText, sees, semantics, tapFirstCardBody } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // B18 — knowledge-tab-minimal-01
@@ -140,7 +140,7 @@ export async function runB18(): Promise<ScenarioResult> {
       await openKnowledge(p);
       const text = await screenText(p);
       need('writing box is the first thing', await composer(p).count() === 1);
-      need('Voice note is there', await p.getByRole('button', { name: 'Record Voice Note' }).count() === 1);
+      need('Voice note is there', await p.getByRole('button', { name: 'Record a voice note' }).count() === 1);
       need('Add is grey while the box is empty', await p.getByRole('button', { name: 'Add', exact: true }).getAttribute('aria-disabled') === 'true');
       need('Learned from chats is one folded row, with its count', await expanded(p, /^Learned from chats, 2 to review/) === 'false');
       need('Ask Sebastian a question is one folded row', await expanded(p, /^Ask Sebastian a question/) === 'false');
@@ -251,20 +251,19 @@ export async function runB18(): Promise<ScenarioResult> {
       page = p;
       await tapFirstCardBody(p);
       need('walkthrough starts when the drawer opens', await sees(p, '1 of 5', 10_000));
-      const next = p.getByRole('button', { name: 'Next', exact: true });
-      await next.click(); await p.waitForTimeout(1_200);
-      await next.click(); await p.waitForTimeout(1_500);
+      await pressTip(p, 'Next'); await p.waitForTimeout(1_200);
+      await pressTip(p, 'Next'); await p.waitForTimeout(1_500);
       need('step 3 sits on the writing box', await sees(p, '3 of 5') && await composer(p).count() === 1);
       await shot(p, 'walkthrough-3-desktop');
-      await next.click(); await p.waitForTimeout(1_500);
+      await pressTip(p, 'Next'); await p.waitForTimeout(1_500);
       need('step 4 opens the Learned row', await sees(p, '4 of 5') && await expanded(p, /^Learned from chats/) === 'true' && await sees(p, 'Where are the extra towels?'));
       await shot(p, 'walkthrough-4-desktop');
-      await next.click(); await p.waitForTimeout(1_500);
+      await pressTip(p, 'Next'); await p.waitForTimeout(1_500);
       need('step 5 opens the Ask row', await sees(p, '5 of 5') && await expanded(p, /^Ask Sebastian a question/) === 'true'
         && await p.getByRole('textbox', { name: /How many guests can stay/ }).count() === 1);
       need('...and folds the Learned row again', await expanded(p, /^Learned from chats/) === 'false');
       await shot(p, 'walkthrough-5-desktop');
-      await p.getByRole('button', { name: 'Done', exact: true }).click(); await p.waitForTimeout(1_200);
+      await pressTip(p, 'Done'); await p.waitForTimeout(1_200);
       need('Done ends it and the rows fold', !(await screenText(p)).includes('5 of 5') && await expanded(p, /^Ask Sebastian a question/) === 'false');
       await ctx.close();
     }

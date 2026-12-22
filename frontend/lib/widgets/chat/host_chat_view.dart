@@ -9,7 +9,6 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/chat_system_messages.dart';
 import '../../utils/escalation_reason.dart';
-import '../../utils/hold_text.dart';
 import '../app_window.dart';
 import '../guest_links.dart';
 import '../guest_stay_panel.dart';
@@ -21,8 +20,8 @@ import 'message_bubble.dart';
 /// The parts the walkthrough can point at.
 enum ChatPart { header, links, mode, resolve, send }
 
-/// The host's chat: header, open issue, who answers, the conversation and the
-/// reply box, in every mode. Columns and compactness follow the room this box
+/// The host's chat: header, open issue, who answers, the conversation and, on
+/// Manual, the reply box. Columns and compactness follow the room this box
 /// is given (the window, the Chats pane or the whole screen), not the screen.
 class HostChatView extends StatefulWidget {
   final HostChatController chat;
@@ -109,19 +108,12 @@ class _HostChatViewState extends State<HostChatView> {
   // ── Actions ──────────────────────────────────────────────────────────────
   Future<void> _send([Map<String, dynamic>? retry]) async {
     final c = chat;
-    final failed = AppLocalizations.of(context).r5SwitchFailed;
     final text =
         retry == null ? c.input.text.trim() : retry['content'] as String;
     if (text.isEmpty ||
         c.isSending ||
         c.switching ||
         (!c.demo && c.conversationId == null)) {
-      return;
-    }
-    // Writing while Sebastian answers takes the chat first; if that fails the
-    // words stay in the box and nothing is sent.
-    if (!await c.takeOver()) {
-      _note(failed, bad: true);
       return;
     }
     await c.post(text, retry: retry);
@@ -473,14 +465,12 @@ class _HostChatViewState extends State<HostChatView> {
   Widget _modeSwitch({required bool caption}) {
     final p = context.palette;
     final l10n = AppLocalizations.of(context);
-    // The longer label gets the wider half, so neither wraps in the side panel.
-    Widget half(String mode, String label, int flex) {
+    Widget half(String mode, String label) {
       final on = chat.mode == mode;
       final onTap = on || chat.switching || chat.conversationId == null
           ? null
           : () => _switchTo(mode);
       return Expanded(
-        flex: flex,
         child: Semantics(
           button: true,
           selected: on,
@@ -533,9 +523,9 @@ class _HostChatViewState extends State<HostChatView> {
             border: Border.all(color: p.border),
           ),
           child: Row(children: [
-            half('autopilot', l10n.r5ModeSebastian, 3),
+            half('autopilot', l10n.r5ModeSebastian),
             const SizedBox(width: 4),
-            half('intervene', l10n.r5ModeMe, 2),
+            half('intervene', l10n.r5ModeMe),
           ]),
         ),
       ],
@@ -613,8 +603,9 @@ class _HostChatViewState extends State<HostChatView> {
                   escalation: states[i],
                   emergency: emergency,
                   guestName: chat.guestName,
-                  onRetry:
-                      chat.isSending ? null : () => _send(rows[i]),
+                  onRetry: alfred || chat.isSending
+                      ? null
+                      : () => _send(rows[i]),
                 ),
               ),
             ),
@@ -638,31 +629,10 @@ class _HostChatViewState extends State<HostChatView> {
               icon: _noticeBad
                   ? Icons.error_outline_rounded
                   : Icons.check_circle_outline_rounded),
-        if (chat.tookOver && !alfred)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
-            child: Semantics(
-              container: true,
-              liveRegion: true,
-              child: Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 4,
-                children: [
-                  Text(l10n.r5TookOver,
-                      style: GoogleFonts.manrope(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: p.textPrimary)),
-                  TextButton(
-                    onPressed:
-                        chat.switching ? null : () => _switchTo('autopilot'),
-                    child: Text(l10n.r5LetSebastian),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        KeyedSubtree(key: _replyKey, child: _reply(short)),
+        if (alfred)
+          SizedBox(height: short ? 8 : 12)
+        else
+          KeyedSubtree(key: _replyKey, child: _reply(short)),
       ],
     );
   }
@@ -671,9 +641,6 @@ class _HostChatViewState extends State<HostChatView> {
     final p = context.palette;
     final l10n = AppLocalizations.of(context);
     final first = chat.guestName.split(' ').first;
-    final hint = chat.mode != 'intervene'
-        ? l10n.r5TakeOverHint
-        : l10n.r5ReplyHint(first.isEmpty ? l10n.r5Guest : first);
     final busy = chat.isSending ||
         chat.switching ||
         (!chat.demo && chat.conversationId == null);
@@ -688,12 +655,8 @@ class _HostChatViewState extends State<HostChatView> {
             child: TextField(
               controller: chat.input,
               focusNode: _focus,
-              // Words typed during a take-over would be cleared by the send.
-              // Never readOnly: on the web, toggling it asks Flutter to update
-              // a page field that may not exist, and the engine crashes.
-              inputFormatters: [if (chat.takingOver) holdText],
               decoration: InputDecoration(
-                hintText: hint,
+                hintText: l10n.r5ReplyHint(first.isEmpty ? l10n.r5Guest : first),
                 hintStyle:
                     GoogleFonts.manrope(fontSize: 14, color: p.textMuted),
                 filled: true,

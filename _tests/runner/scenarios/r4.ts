@@ -1,7 +1,7 @@
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { deflateSync } from 'node:zlib';
 import { fakeDashboard, type FakeData, type FakeProp } from '../lib/fake-dashboard.ts';
-import { contentLeft, hydratePage, loginAs, openPropertyPage, openTab, recorder, screenText, sees, semantics, VP } from '../lib/playwright-helpers.ts';
+import { contentLeft, hydratePage, loginAs, openPropertyPage, openTab, pressTip, recorder, screenText, sees, semantics, VP } from '../lib/playwright-helpers.ts';
 import { pixels, type Box } from '../lib/pixels.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -388,20 +388,20 @@ export async function runR4(): Promise<ScenarioResult> {
       await p.waitForTimeout(1_500);
       check('tip 1 shows', await sees(p, "I've learned Casa Azul — here's what's next", 4_000));
       await shot(p, 'r4-1440-dark-tip-1');
-      await btn(p, 'Next').click();
+      await pressTip(p, 'Next');
       await p.waitForTimeout(1_200);
       check('tip 2 is on the Files tab', await sees(p, 'Add or swap files anytime', 3_000) && await selected(p, /^Files/));
-      await btn(p, 'Next').click();
+      await pressTip(p, 'Next');
       await p.waitForTimeout(1_200);
       check('tip 3 is on the Knowledge tab', await sees(p, 'Tell me something directly', 3_000) && await selected(p, /^Knowledge/));
-      await btn(p, 'Next').click();
+      await pressTip(p, 'Next');
       await p.waitForTimeout(1_000);
       check('tip 4', await sees(p, 'I flag what I learn on my own', 3_000));
-      await btn(p, 'Next').click();
+      await pressTip(p, 'Next');
       await p.waitForTimeout(1_000);
       check('tip 5', await sees(p, 'Double-check me anytime', 3_000));
       await shot(p, 'r4-1440-dark-tip-5');
-      await btn(p, 'Done').click({ timeout: 8_000 });
+      await pressTip(p, 'Done');
       await p.waitForTimeout(800);
       check('the tips are marked seen', (await p.evaluate(() => localStorage.getItem('flutter.post_training_walkthrough_seen'))) === 'true');
       await ctx.close();

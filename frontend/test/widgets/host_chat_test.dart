@@ -21,6 +21,8 @@ void main() {
     final es = lookupAppLocalizations(const Locale('es'));
     expect(hostSystemLine(ChatSystemMessages.intervene, 'James', en),
         'You are now speaking with James.');
+    expect(hostSystemLine(ChatSystemMessages.takeover, 'James', en),
+        hostSystemLine(ChatSystemMessages.intervene, 'James', en));
     expect(hostSystemLine(ChatSystemMessages.intervene, '', es),
         'Ahora hablas con el huésped.');
     expect(hostSystemLine(ChatSystemMessages.resume, 'James', en),

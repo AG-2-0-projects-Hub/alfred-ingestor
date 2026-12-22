@@ -14,6 +14,7 @@ import 'screens/reset_password_screen.dart';
 import 'services/locale_controller.dart';
 import 'services/push_notification_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/keyboard_guard.dart';
 import 'widgets/reduced_motion.dart';
 import 'theme/theme_controller.dart';
 import 'widgets/inactivity_wrapper.dart';
@@ -368,10 +369,12 @@ class _IngestorAppState extends State<IngestorApp> {
             // The idle sign-out sits above the Navigator so it covers every
             // page and dialog, however the host got there. Guests never time out.
             return ReducedMotion(
-              child: guest
-                  ? themed
-                  : InactivityWrapper(
-                      navigatorKey: _navigatorKey, child: themed),
+              child: KeyboardGuard(
+                child: guest
+                    ? themed
+                    : InactivityWrapper(
+                        navigatorKey: _navigatorKey, child: themed),
+              ),
             );
           },
         );

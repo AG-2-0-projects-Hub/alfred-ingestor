@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../l10n/app_localizations.dart';
 import '../app_window.dart';
+import '../auth/auth_card.dart' show PasswordEye;
 import 'profile_logic.dart';
 import 'profile_parts.dart';
 
@@ -22,6 +23,7 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
   final _next = TextEditingController();
   final _repeat = TextEditingController();
   bool _busy = false;
+  bool _shown = false;
   String? _error;
 
   static const _timeout = Duration(seconds: 20);
@@ -99,12 +101,17 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
         padding: const EdgeInsets.only(bottom: 14),
         child: TextField(
           controller: c,
-          obscureText: true,
+          obscureText: !_shown,
           autofillHints: [hint],
           textInputAction:
               last ? TextInputAction.done : TextInputAction.next,
           onSubmitted: last ? (_) => _submit() : null,
-          decoration: InputDecoration(labelText: label),
+          decoration: InputDecoration(
+            labelText: label,
+            suffixIcon: PasswordEye(
+                shown: _shown,
+                onPressed: () => setState(() => _shown = !_shown)),
+          ),
         ),
       );
 

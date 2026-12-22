@@ -118,7 +118,7 @@ export async function runB15(): Promise<ScenarioResult> {
       editSS,
       'An "Edit Property" screen with a back arrow top-left, a property name field, ' +
       'and a list of ingested files. Must NOT show the dashboard\'s grid of property cards or a ' +
-      'right-aligned side panel. (A "Back to Dashboard" button on this screen is expected and fine.)',
+      'right-aligned side panel. (A "Go to home" link on this screen is expected and fine.)',
     );
     artifacts.editVerdict = editVerdict.raw;
     notes.push(`edit-property judge: ${editVerdict.pass ? 'PASS' : 'FAIL'} — ${editVerdict.notes}`);

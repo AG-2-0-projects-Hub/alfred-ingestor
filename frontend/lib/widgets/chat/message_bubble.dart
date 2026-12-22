@@ -15,7 +15,7 @@ import '../chat_text.dart';
 /// show as they are.
 String hostSystemLine(String content, String guestName, AppLocalizations l10n) =>
     switch (content) {
-      ChatSystemMessages.intervene =>
+      ChatSystemMessages.intervene || ChatSystemMessages.takeover =>
         l10n.r5SysIntervene(guestName.isEmpty ? l10n.r5Guest : guestName),
       ChatSystemMessages.resume => l10n.r5SysResume,
       ChatSystemMessages.resumeAfterResolve => l10n.r5SysResolved,

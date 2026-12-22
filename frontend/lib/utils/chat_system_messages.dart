@@ -16,6 +16,10 @@ enum EscalationState { none, active, resolved }
 class ChatSystemMessages {
   // ── Marker tokens (persisted to messages.content) ─────────────────────────
   static const String intervene = '__SYS_INTERVENE__';
+
+  /// The host switched to Manual on their own: nobody called them, so the guest
+  /// is told nothing until the host writes.
+  static const String takeover = '__SYS_TAKEOVER__';
   static const String resume = '__SYS_RESUME__';
   static const String resumeAfterResolve = '__SYS_RESOLVED__';
 
@@ -74,6 +78,7 @@ class ChatSystemMessages {
   static String formatForHost(String content, {required String guestName}) {
     switch (content) {
       case intervene:
+      case takeover:
         return 'You are now speaking with $guestName.';
       case resume:
         return 'Sebastian has resumed the conversation.';
@@ -83,11 +88,49 @@ class ChatSystemMessages {
     return content;
   }
 
+  /// The rows a guest sees: repeated markers once, the host's own take-over not
+  /// at all, "You are now speaking with your host" above the host's first reply,
+  /// and "Sebastian has resumed" only if they were told somebody else had the
+  /// chat.
+  static List<Map<String, dynamic>> guestThread(
+          List<Map<String, dynamic>> messages) =>
+      _guestView(messages).rows;
+
+  /// Does the guest know the host has (or was called to) the chat right now?
+  static bool guestTold(List<Map<String, dynamic>> messages) =>
+      _guestView(messages).told;
+
+  static ({List<Map<String, dynamic>> rows, bool told}) _guestView(
+      List<Map<String, dynamic>> messages) {
+    final out = <Map<String, dynamic>>[];
+    var told = false;
+    var hostHere = false;
+    for (final m in messages) {
+      if (m['sender_type'] == 'system') {
+        final content = m['content'] as String? ?? '';
+        final mode = inferModeFromSystemMessage(content);
+        hostHere = false;
+        if (content == takeover || (mode == 'autopilot' && !told)) continue;
+        if (mode != null) told = mode == 'intervene';
+        if (out.isNotEmpty &&
+            out.last['sender_type'] == 'system' &&
+            out.last['content'] == content) {
+          continue;
+        }
+      } else if (m['sender_type'] == 'host' && !hostHere) {
+        out.add({'sender_type': 'system', 'content': hostJoined});
+        hostHere = told = true;
+      }
+      out.add(m);
+    }
+    return (rows: out, told: told);
+  }
+
   /// Used by the guest-side piggyback to keep `_mode` in sync via the
   /// messages stream when the conversations stream silently drops.
   /// Returns the implied mode or null if [content] isn't a recognised marker.
   static String? inferModeFromSystemMessage(String content) {
-    if (content == intervene) return 'intervene';
+    if (content == intervene || content == takeover) return 'intervene';
     if (content == resume || content == resumeAfterResolve) return 'autopilot';
     // Backward-compat for legacy plain-text rows.
     if (content.startsWith(_legacyIntervenePrefix)) return 'intervene';

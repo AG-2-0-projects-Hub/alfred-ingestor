@@ -200,7 +200,6 @@ class _ChatLiveDialogState extends State<ChatLiveDialog> {
     if (!_chat.demoReplied) {
       final typed = _chat.input.text.trim();
       final draft = AppLocalizations.of(context).r5WtDraft;
-      await _chat.takeOver();
       await _chat.post(typed.isEmpty ? draft : typed);
     }
     if (await _chat.resolve() == null && mounted && _wtStep == 4) _wtNext();

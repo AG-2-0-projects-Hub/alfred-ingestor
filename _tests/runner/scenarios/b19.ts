@@ -11,7 +11,7 @@ import type { ScenarioResult } from '../run.ts';
 //     "Chat closes" line are gone from it (the id is in the ⋮ menu: "Copy booking id");
 //   - the full page has a logo that is the way back to the dashboard: mark + word on desktop, the mark
 //     alone on a phone; the dashboard popup has none (it has its own close button);
-//   - on a phone the Open issue box is ONE row (the "Who answers" caption stays) and the messages keep
+//   - on a phone the Open issue box is ONE row (the "Replies" caption stays) and the messages keep
 //     room; on desktop it is the tall one in the side panel;
 //   - (R5) on a wide desktop the dashboard's guest button opens the chat beside the Chats list, so the
 //     popup window is checked at 1000 px;
@@ -219,7 +219,7 @@ export async function runB19(): Promise<ScenarioResult> {
     await page.getByRole('button', { name: 'Back to dashboard', exact: true }).first().click();
     await page.waitForTimeout(5_000);
     check('logo: lands on the dashboard (not the chat)', await sees(page, /Your properties|New guest link|\+ Guest|Add Property/, 15_000), new URL(page.url()).pathname);
-    check('logo: the dashboard no longer shows the chat header', !(await screenText(page)).includes('Who answers'));
+    check('logo: the dashboard no longer shows the chat header', !(await screenText(page)).includes('Replies'));
     await shot(page, 'logo-landed-on-dashboard');
 
     // ── Light: the full page, phone ──
@@ -228,7 +228,7 @@ export async function runB19(): Promise<ScenarioResult> {
     await hostBubble(page, 'page phone', 'light');
     const one = await rectOf(page, ['Open issue', 'Resolve']);
     check('page phone: the Open issue box is ONE row', !!one && one.h <= 84, one ? `${Math.round(one.h)} px` : 'not found');
-    check('page phone: the "Who answers" caption stays', (await screenText(page)).includes('Who answers'));
+    check('page phone: the "Replies" caption stays', (await screenText(page)).includes('Replies'));
     await shot(page, 'page-phone-light');
 
     // ── Light: the popup window, then full screen on a phone ──
@@ -237,10 +237,10 @@ export async function runB19(): Promise<ScenarioResult> {
     await hostBubble(page, 'popup desktop', 'light');
     // Muted text on the frosted glass: the dates (their own button) and the side panel's caption.
     const dates = await page.getByRole('button', { name: stayText, exact: true }).first().boundingBox();
-    const caption = await rectOf(page, ['Who answers']);
+    const caption = await rectOf(page, ['Replies']);
     const reads: [string, Box | null][] = [
       ['stay dates', dates && { x: dates.x + 2, y: dates.y + 3, width: dates.width - 20, height: dates.height - 6 }],
-      ['"Who answers"', caption && caption.h < 30 ? { x: caption.x, y: caption.y, width: Math.min(caption.w, 90), height: caption.h } : null],
+      ['"Replies"', caption && caption.h < 30 ? { x: caption.x, y: caption.y, width: Math.min(caption.w, 90), height: caption.h } : null],
     ];
     for (const [label, box] of reads) {
       if (!box) { check(`popup desktop: muted ${label} found for the contrast read`, false); continue; }
@@ -287,7 +287,7 @@ export async function runB19(): Promise<ScenarioResult> {
     await popup(page, VP);
     await semantics(page);
     check('wide desktop: the chat is beside the list, with no window logo',
-      (await screenText(page)).includes('Who answers') && !(await rectOf(page, ['Back to dashboard']))
+      (await screenText(page)).includes('Replies') && !(await rectOf(page, ['Back to dashboard']))
       && (await page.getByRole('button', { name: new RegExp(`^${guestName}, `) }).count()) > 0);
     await shot(page, 'wide-desktop-pane-dark');
     await dark.close();

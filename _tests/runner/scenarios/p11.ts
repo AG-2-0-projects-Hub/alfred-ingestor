@@ -12,7 +12,7 @@ import type { ScenarioResult } from '../run.ts';
 // conversation that was really in `intervene` with a live EMERGENCY (RLS is owner-scoped,
 // so a non-owner reads zero rows and the screen rendered its defaults). Now:
 //   - owner: full thread (unchanged); owner with a guest who hasn't written yet (only
-//     Alfred's welcome): the normal "Sebastian answers" view (must not be mistaken for "no access")
+//     Alfred's welcome): the normal "Automatic" view (must not be mistaken for "no access")
 //   - logged out: sign-in screen with a notice, and after signing in the SAME conversation
 //   - signed in as a different host: "You don't have access to this conversation."
 //   - the guest lookup failing: "Couldn't load" + Try again, which recovers
@@ -108,7 +108,7 @@ export async function runP11(): Promise<ScenarioResult> {
     await page.waitForTimeout(8_000);
   };
   const threadExpectation =
-    'A live chat screen whose header shows the guest\'s name "P11 emergency guest" and, on the smaller line under it, the property name "' + homeName + '" followed by the stay dates or "Dates not set". The left column shows a conversation containing a red-outlined guest message about a fire in the kitchen and a red Sebastian reply labeled EMERGENCY. The right panel shows a "Sebastian answers" / "I answer" switch with "I answer" selected and, under it, a box titled "Open issue" with a "Resolve" button.';
+    'A live chat screen whose header shows the guest\'s name "P11 emergency guest" and, on the smaller line under it, the property name "' + homeName + '" followed by the stay dates or "Dates not set". The left column shows a conversation containing a red-outlined guest message about a fire in the kitchen and a red Sebastian reply labeled EMERGENCY. The right panel shows a "Automatic" / "Manual" switch with "Manual" selected and, under it, a box titled "Open issue" with a "Resolve" button.';
 
   try {
     // Fixture A: a real emergency, so the conversation really is in `intervene`.
@@ -145,7 +145,7 @@ export async function runP11(): Promise<ScenarioResult> {
     await judge(
       owner,
       'owner-quiet',
-      'A live chat screen whose header shows the guest\'s name "P11 quiet guest" and, on the smaller line under it, the property name "' + homeName + '" followed by the stay dates or "Dates not set". The left column shows one Sebastian message, a welcome greeting that starts with "Bienvenido". There is no red message. The right panel shows the "Sebastian answers" half of the switch selected and the text "Nothing pending. Sebastian has it." The right panel also has a list of the guest\'s links.',
+      'A live chat screen whose header shows the guest\'s name "P11 quiet guest" and, on the smaller line under it, the property name "' + homeName + '" followed by the stay dates or "Dates not set". The left column shows one Sebastian message, a welcome greeting that starts with "Bienvenido". There is no red message. The right panel shows the "Automatic" half of the switch selected and the text "Nothing pending. Sebastian has it." The right panel also has a list of the guest\'s links.',
     );
 
     // 5. The guest lookup fails once (connection drops / backend error): honest message, retry recovers.
@@ -173,7 +173,7 @@ export async function runP11(): Promise<ScenarioResult> {
     await judge(
       owner,
       'no-access',
-      'A centered message reading "You don\'t have access to this conversation." with the line "Are you signed in as this property\'s host?" and a "Back to dashboard" button. The screen does not show a conversation or a "Sebastian answers" switch.',
+      'A centered message reading "You don\'t have access to this conversation." with the line "Are you signed in as this property\'s host?" and a "Back to dashboard" button. The screen does not show a conversation or a "Automatic" switch.',
     );
     await press(owner, 'Back to dashboard'); // the button under the words, not the logo
     await owner.waitForTimeout(4_000);

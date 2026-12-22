@@ -358,6 +358,15 @@ export async function runR6(): Promise<ScenarioResult> {
       await type(p, /^Current password/, 'not-the-password-1A');
       await type(p, /^New password/, 'Another-Passw0rd');
       await type(p, /^Repeat/, 'Another-Passw0rd');
+      const kinds = () => p.evaluate(() => Array.from(document.querySelectorAll('input')).map((e) => e.type).join());
+      need('the password is hidden', (await kinds()).includes('password'), await kinds());
+      await button(p, 'Show password').first().click();
+      await p.waitForTimeout(700);
+      need('the eye shows what was typed', !(await p.evaluate(() => Array.from(document.querySelectorAll('input')).slice(-3).map((e) => e.type).join())).includes('password'), await kinds());
+      await shot(p, 'r6-1440-password-shown');
+      await button(p, 'Hide password').first().click();
+      await p.mouse.move(20, 20); // its tooltip covers the next button
+      await p.waitForTimeout(500);
       await button(p, 'Change password').click();
       need('a wrong current password is said so', await sees(p, "The current password isn't right."));
       need('...and nothing was updated', fake.passwordUpdates === 0);

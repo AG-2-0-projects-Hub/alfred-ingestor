@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 
-/// The conversation's scroll. It opens at the newest message and stays there
-/// (new rows, photos loading, the keyboard) until the host scrolls up; from
-/// then on nothing moves on its own and a "New messages" button appears.
+/// A conversation's scroll, the host's and the guest's. It opens at the newest
+/// message and stays there (new rows, photos loading, the keyboard) until the
+/// reader scrolls up; from then on nothing moves on its own.
 class ChatMessageList extends StatefulWidget {
   final int count;
   final IndexedWidgetBuilder itemBuilder;
 
-  /// Turning true (the host pressed Send) goes back to the newest.
+  /// Turning true (Send was pressed) goes back to the newest.
   final bool sending;
-  final String newLabel;
+
+  /// The button that appears when something arrives below. Null = no button.
+  final String? newLabel;
+  final EdgeInsets padding;
   final Widget empty;
 
   const ChatMessageList({
@@ -17,7 +21,8 @@ class ChatMessageList extends StatefulWidget {
     required this.count,
     required this.itemBuilder,
     required this.sending,
-    required this.newLabel,
+    this.newLabel,
+    this.padding = const EdgeInsets.fromLTRB(14, 8, 14, 12),
     required this.empty,
   });
 
@@ -29,6 +34,9 @@ class _ChatMessageListState extends State<ChatMessageList> {
   final _scroll = ScrollController();
   bool _stick = true;
   bool _unseen = false;
+
+  /// The reader is scrolling towards older messages right now.
+  bool _goingUp = false;
 
   @override
   void didUpdateWidget(ChatMessageList old) {
@@ -68,6 +76,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
           },
           child: NotificationListener<ScrollUpdateNotification>(
             onNotification: (n) {
+              if (_goingUp) return false;
               final stick = n.metrics.extentAfter < 80;
               if (n.dragDetails != null || stick) {
                 _stick = stick;
@@ -76,21 +85,25 @@ class _ChatMessageListState extends State<ChatMessageList> {
               return false;
             },
             child: NotificationListener<UserScrollNotification>(
-              // A mouse wheel or trackpad has no drag details.
+              // Going up lets go at the first pixel: a jump back to the end
+              // while the finger is still near it cancels the drag, and the
+              // chat feels stuck. A mouse wheel has no drag details, so this
+              // is also where it is noticed.
               onNotification: (n) {
-                _stick = n.metrics.extentAfter < 80;
+                _goingUp = n.direction == ScrollDirection.forward;
+                _stick = !_goingUp && n.metrics.extentAfter < 80;
                 return false;
               },
               child: ListView.builder(
                 controller: _scroll,
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+                padding: widget.padding,
                 itemCount: widget.count,
                 itemBuilder: widget.itemBuilder,
               ),
             ),
           ),
         ),
-        if (_unseen)
+        if (_unseen && widget.newLabel != null)
           Positioned(
             bottom: 8,
             left: 0,
@@ -105,7 +118,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                   _later();
                 },
                 icon: const Icon(Icons.arrow_downward_rounded, size: 16),
-                label: Text(widget.newLabel),
+                label: Text(widget.newLabel!),
               ),
             ),
           ),

@@ -147,7 +147,11 @@ export async function runS10(): Promise<ScenarioResult> {
     await tap(page, 'Forgot password?');
     await tap(page, 'Send reset link');
     need('forgot without an e-mail: asks for it', await sees(page, 'Enter your email address.'));
-    // The field already has the focus: clicking its semantics node is intercepted.
+    // Clicked by place: clicking its semantics node is intercepted. The card
+    // moves a little to make room for the error line: wait, or the click lands beside the field.
+    await page.waitForTimeout(1_200);
+    const mail = (await page.getByRole('textbox').last().boundingBox())!; // first() is the engine's own input, parked off screen while nothing is focused
+    await page.mouse.click(mail.x + mail.width / 2, mail.y + mail.height / 2);
     await page.waitForFunction(() => document.activeElement?.tagName === 'INPUT');
     await page.waitForTimeout(400);
     await page.keyboard.type('qa-nobody@example.com', { delay: 30 });

@@ -48,16 +48,12 @@ class HostChatController extends ChangeNotifier {
   bool archived = false;
   bool switching = false;
 
-  /// A send is taking the chat over: the words in the box are already on their
-  /// way, so the box holds them until the bubble is queued.
-  bool takingOver = false;
   bool resolving = false;
 
-  /// Realtime reported an error and nothing has arrived since.
+  /// Live updates dropped and trying again did not help.
   bool stale = false;
-
-  /// The host took the chat by sending: the view offers the way back.
-  bool tookOver = false;
+  Timer? _again;
+  bool _triedAgain = false;
 
   StreamSubscription<List<Map<String, dynamic>>>? _messagesSub;
   StreamSubscription<List<Map<String, dynamic>>>? _conversationSub;
@@ -82,6 +78,7 @@ class HostChatController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _again?.cancel();
     _messagesSub?.cancel();
     _conversationSub?.cancel();
     draft.removeListener(notifyListeners);
@@ -144,20 +141,30 @@ class HostChatController extends ChangeNotifier {
     mode = row['mode'] as String? ?? 'autopilot';
     escalationReason = row['escalation_reason'] as String?;
     requiresAttention = row['requires_attention'] == true;
-    if (mode != 'intervene') tookOver = false;
   }
 
-  /// Watches both streams again (the "Not updating" line's button).
+  /// Watches both streams again (each one re-reads its rows first).
   void reconnect() {
-    stale = false;
-    notifyListeners();
+    _again?.cancel();
     if (conversationId != null) _watchMessages();
     _watchConversation();
   }
 
+  /// A phone that slept or changed network drops the live updates for a moment:
+  /// try again every few seconds, and only tell the host when that fails too.
   void _lost(Object _) {
-    stale = true;
-    notifyListeners();
+    if (_disposed || (_again?.isActive ?? false)) return;
+    if (_triedAgain && !stale) {
+      stale = true;
+      notifyListeners();
+    }
+    _triedAgain = true;
+    _again = Timer(const Duration(seconds: 5), reconnect);
+  }
+
+  void _arrived() {
+    stale = false;
+    _triedAgain = false;
   }
 
   void _watchConversation() {
@@ -168,7 +175,7 @@ class HostChatController extends ChangeNotifier {
         .eq('booking_id', bookingId)
         .listen((rows) {
           if (_disposed || rows.isEmpty) return;
-          stale = false;
+          _arrived();
           _read(rows.first);
           if (conversationId == null) {
             conversationId = rows.first['id'] as String;
@@ -187,7 +194,7 @@ class HostChatController extends ChangeNotifier {
         .order('created_at', ascending: true)
         .listen((rows) {
           if (_disposed) return;
-          stale = false;
+          _arrived();
           messages = List.of(rows);
           pruneSent(draft.outbox, rows, 'host');
           notifyListeners();
@@ -230,7 +237,7 @@ class HostChatController extends ChangeNotifier {
       return false;
     }
     mode = next;
-    if (next != 'intervene') tookOver = false;
+    final told = ChatSystemMessages.guestTold(messages);
     notifyListeners();
     // Markers, not words: each viewer renders their own side. Both steps are
     // best-effort, the mode is already saved.
@@ -239,42 +246,27 @@ class HostChatController extends ChangeNotifier {
         'conversation_id': conversationId,
         'sender_type': 'system',
         'content': next == 'intervene'
-            ? ChatSystemMessages.intervene
+            ? ChatSystemMessages.takeover
             : ChatSystemMessages.resume,
         'status': 'delivered',
       }).timeout(_wait);
     } catch (_) {}
-    try {
-      // Tells a Telegram or WhatsApp guest who is answering now.
-      await ApiClient.postJson(
-        '/api/conversations/announce-transition',
-        {
-          'conversation_id': conversationId,
-          'kind': next == 'intervene' ? 'intervene' : 'resume',
-        },
-        bearer: _token,
-        timeout: const Duration(seconds: 8),
-        retryOnDrop: false,
-      );
-    } catch (_) {}
+    // Tells a Telegram or WhatsApp guest that Sebastian is back, if they knew he
+    // was away. The host's first reply announces the host by itself.
+    if (next != 'intervene' && told) {
+      try {
+        await ApiClient.postJson(
+          '/api/conversations/announce-transition',
+          {'conversation_id': conversationId, 'kind': 'resume'},
+          bearer: _token,
+          timeout: const Duration(seconds: 8),
+          retryOnDrop: false,
+        );
+      } catch (_) {}
+    }
     switching = false;
     notifyListeners();
     return true;
-  }
-
-  /// Sending while Sebastian answers takes the chat first. False = could not.
-  Future<bool> takeOver() async {
-    if (demo) {
-      mode = 'intervene';
-      return true;
-    }
-    if (mode == 'intervene') return true;
-    takingOver = true;
-    final ok = await setMode('intervene');
-    takingOver = false;
-    if (ok) tookOver = true;
-    notifyListeners();
-    return ok;
   }
 
   /// Sends [text], or resends a failed bubble. The bubble is queued (and the
@@ -302,9 +294,7 @@ class HostChatController extends ChangeNotifier {
       ..['status'] = 'sending';
     if (retry == null) {
       draft.outbox.add(bubble);
-      // The chat may have been closed while the take-over was saving.
-      if (!_disposed) input.clear();
-      draft.text = '';
+      input.clear();
     }
     draft.warning = null;
     draft.changed();
@@ -348,7 +338,6 @@ class HostChatController extends ChangeNotifier {
       mode = 'autopilot';
       escalationReason = null;
       requiresAttention = false;
-      tookOver = false;
       _demoEscalated = false;
       if (!demo) onResolved?.call();
       return null;

@@ -626,7 +626,7 @@
   "@homeTagNeeds": {
     "description": "State tag: the chat needs the host"
   },
-  "homeTagAutopilot": "Autopilot",
+  "homeTagAutopilot": "Automatic",
   "@homeTagAutopilot": {
     "description": "State tag: Sebastian is looking after a running stay"
   },
@@ -1247,7 +1247,7 @@
   "r6StatsAll": "All time",
   "r6StatReplies": "Sebastian's replies",
   "r6StatHours": "Hours saved (est.)",
-  "r6StatAutopilot": "On autopilot",
+  "r6StatAutopilot": "On automatic",
   "r6StatGuests": "Guests helped",
   "r6StatsError": "We couldn't load your numbers",
   "r6SettingsLine": "How we reach you and the app's language",
@@ -2168,15 +2168,12 @@
   "r5Stale": "Not updating.",
   "r5NoMessages": "No messages yet.",
   "r5NewMessages": "New messages",
-  "r5Who": "Who answers",
-  "r5ModeSebastian": "Sebastian answers",
-  "r5ModeMe": "I answer",
-  "r5SwitchFailed": "Couldn't switch who answers. Try again.",
-  "r5TookOver": "You're answering now ·",
-  "r5LetSebastian": "Let Sebastian answer",
+  "r5Who": "Replies",
+  "r5ModeSebastian": "Automatic",
+  "r5ModeMe": "Manual",
+  "r5SwitchFailed": "Couldn't switch. Try again.",
   "r5NothingPending": "Nothing pending. Sebastian has it.",
   "r5NothingPendingYou": "Nothing pending. You're answering.",
-  "r5TakeOverHint": "Write to take over the chat",
   "r5ReplyHint": "Reply to {name}…",
   "@r5ReplyHint": {
     "placeholders": {
@@ -2293,11 +2290,11 @@
   "r5Wt3Title": "Right now, I'm answering",
   "r5Wt3Body": "I'm handling this conversation myself. Watch what happens when a guest asks something I'm not fully confident about →",
   "r5Wt4Title": "Escalated — I flagged this for you",
-  "r5Wt4Body": "Whenever something needs your OK, or I'm not confident about it, the switch moves to **I answer**: from then on, you answer the guest. You can also **flip it yourself** anytime, escalation or not.",
+  "r5Wt4Body": "Whenever something needs your OK, or I'm not confident about it, the switch moves to **Manual**: from then on, you answer the guest. You can also **flip it yourself** anytime, escalation or not.",
   "r5Wt5Title": "Your turn",
   "r5Wt5Body": "I've drafted a reply below — hit **Send** first. Once it's sent, click **Resolve** so I can resume control — resolving before the guest actually has an answer would leave them hanging.",
   "r5Wt6Title": "All yours again",
-  "r5Wt6Body": "Nice work — with **Sebastian answers** back on, I've resumed handling this conversation myself. Questions along the way? Check the **FAQ**. Want to run through everything again sometime? The full tutorial's always in the Host Setup Guide. ",
+  "r5Wt6Body": "Nice work — with **Automatic** back on, I've resumed handling this conversation myself. Questions along the way? Check the **FAQ**. Want to run through everything again sometime? The full tutorial's always in the Host Setup Guide. ",
   "r5Wt7Title": "See it from both sides",
   "r5Wt7Body": "Now, go use the test links you already generated — use your preferred channel link and talk to me as if you were the guest, and see both sides in action.",
   "r5WtGuestAsks": "Is early check-in possible tomorrow?",

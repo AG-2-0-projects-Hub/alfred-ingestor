@@ -147,7 +147,7 @@ export async function runR1(): Promise<ScenarioResult> {
       need('the emergency comes first', !!ana && !!luis && ana.y < luis.y);
       need('each row has its own message (text / photo)', (await beside(p, 'There is smoke in the kitchen', 'View the chat with Ana')) && (await beside(p, 'Photo', 'Reply to Luis')));
       need('emergency card line quotes the guest', await sees(p, 'Ana wrote: There is smoke in the kitchen'));
-      need('in-stay card: line and Autopilot tag', (await sees(p, /Guest: Marta · /)) && (await sees(p, 'Autopilot')));
+      need('in-stay card: line and Automatic tag', (await sees(p, /Guest: Marta · /)) && (await sees(p, 'Automatic')));
       need('card chat counts', (await sees(p, '2 chats')) && (await sees(p, '1 chat')));
       need('ended-only card says so', await sees(p, "Pablo's stay ended"));
       need('home without guests says so', await sees(p, 'No guests right now'));

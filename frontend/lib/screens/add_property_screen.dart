@@ -237,6 +237,10 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     final status = row['status'] as String?;
     final ingestFiles = row['ingest_files'] as Map<String, dynamic>? ?? {};
     final heartbeat = row['ingest_heartbeat_at'] as String?;
+    // The row is created a moment before its run starts (the column's default
+    // status, no heartbeat yet). Read as "not running", it took Stop, the
+    // leave question and the 8 s poll away for the whole training.
+    if (status == 'Training' && heartbeat == null) return;
     final ingested = row['ingested_markdown'] as String?;
     final scraped = row['scraped_markdown'] as String?;
     const liveStatuses = {'Ingesting', 'Ingested', 'Merging'};

@@ -9,11 +9,11 @@ import type { ScenarioResult } from '../run.ts';
 // and on the full page, desktop and phone:
 //   - it shows whenever an issue is open, whoever is answering, and nowhere else (no issue: no box, no
 //     "Resolve");
-//   - in two columns it sits in the side panel under "Who answers"; in one column it is one row above
+//   - in two columns it sits in the side panel under "Replies"; in one column it is one row above
 //     the switch, right under the header;
 //   - it says why in plain words, never the stored code: "Sebastian didn't know the answer", and a
 //     generic line for a code nobody mapped; an emergency gets the red alert, anything else amber;
-//   - "Resolve" is never gold: the one gold button is Send, and the reply box is there in both modes;
+//   - "Resolve" is never gold: the one gold button is Send; the reply box is there on Manual only;
 //   - the reply box stays fully visible on a short phone screen; "Resolve" resolves;
 //   - (B3c) in one column the box is ONE row (84 px or less, red edge kept for an emergency).
 // The conversation's flags are set the way the backend sets them (REST, as the host). Throwaway
@@ -112,7 +112,7 @@ export async function runT5(): Promise<ScenarioResult> {
         check(`${where}: alert is ${want.red ? 'red' : 'amber'}`, rim === (want.red ? 'red' : 'amber'), rim);
       }
       // Side panel: under the switch. One column: above it, right under the header.
-      const mode = await bb(p.getByRole('button', { name: 'Sebastian answers', exact: true }));
+      const mode = await bb(p.getByRole('button', { name: 'Automatic', exact: true }));
       check(`${where}: the switch is on screen`, !!mode);
       if (mode) check(`${where}: ${want.row ? 'above' : 'under'} the switch`, want.row ? b.y < mode.y : b.y > mode.y && b.x >= mode.x - 40, `box y ${Math.round(b.y)} vs switch y ${Math.round(mode.y)}`);
       if (want.phone) {
@@ -163,7 +163,7 @@ export async function runT5(): Promise<ScenarioResult> {
     // ── The full page, desktop ──
     await setFlags({ mode: 'autopilot', requires_attention: true, escalation_reason: 'unknown_question' });
     await live(VP);
-    await look(page, 'page desktop: issue + Autopilot', { box: true, gold: false, words: "Sebastian didn't know the answer", red: false, reply: true, tall: true });
+    await look(page, 'page desktop: issue + Autopilot', { box: true, gold: false, words: "Sebastian didn't know the answer", red: false, reply: false, tall: true });
 
     await setFlags({ mode: 'intervene', requires_attention: true, escalation_reason: 'unknown_question' });
     await live(VP);
@@ -175,7 +175,7 @@ export async function runT5(): Promise<ScenarioResult> {
 
     await setFlags({ mode: 'autopilot', requires_attention: true, escalation_reason: 'emergency_fire' });
     await live(VP);
-    await look(page, 'page desktop: emergency', { box: true, gold: false, words: 'The guest reported a fire', red: true, reply: true });
+    await look(page, 'page desktop: emergency', { box: true, gold: false, words: 'The guest reported a fire', red: true, reply: false });
 
     await setFlags({ mode: 'autopilot', requires_attention: true, escalation_reason: 'issue_unknown' });
     await live(VP);
@@ -187,7 +187,7 @@ export async function runT5(): Promise<ScenarioResult> {
     await look(page, 'page phone: issue + Intervene', { box: true, gold: false, words: "Sebastian didn't know the answer", reply: true, phone: true, row: true });
     await setFlags({ mode: 'autopilot', requires_attention: true, escalation_reason: 'unknown_question' });
     await live({ width: 400, height: 640 });
-    await look(page, 'page phone: issue + Autopilot', { box: true, gold: false, reply: true, phone: true, row: true });
+    await look(page, 'page phone: issue + Autopilot', { box: true, gold: false, reply: false, phone: true, row: true });
     // The emergency keeps the red alert style in the one-row box, so it cannot be mistaken for a normal one.
     await setFlags({ mode: 'autopilot', requires_attention: true, escalation_reason: 'emergency_fire' });
     await live({ width: 400, height: 640 });
@@ -213,7 +213,7 @@ export async function runT5(): Promise<ScenarioResult> {
     // Under 1024 px wide: from there the dashboard opens the chat beside the Chats list instead.
     const WINDOW = { width: 1000, height: 900 };
     await popup(WINDOW);
-    await look(page, 'popup desktop: issue + Autopilot', { box: true, gold: false, words: "Sebastian didn't know the answer", red: false, reply: true });
+    await look(page, 'popup desktop: issue + Autopilot', { box: true, gold: false, words: "Sebastian didn't know the answer", red: false, reply: false });
     await setFlags({ mode: 'intervene', requires_attention: true, escalation_reason: 'unknown_question' });
     await popup(WINDOW);
     await look(page, 'popup desktop: issue + Intervene', { box: true, gold: false, reply: true });

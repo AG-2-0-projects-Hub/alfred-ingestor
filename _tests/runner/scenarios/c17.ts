@@ -187,7 +187,7 @@ export async function runC17(): Promise<ScenarioResult> {
     await openPopup();
 
     // ── 1. Back to Autopilot without resolving, Alfred chats, then Mark Resolved ──
-    await tap('Sebastian answers');
+    await tap('Automatic');
     need('handed back, still open (DB)', await until(async () =>
       (await rows()).some((m) => m.content === '__SYS_RESUME__') && (await conv()).mode === 'autopilot' && (await conv()).requires_attention));
     await guestSays(SAY.later);
@@ -214,8 +214,8 @@ export async function runC17(): Promise<ScenarioResult> {
     const alfred2 = await escalate(HOSTILE2);
     await hostSays(SAY.reply2);
     await openPopup();
-    await tap('Sebastian answers');
-    await tap('I answer');
+    await tap('Automatic');
+    await tap('Manual');
     await hostSays(SAY.again);
     await guestSays(SAY.waiting);
     const second: [string, string][] = [

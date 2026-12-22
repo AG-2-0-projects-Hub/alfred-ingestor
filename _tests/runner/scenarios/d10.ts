@@ -115,7 +115,7 @@ export async function runD10(): Promise<ScenarioResult> {
     await button(emergency).click();
     await page.waitForTimeout(4_000);
     // The row behind the dialog names the guest; the chat has the "who answers" switch.
-    need('tapping it opens that guest\'s chat', await sees(page, /Sebastian answers|I answer/));
+    need('tapping it opens that guest\'s chat', await sees(page, /Manual/));
     await shot(page, 'needs-you-opened');
 
     // ── A home that is not Ready still shows it ──
