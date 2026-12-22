@@ -285,6 +285,9 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       the code around it). Guests ask about exactly this kind of thing, and it never reaches the merge.
       Idea to test first: a short "never drop safety/hazard items" line in the structuring prompt, or a
       second pass that checks the safety section of the raw text against the output.
+      **2026-12-22: fixed in code** with one safety rule in the structuring prompt (lost in 8 of 12 runs before, 0 of
+      18 after; check: `_tests/scraper_safety_facts.py`). Needs the scraper deployed on staging, then PROD at the
+      merge. Homes trained before keep the gap until their next training.
       touches: `scraper/main.py`
 - [x] ~~🔴 The alert's "Open full conversation" link shows a **blank, misleading page** to anyone who isn't
       signed in as the property's owner (found 2026-10-02 while verifying the email-alert gate — the
