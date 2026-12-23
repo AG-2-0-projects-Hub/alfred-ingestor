@@ -23,7 +23,7 @@ void main() {
     expect(a.isActive('c1', t0.add(const Duration(seconds: 31))), isFalse);
   });
 
-  test("Alfred's reply keeps it purple but ends the dots", () {
+  test("Sebastian's reply keeps it purple but ends the dots", () {
     a.onMessage(msg('guest', t0), now: t0);
     final t1 = t0.add(const Duration(seconds: 8));
     a.onMessage(msg('ai', t1), now: t1);
@@ -34,7 +34,7 @@ void main() {
     expect(a.isActive('c1', t0.add(const Duration(seconds: 39))), isFalse);
   });
 
-  test('host and system messages are not Alfred activity', () {
+  test('host and system messages are not Sebastian activity', () {
     a.onMessage(msg('host', t0), now: t0);
     a.onMessage(msg('system', t0), now: t0);
     expect(a.isActive('c1', t0), isFalse);

@@ -229,7 +229,7 @@ Pages follow one structure: a **night hero** (`{colors.canvas}`) with the lit-do
 - One warm light only: Lantern Gold `{colors.hand}`. It means "a person is needed", the primary action, and the doorway light. Never decoration.
 - Purple is Alfred's presence: the glow on chats he is handling, his chat bubbles and writing dots, status dots, focus, and purple links.
 - One red, Óxido (`{colors.danger}` / `{colors.light-danger}`), only for urgent or failed states, always with an icon and a label.
-- Display type is Marcellus (400 only, no bold or italic); UI and body type is Manrope. The wordmark is lowercase `mayordommo` in Marcellus.
+- Display type is Marcellus (400 only, no bold or italic); UI and body type is Manrope. The wordmark is `Larium` (capital L; the product was renamed from mayordommo, founder 2026-12-17) in Marcellus.
 - Spanish first (Mexico), written natively in tú; the product words are plain ("Train now", "autopilot", "step in"), never ingest, scrape or merge.
 
 ## Colors

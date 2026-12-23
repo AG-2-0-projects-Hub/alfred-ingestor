@@ -1,5 +1,5 @@
 import { chromium, type BrowserContext, type Page, type Route } from 'playwright';
-import { hydratePage, loginAs, recorder, semantics, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, recorder, semantics, VP, openTab } from '../lib/playwright-helpers.ts';
 import { stagingUrlWithBypass } from '../lib/env.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -152,21 +152,24 @@ export async function runT1(): Promise<ScenarioResult> {
       await hydratePage(page);
       await semantics(page);
       await shot(page, `dashboard-${v.label.replace(' ', '-')}`);
-      await checkText(page, `dashboard ${v.label}`, 'Alfred replies');
+      await checkText(page, `dashboard ${v.label}`, 'All quiet.');
       // The background's spots land somewhere new on every load (B3c, light AND dark): a few more draws.
       if (v.reducedMotion !== 'reduce') {
         for (let load = 2; load <= 4; load++) {
           await page.reload({ waitUntil: 'networkidle' });
           await page.waitForTimeout(5_000);
           await semantics(page);
-          await checkText(page, `dashboard ${v.label}, load ${load} (new random background)`, 'Alfred replies');
+          await checkText(page, `dashboard ${v.label}, load ${load} (new random background)`, 'All quiet.');
         }
         await shot(page, `dashboard-${v.label}-load-4`);
       }
 
-      await page.getByRole('button', { name: '+ Guest', exact: true }).first().click();
+      await openTab(page, 'properties');
+      await page.getByRole('button', { name: /^More options: / }).first().click();
+      await page.waitForTimeout(800);
+      await page.getByRole('menuitem', { name: 'Guest link', exact: true }).click();
       await page.waitForTimeout(2_500);
-      const target = (await page.getByRole('button', { name: 'Generate Link' }).boundingBox())!;
+      const target = (await page.getByRole('button', { name: 'Create link' }).boundingBox())!;
       const around = { x: target.x - 18, y: target.y - 18, width: target.width + 36, height: target.height + 36 };
       await shot(page, `walkthrough-${v.label.replace(' ', '-')}`);
       const gold = (await pixels(page, around)).filter((p) => near(p, GOLD, 30)).length;

@@ -2,7 +2,7 @@ import { chromium, type Page } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { env } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, semantics, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, semantics, VP, openProperties, tapFirstCardBody } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P12 — host-auth-frontend-01
@@ -19,15 +19,12 @@ import type { ScenarioResult } from '../run.ts';
 // Drives the isolated QA property; its status/master_json are snapshotted and restored.
 
 const API = env.stagingBackend.replace(/\/$/, '');
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f';
+const PROP = env.testPropertyId;
 const SHOTS = process.env.P12_SHOTS_DIR; // debug only
 
 // Fractions of the 1440x900 viewport, measured on real screenshots.
-const CARD_BANNER = { x: 0.074, y: 0.609 }; // same as B15
-const DRAWER_ACTION = { x: 0.9514, y: 0.2078 }; // same as B15
-const RADIO_3PM = { x: 0.276, y: 0.61 }; // Edit Property, first option of the first conflict
-const SUBMIT = { x: 0.5, y: 0.748 }; // SUBMIT RESOLUTIONS
-const MERGE_NOW = { x: 0.5, y: 0.889 }; // Edit Property, bottom of the page (dev hosts)
+// R8 redrew Edit Property: the radio, Save answers and MERGE NOW are found by name now.
+// R4: the drawer is gone; Resolve is the property page's banner button, found by name.
 
 type Snap = Record<string, unknown>;
 const COLS = 'status,Conflict_status,master_json,resolution_history,resolution_history_json,ingest_heartbeat_at';
@@ -104,24 +101,26 @@ export async function runP12(): Promise<ScenarioResult> {
     });
     await hydratePage(page);
     await loginAs(page);
-    await click(CARD_BANNER.x, CARD_BANNER.y);
+    await openProperties(page);
+    await page.getByRole('button', { name: /^Review: / }).first().click(); // the row's button (R3)
     await page.waitForTimeout(3000);
-    await click(DRAWER_ACTION.x, DRAWER_ACTION.y);
+    await page.getByRole('button', { name: /^Resolve$/ }).first().click(); // R4: the page's setup banner (was the drawer's corner button)
     await page.waitForTimeout(3000);
     await snap('edit-property-conflict');
 
     // The 401 message first: answer the first submit with a 401 and read what the host sees.
-    await click(RADIO_3PM.x, RADIO_3PM.y);
+    await semantics(page);
+    await page.getByRole('radio', { name: '3 PM' }).first().click();
     await page.waitForTimeout(500);
     await page.route('**/api/resolve/**', (route) =>
       route.fulfill({ status: 401, contentType: 'application/json', body: '{"detail":"Invalid or expired token"}' }));
-    await click(SUBMIT.x, SUBMIT.y);
+    await page.getByRole('button', { name: /^Save answers$/ }).first().click();
     await page.waitForTimeout(2500);
     const shot401 = await page.screenshot();
     await snap('after-401');
     const v401 = await judgeScreenshot(
       shot401,
-      'A small message bar (snackbar) near the bottom of the screen that says the session expired and ' +
+      'A message on the screen (a snackbar or a note inside the questions) that says the session expired and ' +
       'to reload the page and sign in again (text like "Your session expired. Reload the page and sign in again."). ' +
       'It must NOT say "Request failed (401)".',
     );
@@ -131,7 +130,8 @@ export async function runP12(): Promise<ScenarioResult> {
     await page.waitForTimeout(4500); // let the snackbar go
 
     // The real submit: must carry the token and succeed.
-    await click(SUBMIT.x, SUBMIT.y);
+    await semantics(page);
+    await page.getByRole('button', { name: /^Save answers$/ }).first().click();
     for (let i = 0; i < 60 && !seen.some((s) => s.path.startsWith('/api/resolve/') && s.status === 200); i++) {
       await page.waitForTimeout(2000);
     }
@@ -149,8 +149,8 @@ export async function runP12(): Promise<ScenarioResult> {
     await snap('dashboard-ingested');
     // By name, not position: B3b's "New guest link" row moved the cards down.
     await semantics(page);
-    await page.getByRole('button', { name: 'Details' }).first().click(); // card "Details"
-    await page.waitForTimeout(3000);
+    await tapFirstCardBody(page); // the row opens the details
+    await page.waitForTimeout(1500);
     await snap('drawer-ingested');
     await page.getByRole('button', { name: 'Merge Now' }).first().click(); // drawer "Merge Now" (dev) -> Edit Property
     await page.waitForTimeout(4000);
@@ -158,7 +158,8 @@ export async function runP12(): Promise<ScenarioResult> {
     await page.mouse.wheel(0, 30000);
     await page.waitForTimeout(1500);
     await snap('edit-property-ingested-bottom');
-    await click(MERGE_NOW.x, MERGE_NOW.y);
+    await semantics(page);
+    await page.getByRole('button', { name: /^MERGE NOW$/ }).last().click(); // dev panel, English by design
     for (let i = 0; i < 75 && !seen.some((s) => s.path.startsWith('/api/merge/') && s.status !== null); i++) {
       await page.waitForTimeout(2000);
     }

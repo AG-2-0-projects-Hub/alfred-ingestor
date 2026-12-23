@@ -24,7 +24,7 @@ import type { ScenarioResult } from '../run.ts';
 // are checked by hand with the founder's own phone/host account.
 
 const API = env.stagingBackend.replace(/\/$/, '');
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 const FOREIGN_BOOKING = 'bungalow-63x4ns'; // a booking of another host (never written)
 const NOTICE = /estancia ha terminado|stay has ended/i; // either language
 const NOTICE_ES = /estancia ha terminado/i; // the QA property is in Mexico
@@ -159,7 +159,7 @@ export async function runG7(): Promise<ScenarioResult> {
       reply = t2.slice(before).find((m) => m.sender_type === 'ai');
       if (reply) break;
     }
-    need('after the move Alfred answers normally', !!reply && !NOTICE.test(reply.content), reply ? String(reply.content).slice(0, 50) : 'no reply in 120 s');
+    need('after the move Sebastian answers normally', !!reply && !NOTICE.test(reply.content), reply ? String(reply.content).slice(0, 50) : 'no reply in 120 s');
     need('earlier notice kept', (await thread(A)).some((m) => NOTICE.test(m.content)));
 
     // 7. One unknown id is a plain 404 (throttle only bites after repeated misses).

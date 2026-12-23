@@ -6,23 +6,33 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../l10n/app_localizations.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
+import '../utils/airbnb_link.dart';
 import '../utils/guest_name.dart';
+import '../utils/hold_text.dart';
+import '../utils/property_phase.dart';
 import '../utils/setup_status.dart';
 import '../widgets/drop_zone.dart';
 import '../widgets/file_thumbnail.dart';
+import '../widgets/property/link_fix.dart';
+import '../widgets/stored_file_row.dart';
 import '../widgets/setup_status_banner.dart';
 import '../widgets/voice_recorder.dart';
-import '../widgets/file_status_list.dart';
 import '../widgets/conflict_questionnaire.dart';
+import '../widgets/aurora_background.dart';
+import '../widgets/glass_panel.dart';
 import '../widgets/training_wait_dialog.dart';
+import '../widgets/training/file_row.dart';
+import '../widgets/training/flow_page.dart';
+import '../widgets/training/training_steps.dart';
 
 class EditPropertyScreen extends StatefulWidget {
   final Map<String, dynamic> property;
   final bool isDev;
   // Called right after a conflict resolution succeeds, in addition to the
-  // normal local state update -- lets a caller (dashboard_screen.dart) learn
+  // normal local state update -- lets a caller (dashboard_data.dart) learn
   // about it immediately instead of only finding out once realtime/the poll
   // catches up (which was the source of the "trained" popup's 5-7s lag).
   final VoidCallback? onResolved;
@@ -60,7 +70,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
   bool _waitDialogOpen = false;
   // The specific route this screen's own wait dialog was pushed as — closed
   // via popTrainingWaitDialog (removeRoute), not a blind Navigator.pop(),
-  // since dashboard_screen.dart can now independently push its own result
+  // since dashboard_data.dart can now independently push its own result
   // dialog on the same root navigator while this dialog is still open; a
   // blind pop() here could close that one instead and strand this one.
   Route<void>? _waitDialogRoute;
@@ -84,6 +94,12 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
   // (Ingesting/Ingested/Merging) — see _heartbeatStale.
   bool _isStalled = false;
   bool _resuming = false;
+  // Restyle R8 (UI only): the real steps of the run for the wait dialog.
+  final _progress = ValueNotifier<TrainingProgress>(const TrainingProgress());
+  bool _hasListing = false;
+  int _pollFails = 0;
+  bool _offline = false;
+  final Map<String, int> _pendingSizes = {};
 
   static const _postMergeStatuses = {
     'Merged',
@@ -102,6 +118,8 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     _existingFiles = raw.map((k, v) => MapEntry(k, v.toString()));
     _propertyStatus = widget.property['status'] as String?;
     _masterJson = widget.property['master_json'] as Map<String, dynamic>?;
+    _hasListing =
+        (widget.property['scraped_markdown'] as String?)?.isNotEmpty ?? false;
     _subscribeToProperty();
     // Arriving here specifically to resolve conflicts (e.g. the
     // conflict-found popup's Resolve button) should land the host looking at
@@ -146,7 +164,8 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
         .listen((rows) {
       if (rows.isEmpty) return;
       _applyPropertyRow(rows.first);
-    });
+      // Lost for a moment: _startPolling still reads the row.
+    }, onError: (Object _) {});
   }
 
   // Polling backstop, added 2026-09-16 after a real live run on
@@ -161,7 +180,11 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     _pollTimer = Timer.periodic(const Duration(seconds: 8), (_) async {
       // _resuming added 2026-09-17 -- _resumeTraining reuses this same
       // backstop now that it also waits on _flowCompleter.
-      if (!mounted || !(_isIngesting || _resuming)) {
+      // ... or while a link sent from here is being read.
+      final reading = const {'Ingesting', 'Ingested', 'Merging'}
+              .contains(_propertyStatus) ||
+          linkState(_home) == LinkState.reading;
+      if (!mounted || !(_isIngesting || _resuming || reading)) {
         _pollTimer?.cancel();
         return;
       }
@@ -172,10 +195,40 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
             .eq('id', _propertyId)
             .maybeSingle();
         if (row != null) _applyPropertyRow(row);
+        _pollFails = 0;
+        if (_offline && mounted) {
+          setState(() => _offline = false);
+          _syncProgress();
+        }
       } catch (_) {
-        // Best-effort backstop only — the next tick retries.
+        // Best-effort backstop only — the next tick retries. After two in a
+        // row, only a note on screen (R8, UI only).
+        _pollFails++;
+        if (_pollFails >= 2 && !_offline && mounted) {
+          setState(() => _offline = true);
+          _syncProgress();
+        }
       }
     });
+  }
+
+  /// The home as this screen last saw it: what it was opened with, plus every
+  /// row read since.
+  Map<String, dynamic> get _home => {...widget.property, ...?_row};
+
+  // "Fix link" / "Try again" was accepted: show the new state here.
+  Future<void> _onLinkSent() async {
+    try {
+      final row = await Supabase.instance.client
+          .from('properties')
+          .select()
+          .eq('id', _propertyId)
+          .maybeSingle();
+      if (row != null) _applyPropertyRow(row);
+    } catch (_) {
+      // The realtime listener and the timer below still pick it up.
+    }
+    if (mounted) _startPolling();
   }
 
   void _applyPropertyRow(Map<String, dynamic> row) {
@@ -194,6 +247,9 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
       _masterJson = row['master_json'] as Map<String, dynamic>?;
       _ingestedMarkdown = row['ingested_markdown'] as String? ?? _ingestedMarkdown;
       _isStalled = stalled;
+      if ((row['scraped_markdown'] as String?)?.isNotEmpty ?? false) {
+        _hasListing = true;
+      }
       _applyIngestFiles(ingestFiles);
       if (!stillLive) _isIngesting = false;
       if (status != 'Ingested') _isMerging = false;
@@ -207,7 +263,18 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
       _flowCompleter!.complete();
       _pollTimer?.cancel();
     }
+    _syncProgress();
   }
+
+  // Restyle R8 (UI only): reads state this screen already holds.
+  TrainingProgress _computeProgress() => trainingProgress(
+        status: _propertyStatus,
+        hasListing: _hasListing,
+        fileStatuses: _filesToIngest.map((f) => f['status'] ?? ''),
+        stalled: _isStalled,
+      ).copyWith(offline: _offline, resuming: _resuming);
+
+  void _syncProgress() => _progress.value = _computeProgress();
 
   // Replaces each _filesToIngest entry with its authoritative state from the
   // backend's ingest_files map. Entries not yet present in ingest_files
@@ -227,13 +294,16 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
         'failed' => 'error',
         _ => 'queued',
       };
+      final l10n = AppLocalizations.of(context);
       final message = switch (state) {
-        'failed' => error ?? "Couldn't be processed — try again",
-        'running' when attempts > 1 => 'Retrying (attempt $attempts)…',
+        'failed' => fileFailure(l10n, error),
+        'running' when attempts > 1 => l10n.r8FileRetrying(attempts),
         _ => '',
       };
       final idx = _filesToIngest.indexWhere((f) => f['file'] == name);
       final entryRow = {'file': name, 'status': status, 'message': message};
+      final size = idx >= 0 ? _filesToIngest[idx]['size'] : null;
+      if (size != null) entryRow['size'] = size;
       if (idx >= 0) {
         _filesToIngest[idx] = entryRow;
       } else {
@@ -266,6 +336,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     });
     _flowCompleter = Completer<void>();
     _startPolling();
+    _syncProgress();
     _showTrainingWaitDialog();
     try {
       final session = Supabase.instance.client.auth.currentSession;
@@ -278,12 +349,12 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     } on ApiException catch (e) {
       _showError(e.userMessage, onRetry: e.retry ? _resumeTraining : null);
     } catch (e) {
-      _showError('Resume failed: $e', onRetry: _resumeTraining);
+      _showError(AppLocalizations.of(context).r8ErrResume,
+          onRetry: _resumeTraining);
     } finally {
       _hideTrainingWaitDialog();
       if (_isStalled && mounted) {
-        _showInfo(
-            "This is taking longer than usual. Alfred is still working -- you can resume it below or check back later.");
+        _showInfo(AppLocalizations.of(context).r8SlowEdit);
       }
       if (mounted) setState(() => _resuming = false);
     }
@@ -291,12 +362,16 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
 
   Future<void> _deleteExistingFile(String filename) async {
     setState(() => _isDeletingFile = true);
+    // A file that stays in storage would be read again by a re-train: it only
+    // leaves the list once it is really gone.
     try {
-      await Supabase.instance.client.storage
-          .from('Property_assets')
-          .remove(['$_propertyId/user_uploads/$filename']);
+      await deleteUpload(_propertyId, filename);
     } catch (_) {
-      // Storage delete may fail if file doesn't exist — continue anyway
+      if (mounted) {
+        setState(() => _isDeletingFile = false);
+        _showError(AppLocalizations.of(context).r8EditRemoveFailed);
+      }
+      return;
     }
     try {
       final updated = Map<String, String>.from(_existingFiles)..remove(filename);
@@ -307,9 +382,10 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
       if (mounted) setState(() {
         _existingFiles = updated;
         _deletedFiles.add(filename);
+        _filesToIngest.removeWhere((f) => f['file'] == filename);
       });
     } catch (e) {
-      _showError('Failed to remove file: $e');
+      _showError(AppLocalizations.of(context).r8EditRemoveFailed);
     } finally {
       if (mounted) setState(() => _isDeletingFile = false);
     }
@@ -319,17 +395,16 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Remove File'),
-        content: Text(
-            'Remove "$filename" from this property? The file\'s extracted content will remain until you re-ingest.'),
+        title: Text(AppLocalizations.of(context).r8EditRemoveTitle),
+        content: Text(AppLocalizations.of(context).r8EditRemoveBody(filename)),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel')),
+              child: Text(AppLocalizations.of(context).r8Cancel)),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: FilledButton.styleFrom(backgroundColor: context.palette.danger, foregroundColor: context.palette.onFill),
-            child: const Text('Remove'),
+            child: Text(AppLocalizations.of(context).r8Remove),
           ),
         ],
       ),
@@ -337,10 +412,40 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     if (confirmed == true) await _deleteExistingFile(filename);
   }
 
+  // ✕ on a file that waits for the next training, or that could not be read.
+  Future<void> _removeQueued(int index) async {
+    final file = _filesToIngest[index];
+    final name = file['file']!;
+    // A new copy of a file Sebastian already knows: the same delete, so ask.
+    if (_existingFiles.containsKey(name)) return _confirmDeleteFile(name);
+    try {
+      await deleteUpload(_propertyId, name);
+      // A failed file is also on the last run's list, which "Try again" reads.
+      final run = Map<String, dynamic>.of(
+          _home['ingest_files'] as Map<String, dynamic>? ?? const {});
+      if (run.remove(name) != null) {
+        await Supabase.instance.client
+            .from('properties')
+            .update({'ingest_files': run}).eq('id', _propertyId);
+        _row = {...?_row, 'ingest_files': run};
+      }
+      if (mounted) setState(() => _filesToIngest.remove(file));
+    } catch (_) {
+      if (mounted) _showError(AppLocalizations.of(context).r8EditRemoveFailed);
+    }
+  }
+
   void _onFileAdded(String filename) {
     setState(() {
       final idx = _filesToIngest.indexWhere((e) => e['file'] == filename);
-      final entry = {'file': filename, 'status': 'processing', 'message': ''};
+      final entry = {
+        'file': filename,
+        'status': 'processing',
+        'message': '',
+        if (_pendingSizes[filename] != null)
+          'size': '${_pendingSizes[filename]}',
+      };
+      _pendingSizes.remove(filename);
       // Update in place if this filename is already in the list (e.g. from a
       // completed previous batch, now no longer cleared away) rather than
       // adding a second row for the same file.
@@ -359,7 +464,10 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
         _filesToIngest[idx] = {
           'file': filename,
           'status': success ? 'queued' : 'error',
-          'message': success ? '' : 'Upload failed',
+          'message':
+              success ? '' : AppLocalizations.of(context).r8FileUploadFailed,
+          if (_filesToIngest[idx]['size'] != null)
+            'size': _filesToIngest[idx]['size']!,
         };
       }
     });
@@ -378,6 +486,11 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
       barrierColor: AppTheme.trainingBarrierColor,
       builder: (_) => TrainingWaitDialog(
         onRunInBackground: () => _waitDialogDismissed = true,
+        progress: _progress,
+        name: _nicknameController.text.trim(),
+        onGoHome: () {
+          if (mounted) Navigator.of(context).pop();
+        },
       ),
     );
   }
@@ -406,6 +519,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     // showing/hiding its own dialog.
     _flowCompleter = Completer<void>();
     _startPolling();
+    _syncProgress();
     _showTrainingWaitDialog();
 
     // Phase 2 (2026-09-16): POST /api/ingest is now a bounded, sub-second
@@ -421,7 +535,8 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
         {
           'property_id': _propertyId,
           'property_name': _nicknameController.text.trim(),
-          'airbnb_url': widget.property['airbnb_url'] as String? ?? '',
+          // The live link: the one it was opened with may have been fixed since.
+          'airbnb_url': _home['airbnb_url'] as String? ?? '',
         },
         bearer: session?.accessToken,
         timeout: const Duration(seconds: 20),
@@ -434,13 +549,12 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     } on ApiException catch (e) {
       _showError(e.userMessage, onRetry: e.retry ? _startIngest : null);
     } catch (e) {
-      _showError("Couldn't reach Alfred. Check your connection and try again.",
+      _showError(AppLocalizations.of(context).r8ErrNoReach,
           onRetry: _startIngest);
     } finally {
       _hideTrainingWaitDialog();
       if (_isStalled && mounted) {
-        _showInfo(
-            "This is taking longer than usual. Alfred is still working -- you can resume it below or check back later.");
+        _showInfo(AppLocalizations.of(context).r8SlowEdit);
       }
       if (mounted) setState(() => _isIngesting = false);
     }
@@ -465,18 +579,16 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     final proceed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text("Some files didn't finish"),
-        content: Text(
-            '$failedNames couldn\'t be processed and won\'t be included. '
-            'Continue training with what succeeded, or go back and retry '
-            'the file first?'),
+        title: Text(AppLocalizations.of(context).r8EditFailedTitle),
+        content:
+            Text(AppLocalizations.of(context).r8EditFailedBody(failedNames)),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Go Back')),
+              child: Text(AppLocalizations.of(context).r8GoBack)),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Continue'),
+            child: Text(AppLocalizations.of(context).r8Continue),
           ),
         ],
       ),
@@ -510,7 +622,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     } on ApiException catch (e) {
       _showError(e.userMessage, onRetry: e.retry ? _runMerge : null);
     } catch (e) {
-      _showError('Merge failed: $e', onRetry: _runMerge);
+      _showError('Merge failed: $e', onRetry: _runMerge); // dev-only text
     } finally {
       _hideTrainingWaitDialog();
       if (mounted) setState(() => _isMerging = false);
@@ -539,7 +651,9 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
       action: onRetry == null
           ? null
           : SnackBarAction(
-              label: 'Retry', textColor: context.palette.onFill, onPressed: onRetry),
+              label: AppLocalizations.of(context).r8Retry,
+              textColor: context.palette.onFill,
+              onPressed: onRetry),
     ));
   }
 
@@ -563,6 +677,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
         _filesToIngest.where((f) => f['status'] == 'error').length;
     if (failedCount == 0) return const SizedBox.shrink();
     final palette = context.palette;
+    final l10n = AppLocalizations.of(context);
     final total = _filesToIngest.length;
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -583,41 +698,28 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    failedCount == 1
-                        ? "1 of $total file couldn't be processed"
-                        : '$failedCount of $total files couldn\'t be processed',
+                    l10n.r8PartialTitle(failedCount, total),
                     style: GoogleFonts.manrope(
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: palette.textPrimary),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Alfred retried automatically before giving up on these. You can try again.',
+                    l10n.r8PartialBody,
                     style: GoogleFonts.manrope(
-                        fontSize: 12, color: palette.textSecondary),
+                        fontSize: 13, color: palette.textSecondary),
                   ),
                   const SizedBox(height: 10),
-                  SizedBox(
-                    height: 32,
-                    child: OutlinedButton(
-                      onPressed: _resuming ? null : _resumeTraining,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: palette.warning,
-                        side: BorderSide(color: palette.warning),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                      ),
-                      child: _resuming
-                          ? SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: palette.warning),
-                            )
-                          : Text('Retry',
-                              style: GoogleFonts.manrope(
-                                  fontSize: 12, fontWeight: FontWeight.w600)),
-                    ),
+                  OutlinedButton(
+                    onPressed: _resuming ? null : _resumeTraining,
+                    child: _resuming
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(l10n.r8Retry),
                   ),
                 ],
               ),
@@ -699,460 +801,509 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     );
   }
 
+  Widget _sectionTitle(String text) => Semantics(
+        header: true,
+        child: Text(text,
+            style: GoogleFonts.manrope(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: context.palette.textPrimary)),
+      );
+
+  Widget _fileRow(String name, {required bool last}) {
+    final p = context.palette;
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        border: last ? null : Border(bottom: BorderSide(color: p.border)),
+      ),
+      child: StoredFileRow(
+        propertyId: _propertyId,
+        name: name,
+        trailing: _isDeletingFile
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2))
+            : IconButton(
+                icon: Icon(Icons.delete_outline, size: 20, color: p.danger),
+                tooltip: l10n.r8RemoveFile(name),
+                onPressed: () => _confirmDeleteFile(name),
+              ),
+      ),
+    );
+  }
+
+  Widget _removedRow(String name, {required bool last}) {
+    final p = context.palette;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        border: last ? null : Border(bottom: BorderSide(color: p.border)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.remove_circle_outline, size: 20, color: p.danger),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.manrope(
+                fontSize: 14,
+                color: p.textMuted,
+                decoration: TextDecoration.lineThrough,
+                decorationColor: p.textMuted,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: p.dangerContainer,
+              border: Border.all(color: p.danger.withValues(alpha: 0.4)),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(AppLocalizations.of(context).r8EditRemoved,
+                style: GoogleFonts.manrope(
+                    fontSize: 12,
+                    color: p.danger,
+                    fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final canIngest = _filesToIngest.any((f) => f['status'] == 'queued') && !_isIngesting;
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final canIngest =
+        _filesToIngest.any((f) => f['status'] == 'queued') && !_isIngesting;
     final conflictReport = _masterJson?['conflict_report'] as List<dynamic>?;
+    final airbnbUrl = _home['airbnb_url'] as String? ?? '';
+    final link = _isIngesting || _isMerging || _resuming
+        ? LinkState.ok
+        : linkState(_home);
+    final names = [..._existingFiles.keys, ..._deletedFiles];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Edit Property'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        leading: BackButton(onPressed: () => Navigator.of(context).pop()),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FlowTitle(title: l10n.r8EditTitle, quiet: l10n.r8EditQuiet),
+        const SizedBox(height: 24),
+        // Guided next-step banner. _isIngesting/_isMerging null out
+        // _propertyStatus for the duration of the call (see _startIngest/
+        // _runMerge), so nextStepFor() alone would go blank mid-flight —
+        // show an explicit processing state instead, UNLESS the run is
+        // confirmed stalled (Phase 2, 2026-09-16), in which case fall
+        // through to nextStepFor so its isStalled branch (Resume
+        // Training) renders instead of an indefinite spinner.
+        Builder(builder: (ctx) {
+          final step = (_isIngesting || _isMerging) && !_isStalled
+              ? SetupStep(
+                  headline: _isIngesting
+                      ? l10n.r8SetupProcessingHead
+                      : l10n.r8SetupMergingHead,
+                  subtext: _isIngesting
+                      ? l10n.r8SetupProcessingSub
+                      : l10n.r8SetupMergingSub,
+                  actionLabel: '',
+                  icon: Icons.hourglass_top_rounded,
+                  accent: (c) => Theme.of(c).colorScheme.secondary,
+                  isProcessing: true,
+                )
+              : nextStepFor(
+                  _propertyStatus ?? '',
+                  hasMasterJson: _masterJson != null,
+                  hasQueuedFiles:
+                      _filesToIngest.any((f) => f['status'] == 'queued'),
+                  isStalled: _isStalled,
+                  isDev: widget.isDev,
+                  l10n: l10n,
+                );
+          var displayStep = step;
+          // The shared nextStepFor()'s 'Resolve' action is real in
+          // the drawer (navigates here) but a confirmed no-op on this
+          // screen itself, since _handleNextStepAction has nothing to
+          // do for Conflict_Pending -- the conflicts panel is already
+          // visible right below. Overridden here only (not in
+          // nextStepFor) so the drawer's own working button is
+          // untouched. Founder-specified copy, 2026-09-19.
+          if (displayStep != null && _propertyStatus == 'Conflict_Pending') {
+            displayStep = SetupStep(
+              headline: displayStep.headline,
+              subtext: l10n.r8SetupConflictScroll,
+              actionLabel: '',
+              icon: displayStep.icon,
+              accent: displayStep.accent,
+            );
+          }
+          // A link that can't be opened replaces the "files didn't finish"
+          // step.
+          if (displayStep == null || link == LinkState.blocked) {
+            return const SizedBox.shrink();
+          }
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: SetupStatusBanner(
+              step: displayStep,
+              onAction: () => _handleNextStepAction(displayStep!),
+              // The conflict answers below are the gold step there.
+              secondary: _propertyStatus == 'Conflict_Pending',
+            ),
+          );
+        }),
+
+        if (link != LinkState.ok)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: LinkBanner(home: _home, onSent: _onLinkSent),
+          ),
+
+        // The host's own name for it (editable)
+        TextField(
+          controller: _nicknameController,
+          decoration: InputDecoration(
+            labelText: l10n.r8EditNameLabel,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 20),
+        _GuestNameField(propertyId: _propertyId, row: _row),
+        // Airbnb link: what it is, open it, change it.
+        if (airbnbUrl.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(airbnbUrl,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.manrope(
+                  fontSize: 13, color: p.textSecondary)),
+          Wrap(spacing: 8, children: [
+            TextButton.icon(
+              onPressed: () => launchUrl(
+                // A link saved without https:// would open our own site.
+                Uri.parse(checkAirbnbLink(airbnbUrl).url ??
+                    (airbnbUrl.contains('://')
+                        ? airbnbUrl
+                        : 'https://$airbnbUrl')),
+                mode: LaunchMode.externalApplication,
+              ),
+              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+              label: Text(l10n.r8EditOpenLink),
+            ),
+            TextButton.icon(
+              onPressed: _isIngesting || _isMerging
+                  ? null
+                  : () => showLinkFix(context, _home, onSent: _onLinkSent),
+              icon: const Icon(Icons.link_rounded, size: 16),
+              label: Text(l10n.rfChangeLink),
+            ),
+          ]),
+        ],
+
+        // Existing files
+        const SizedBox(height: 20),
+        _sectionTitle(l10n.r8EditFilesTitle),
+        const SizedBox(height: 8),
+        if (names.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(l10n.r8EditNoFiles,
+                style: GoogleFonts.manrope(
+                    color: p.textSecondary, fontSize: 14)),
+          )
+        else
+          GlassPanel(
+            radius: 16,
+            padding: EdgeInsets.zero,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Guided next-step banner. _isIngesting/_isMerging null out
-                // _propertyStatus for the duration of the call (see _startIngest/
-                // _runMerge), so nextStepFor() alone would go blank mid-flight —
-                // show an explicit processing state instead, UNLESS the run is
-                // confirmed stalled (Phase 2, 2026-09-16), in which case fall
-                // through to nextStepFor so its isStalled branch (Resume
-                // Training) renders instead of an indefinite spinner.
-                Builder(builder: (ctx) {
-                  final step = (_isIngesting || _isMerging) && !_isStalled
-                      ? SetupStep(
-                          headline: _isIngesting
-                              ? 'Processing files…'
-                              : 'Building the master profile…',
-                          subtext: _isIngesting
-                              ? 'Alfred is reading your files. This usually takes 30–60 seconds.'
-                              : 'Merging your data into one profile. This can take a moment.',
-                          actionLabel: '',
-                          icon: Icons.hourglass_top_rounded,
-                          accent: (c) => Theme.of(c).colorScheme.secondary,
-                          isProcessing: true,
-                        )
-                      : nextStepFor(
-                          _propertyStatus ?? '',
-                          hasMasterJson: _masterJson != null,
-                          hasQueuedFiles: _filesToIngest
-                              .any((f) => f['status'] == 'queued'),
-                          isStalled: _isStalled,
-                          isDev: widget.isDev,
-                        );
-                  var displayStep = step;
-                  // The shared nextStepFor()'s 'Resolve' action is real in
-                  // the drawer (navigates here) but a confirmed no-op on this
-                  // screen itself, since _handleNextStepAction has nothing to
-                  // do for Conflict_Pending -- the conflicts panel is already
-                  // visible right below. Overridden here only (not in
-                  // nextStepFor) so the drawer's own working button is
-                  // untouched. Founder-specified copy, 2026-09-19.
-                  if (displayStep != null && _propertyStatus == 'Conflict_Pending') {
-                    displayStep = SetupStep(
-                      headline: displayStep.headline,
-                      subtext: 'A few items disagree between your files. '
-                          'Scroll down to review and resolve them.',
-                      actionLabel: '',
-                      icon: displayStep.icon,
-                      accent: displayStep.accent,
-                    );
-                  }
-                  if (displayStep == null) return const SizedBox.shrink();
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: SetupStatusBanner(
-                      step: displayStep,
-                      onAction: () => _handleNextStepAction(displayStep!),
-                      // The conflict answers below are the gold step there.
-                      secondary: _propertyStatus == 'Conflict_Pending',
-                    ),
-                  );
-                }),
-
-                // The host's own name for it (editable)
-                TextField(
-                  controller: _nicknameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Your name for it',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                _GuestNameField(propertyId: _propertyId, row: _row),
-                const SizedBox(height: 8),
-                // Airbnb URL (clickable)
-                if ((widget.property['airbnb_url'] as String?)?.isNotEmpty ?? false)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8, bottom: 12),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(4),
-                      onTap: () => launchUrl(
-                        Uri.parse(widget.property['airbnb_url'] as String),
-                        mode: LaunchMode.externalApplication,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              widget.property['airbnb_url'] as String,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Theme.of(context).colorScheme.primary,
-                                decoration: TextDecoration.underline,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.open_in_new_rounded,
-                              size: 12,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                // Existing files
-                const SizedBox(height: 16),
-                Text('Ingested Files',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                if (_existingFiles.isEmpty && _deletedFiles.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text('No files ingested yet.',
-                        style: TextStyle(color: context.palette.textSecondary, fontSize: 13)),
-                  )
-                else
-                  Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: context.palette.border),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
-                      children: [
-                        // Active files
-                        ..._existingFiles.entries.map((e) {
-                          return ListTile(
-                            dense: true,
-                            leading: FileThumbnail(
-                              propertyId: _propertyId,
-                              fileName: e.key,
-                              size: 32,
-                            ),
-                            title: Text(e.key,
-                                style: const TextStyle(fontSize: 13)),
-                            trailing: _isDeletingFile
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child:
-                                        CircularProgressIndicator(strokeWidth: 2))
-                                : IconButton(
-                                    icon: Icon(Icons.delete_outline,
-                                        size: 18, color: context.palette.danger),
-                                    tooltip: 'Remove file',
-                                    onPressed: () => _confirmDeleteFile(e.key),
-                                  ),
-                          );
-                        }),
-                        // Deleted files (visual tombstones)
-                        ..._deletedFiles.map((filename) {
-                          return ListTile(
-                            dense: true,
-                            leading: Icon(Icons.remove_circle_outline,
-                                size: 18, color: context.palette.danger),
-                            title: Text(
-                              filename,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: context.palette.textMuted,
-                                decoration: TextDecoration.lineThrough,
-                                decorationColor: context.palette.textMuted,
-                              ),
-                            ),
-                            trailing: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: context.palette.dangerContainer,
-                                border: Border.all(color: context.palette.danger.withValues(alpha: 0.4)),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text('Removed',
-                                  style: TextStyle(
-                                      fontSize: 10,
-                                      color: context.palette.danger,
-                                      fontWeight: FontWeight.w500)),
-                            ),
-                          );
-                        }),
-                      ],
-                    ),
-                  ),
-
-                // Out-of-date warning banner
-                if (_deletedFiles.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: context.palette.warningContainer,
-                      border: Border.all(color: context.palette.warning.withValues(alpha: 0.5)),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.warning_amber_rounded,
-                            color: context.palette.warning, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'The knowledge database still contains data extracted from removed files. '
-                            'Add new files below and re-ingest to keep the knowledge base up to date.',
-                            style: TextStyle(
-                                fontSize: 12, color: context.palette.warning),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-
-                // Add new files
-                const SizedBox(height: 24),
-                Text('Add New Files',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                DropZoneWidget(
-                  propertyId: _propertyId,
-                  onFileAdded: _onFileAdded,
-                  onFileResult: _onFileResult,
-                ),
-                const SizedBox(height: 16),
-                VoiceRecorderWidget(
-                  propertyId: _propertyId,
-                  onFileAdded: _onFileAdded,
-                  onRecordingResult: _onFileResult,
-                ),
-                if (_filesToIngest.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  FileStatusList(statuses: _filesToIngest),
-                ],
-                _buildFailedFilesBanner(context),
-
-                // Re-ingest button — Dev only; User mode drives this from the
-                // guided banner above instead (see _handleNextStepAction).
-                if (widget.isDev) ...[
-                  const SizedBox(height: 28),
-                  OutlinedButton(
-                    onPressed: canIngest ? _startIngest : null,
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                      textStyle: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.4),
-                    ),
-                    child: _isIngesting
-                        ? Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2.5, color: context.palette.textMuted)),
-                              SizedBox(width: 12),
-                              Text('Ingesting...'),
-                            ],
-                          )
-                        : const Text('RE-INGEST'),
-                  ),
-                ],
-
-                if (widget.isDev &&
-                    _ingestedMarkdown != null &&
-                    _ingestedMarkdown!.isNotEmpty) ...[
-                  const SizedBox(height: 40),
-                  const Divider(),
-                  const SizedBox(height: 20),
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: context.palette.surfaceAlt,
-                      border: Border.all(color: context.palette.border),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: MarkdownBody(
-                      data: _ingestedMarkdown!,
-                      selectable: true,
-                      styleSheet: _markdownStyleSheet(context),
-                    ),
-                  ),
-                ],
-                if (_propertyStatus != null) ...[
-                  const SizedBox(height: 40),
-                  const Divider(),
-                  const SizedBox(height: 20),
-                  // Dev only — User mode's banner already chains straight into
-                  // merge from _handleNextStepAction's 'Ingested' case.
-                  if (widget.isDev &&
-                      _propertyStatus == 'Ingested' &&
-                      (_ingestedMarkdown?.isNotEmpty ?? false)) ...[
-                    OutlinedButton(
-                      onPressed: _isMerging ? null : _confirmAndMerge,
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 18),
-                        textStyle: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.4),
-                      ),
-                      child: _isMerging
-                          ? Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2.5, color: context.palette.textMuted)),
-                                SizedBox(width: 12),
-                                Text('Merging...'),
-                              ],
-                            )
-                          : const Text('MERGE NOW'),
-                    ),
-                  ],
-                  // Conflict resolution first — the action — then the JSON below.
-                  if (_propertyStatus == 'Conflict_Pending' &&
-                      conflictReport != null &&
-                      conflictReport.isNotEmpty) ...[
-                    const SizedBox(height: 28),
-                    Container(
-                      key: _conflictSectionKey,
-                      child: Text('Resolve Conflicts',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w600)),
-                    ),
-                    const SizedBox(height: 12),
-                    ConflictQuestionnaireWidget(
-                      key: ValueKey(conflictReport.length),
-                      propertyId: _propertyId,
-                      conflictReport: conflictReport,
-                      onResolved: _onResolved,
-                    ),
-                  ],
-                  if (_postMergeStatuses.contains(_propertyStatus)) ...[
-                    // Non-dev previously had no completion state here at all —
-                    // once a retrain finished, the whole block below was
-                    // isDev-gated, leaving them on the form with no signal it
-                    // was done and no way back.
-                    if (!widget.isDev) ...[
-                      const SizedBox(height: 24),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: context.palette.accentContainer,
-                          border: Border.all(color: context.palette.accent.withValues(alpha: 0.4)),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.check_circle_rounded, color: context.palette.accent, size: 20),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text('Alfred is up to date with your latest files.',
-                                  style: TextStyle(color: context.palette.textPrimary, fontSize: 13)),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.dashboard_outlined, size: 18),
-                        label: const Text('Back to Dashboard'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          foregroundColor: context.palette.primary,
-                          side: BorderSide(color: context.palette.primaryContainer, width: 1.5),
-                        ),
-                      ),
-                    ],
-                    if (widget.isDev && _masterJson != null) ...[
-                      const SizedBox(height: 24),
-                      Row(
-                        children: [
-                          Text('Master JSON',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleSmall
-                                  ?.copyWith(fontWeight: FontWeight.w600)),
-                          const Spacer(),
-                          IconButton(
-                            icon: const Icon(Icons.copy_rounded, size: 16),
-                            tooltip: 'Copy JSON',
-                            onPressed: () {
-                              final jsonStr = const JsonEncoder.withIndent('  ')
-                                  .convert(_masterJson);
-                              Clipboard.setData(ClipboardData(text: jsonStr));
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('JSON copied to clipboard'),
-                                  duration: Duration(seconds: 2),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        constraints: const BoxConstraints(maxHeight: 400),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                            color: const Color(0xFF1E1E1E),
-                            borderRadius: BorderRadius.circular(8)),
-                        child: SingleChildScrollView(
-                          child: SelectableText(
-                            const JsonEncoder.withIndent('  ').convert(_masterJson),
-                            style: const TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 12,
-                                height: 1.5,
-                                color: Color(0xFFD4D4D4)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ],
-                const SizedBox(height: 48),
+                for (var i = 0; i < _existingFiles.length; i++)
+                  _fileRow(_existingFiles.keys.elementAt(i),
+                      last: i == names.length - 1),
+                // Deleted files (visual tombstones)
+                for (var i = 0; i < _deletedFiles.length; i++)
+                  _removedRow(_deletedFiles.elementAt(i),
+                      last: _existingFiles.length + i == names.length - 1),
               ],
             ),
           ),
+
+        // Out-of-date warning banner
+        if (_deletedFiles.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: p.warningContainer,
+              border: Border.all(color: p.warning.withValues(alpha: 0.5)),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.warning_amber_rounded, color: p.warning, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(l10n.r8EditStale,
+                      style: GoogleFonts.manrope(
+                          fontSize: 13, color: p.textPrimary)),
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        // Add new files
+        const SizedBox(height: 28),
+        _sectionTitle(l10n.r8EditAddFiles),
+        const SizedBox(height: 12),
+        DropZoneWidget(
+          propertyId: _propertyId,
+          onFileAdded: _onFileAdded,
+          onFileSize: (name, bytes) => _pendingSizes[name] = bytes,
+          onFileResult: _onFileResult,
+        ),
+        const SizedBox(height: 12),
+        VoiceRecorderWidget(
+          propertyId: _propertyId,
+          onFileAdded: _onFileAdded,
+          onFileSize: (name, bytes) => _pendingSizes[name] = bytes,
+          onRecordingResult: _onFileResult,
+        ),
+        if (_filesToIngest.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          QueuedFileList(
+            files: _filesToIngest,
+            onRemove: _isIngesting || _isMerging || _resuming || _isDeletingFile
+                ? null
+                : _removeQueued,
+            canRemove: (f) => f['status'] == 'queued' || f['status'] == 'error',
+          ),
+        ],
+        // The banner's button again, where the host just added the file.
+        if (canIngest &&
+            !widget.isDev &&
+            _trainedStatuses.contains(_propertyStatus)) ...[
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _startIngest,
+            style:
+                FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            icon: const Icon(Icons.sync_rounded, size: 18),
+            label: Text(l10n.r8SetupRetrain),
+          ),
+        ],
+        _buildFailedFilesBanner(context),
+
+        // dev-only (English, exempt from the hardcoded-text guard): the manual
+        // re-ingest / merge buttons and the raw knowledge. User mode drives
+        // this from the guided banner above instead (see _handleNextStepAction).
+        if (widget.isDev) ...[
+          const SizedBox(height: 28),
+          OutlinedButton(
+            onPressed: canIngest ? _startIngest : null,
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              textStyle: const TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.4),
+            ),
+            child: _isIngesting
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2.5, color: p.textMuted)),
+                      const SizedBox(width: 12),
+                      const Text('Ingesting...'),
+                    ],
+                  )
+                : const Text('RE-INGEST'),
+          ),
+        ],
+
+        if (widget.isDev &&
+            _ingestedMarkdown != null &&
+            _ingestedMarkdown!.isNotEmpty) ...[
+          const SizedBox(height: 40),
+          const Divider(),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: p.surfaceAlt,
+              border: Border.all(color: p.border),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: MarkdownBody(
+              data: _ingestedMarkdown!,
+              selectable: true,
+              styleSheet: _markdownStyleSheet(context),
+            ),
+          ),
+        ],
+        if (_propertyStatus != null) ...[
+          const SizedBox(height: 40),
+          const Divider(),
+          const SizedBox(height: 20),
+          // Dev only — User mode's banner already chains straight into
+          // merge from _handleNextStepAction's 'Ingested' case.
+          if (widget.isDev &&
+              _propertyStatus == 'Ingested' &&
+              (_ingestedMarkdown?.isNotEmpty ?? false)) ...[
+            OutlinedButton(
+              onPressed: _isMerging ? null : _confirmAndMerge,
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 18),
+                textStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.4),
+              ),
+              child: _isMerging
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2.5, color: p.textMuted)),
+                        const SizedBox(width: 12),
+                        const Text('Merging...'),
+                      ],
+                    )
+                  : const Text('MERGE NOW'),
+            ),
+          ],
+          // Conflict resolution first — the action — then the JSON below.
+          if (_propertyStatus == 'Conflict_Pending' &&
+              conflictReport != null &&
+              conflictReport.isNotEmpty) ...[
+            const SizedBox(height: 28),
+            Container(
+              key: _conflictSectionKey,
+              child: _sectionTitle(l10n.r8ConflictsHeading),
+            ),
+            const SizedBox(height: 12),
+            ConflictQuestionnaireWidget(
+              key: ValueKey(conflictReport.length),
+              propertyId: _propertyId,
+              conflictReport: conflictReport,
+              onResolved: _onResolved,
+            ),
+          ],
+          if (_postMergeStatuses.contains(_propertyStatus)) ...[
+            // Non-dev previously had no completion state here at all —
+            // once a retrain finished, the whole block below was
+            // isDev-gated, leaving them on the form with no signal it
+            // was done and no way back.
+            if (!widget.isDev) ...[
+              const SizedBox(height: 24),
+              // Not while a file still waits for its training.
+              if (!canIngest)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: p.successContainer,
+                    border: Border.all(color: p.success.withValues(alpha: 0.4)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.check_circle_rounded,
+                          color: p.success, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(l10n.r8EditUpToDate,
+                            style: GoogleFonts.manrope(
+                                color: p.textPrimary, fontSize: 14)),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(l10n.r8GoHome),
+              ),
+            ],
+            if (widget.isDev && _masterJson != null) ...[
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Text('Master JSON',
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w600)),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.copy_rounded, size: 16),
+                    tooltip: 'Copy JSON',
+                    onPressed: () {
+                      final jsonStr =
+                          const JsonEncoder.withIndent('  ').convert(_masterJson);
+                      Clipboard.setData(ClipboardData(text: jsonStr));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('JSON copied to clipboard'),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                constraints: const BoxConstraints(maxHeight: 400),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                    color: const Color(0xFF1E1E1E),
+                    borderRadius: BorderRadius.circular(8)),
+                child: SingleChildScrollView(
+                  child: SelectableText(
+                    const JsonEncoder.withIndent('  ').convert(_masterJson),
+                    style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                        height: 1.5,
+                        color: Color(0xFFD4D4D4)),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ],
+        const SizedBox(height: 24),
+      ],
+    );
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: AuroraBackground(
+        intensity: 0.45,
+        child: FlowPage(
+          maxWidth: 720,
+          topBar: FlowTopBar(
+            leading: IconButton(
+              tooltip: l10n.r8Back,
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ),
+          body: body,
         ),
       ),
     );
@@ -1238,12 +1389,13 @@ class _GuestNameFieldState extends State<_GuestNameField> {
             Expanded(
               child: TextField(
                 controller: _controller,
-                enabled: row != null && !_saving,
+                enabled: row != null,
+                inputFormatters: [if (_saving) holdText],
                 maxLength: kGuestNameMaxLength,
-                decoration: const InputDecoration(
-                  labelText: 'Name guests see',
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context).r8GuestNameLabel,
                   counterText: '',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (_) => setState(() => _ok = null),
                 onSubmitted: (_) => _save(),
@@ -1252,7 +1404,9 @@ class _GuestNameFieldState extends State<_GuestNameField> {
             const SizedBox(width: 8),
             OutlinedButton(
               onPressed: _changed && !_saving ? _save : null,
-              child: Text(_saving ? 'Saving…' : 'Save'),
+              child: Text(_saving
+                  ? AppLocalizations.of(context).r8Saving
+                  : AppLocalizations.of(context).r8Save),
             ),
           ],
         ),
@@ -1260,12 +1414,12 @@ class _GuestNameFieldState extends State<_GuestNameField> {
           padding: const EdgeInsets.fromLTRB(12, 5, 12, 0),
           child: Text(
             switch (_ok) {
-              true => 'Saved. Guests see this name from now on.',
-              false => kGuestNameSaveError,
+              true => AppLocalizations.of(context).r8EditGuestSaved,
+              false => AppLocalizations.of(context).guestNameSaveFailed,
               null => fallback.isEmpty
-                  ? 'Alfred uses this name with your guests.'
-                  : 'Alfred uses this name with your guests. '
-                      'Leave it empty to use “$fallback”.',
+                  ? AppLocalizations.of(context).r8EditGuestHelp
+                  : AppLocalizations.of(context)
+                      .r8EditGuestHelpFallback(fallback),
             },
             style: TextStyle(
               fontSize: 12,

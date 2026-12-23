@@ -47,7 +47,7 @@ export async function runA9(): Promise<ScenarioResult> {
     await page.goto(stagingUrlWithBypass('/host-panel?property=anything'), { waitUntil: 'load', timeout: 60_000 });
     await page.waitForTimeout(8_000);
     await semantics(page);
-    need('/host-panel opens the dashboard', await sees(page, 'Logout'));
+    need('/host-panel opens the dashboard', await sees(page, 'Properties'));
     await shot(page, 'host-panel');
 
     status = 'pass';

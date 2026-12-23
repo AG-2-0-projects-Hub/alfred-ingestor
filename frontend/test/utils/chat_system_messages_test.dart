@@ -52,7 +52,7 @@ void main() {
           hostName: 'Maria',
           language: 'es-MX',
         ),
-        equals('Alfred ha retomado la conversación.'),
+        equals('Sebastián ha retomado la conversación.'),
       );
     });
 
@@ -73,7 +73,7 @@ void main() {
           ChatSystemMessages.resume,
           hostName: 'Maria',
         ),
-        equals('Alfred has resumed the conversation.'),
+        equals('Sebastian has resumed the conversation.'),
       );
     });
 
@@ -83,7 +83,7 @@ void main() {
           ChatSystemMessages.resumeAfterResolve,
           hostName: 'Maria',
         ),
-        equals('Alfred has resumed the conversation.'),
+        equals('Sebastian has resumed the conversation.'),
       );
     });
 
@@ -101,7 +101,7 @@ void main() {
           'Issue resolved — Alfred has resumed the conversation.',
           hostName: 'Maria',
         ),
-        equals('Alfred has resumed the conversation.'),
+        equals('Sebastian has resumed the conversation.'),
       );
     });
   });
@@ -121,7 +121,7 @@ void main() {
           ChatSystemMessages.resume,
           guestName: 'Alex',
         ),
-        equals('Alfred has resumed the conversation.'),
+        equals('Sebastian has resumed the conversation.'),
       );
     });
 
@@ -131,7 +131,7 @@ void main() {
           ChatSystemMessages.resumeAfterResolve,
           guestName: 'Alex',
         ),
-        equals('Issue resolved — Alfred has resumed the conversation.'),
+        equals('Issue resolved — Sebastian has resumed the conversation.'),
       );
     });
 
@@ -186,6 +186,55 @@ void main() {
         ChatSystemMessages.inferModeFromSystemMessage('random text'),
         isNull,
       );
+    });
+  });
+
+  group('what the guest sees of a hand-over', () {
+    Map<String, dynamic> row(String sender, String content) =>
+        {'sender_type': sender, 'content': content};
+    final guest = row('guest', 'hola');
+    final alfred = row('ai', 'hola');
+    final host = row('host', 'aqui estoy');
+    final called = row('system', ChatSystemMessages.intervene);
+    final takeover = row('system', ChatSystemMessages.takeover);
+    final back = row('system', ChatSystemMessages.resume);
+    final resolved = row('system', ChatSystemMessages.resumeAfterResolve);
+    String look(List<Map<String, dynamic>> rows) =>
+        ChatSystemMessages.guestThread(rows)
+            .map((m) => m['sender_type'] == 'system'
+                ? m['content']
+                : m['sender_type'])
+            .join(' ');
+    const joined = ChatSystemMessages.hostJoined;
+
+    test('the host switching to Manual tells the guest nothing', () {
+      expect(look([guest, alfred, takeover]), 'guest ai');
+      expect(ChatSystemMessages.guestTold([guest, alfred, takeover]), isFalse);
+      expect(
+          ChatSystemMessages.inferModeFromSystemMessage(
+              ChatSystemMessages.takeover),
+          'intervene');
+    });
+
+    test('the first reply says who is talking, once', () {
+      expect(look([guest, takeover, host, guest, host]),
+          'guest $joined host guest host');
+    });
+
+    test('back to Automatic is told only if they knew', () {
+      expect(look([guest, takeover, back, guest, alfred]), 'guest guest ai');
+      expect(look([takeover, host, back, alfred]),
+          '$joined host ${ChatSystemMessages.resume} ai');
+      expect(ChatSystemMessages.guestTold([takeover, host]), isTrue);
+      expect(ChatSystemMessages.guestTold([takeover, host, back]), isFalse);
+    });
+
+    test('Sebastian calling the host is still told, once', () {
+      expect(look([guest, alfred, called, called, host, resolved]),
+          'guest ai ${ChatSystemMessages.intervene} $joined host '
+          '${ChatSystemMessages.resumeAfterResolve}');
+      expect(look([called, takeover, host]),
+          '${ChatSystemMessages.intervene} $joined host');
     });
   });
 }

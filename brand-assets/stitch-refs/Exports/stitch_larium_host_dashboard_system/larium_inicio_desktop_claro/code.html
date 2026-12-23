@@ -1,0 +1,458 @@
+<!DOCTYPE html><html lang="es-MX"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>larium — Inicio (Desktop Claro)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#160C24',
+        'surface': '#25153C',
+        'ink': '#F4EFF8',
+        'ink-muted': '#BCA9D5',
+        'hand': '#F4B64C',
+        'on-hand': '#160C24',
+        'hand-text': '#F4B64C',
+        'brand': '#AB81F2',
+        'on-brand': '#160C24',
+        'brand-text': '#BA96F6',
+        'status': '#90CEA8',
+        'danger': '#DB6D63',
+        'on-danger': '#160C24',
+        'light-canvas': '#F4ECE0',
+        'light-surface': '#FCF8F1',
+        'light-ink': '#1B102C',
+        'light-ink-muted': '#5E4D75',
+        'light-on-hand': '#1B102C',
+        'light-brand': '#6235AF',
+        'light-on-brand': '#FCF8F1',
+        'light-brand-text': '#6235AF',
+        'light-status': '#2E6A4C',
+        'light-danger': '#A6382E',
+        'light-on-danger': '#FCF8F1',
+      },
+      borderRadius: {
+        'sm': '10px',
+        'md': '12px',
+        'lg': '14px',
+        'xl': '16px',
+        'pill': '999px',
+      },
+      spacing: {
+        'xxs': '4px',
+        'xs': '8px',
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        'xxl': '48px',
+      },
+      fontFamily: {
+        'title': ['"Marcellus"', 'sans-serif'],
+        'stat': ['"Marcellus"', 'sans-serif'],
+        'wordmark': ['"Marcellus"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'caption': ['"Manrope"', 'sans-serif'],
+        'button': ['"Manrope"', 'sans-serif'],
+        'eyebrow': ['"Manrope"', 'sans-serif'],
+      },
+      fontSize: {
+        'page-title': ['28px', { lineHeight: '1.15', letterSpacing: '0', fontWeight: '400' }],
+        'window-title': ['19px', { lineHeight: '1.25', letterSpacing: '0', fontWeight: '400' }],
+        'stat-number': ['32px', { lineHeight: '1.0', letterSpacing: '0', fontWeight: '400' }],
+        'wordmark': ['24px', { lineHeight: '1.0', letterSpacing: '0.01em', fontWeight: '400' }],
+        'card-title': ['17px', { lineHeight: '1.3', letterSpacing: '0', fontWeight: '600' }],
+        'body': ['15px', { lineHeight: '1.55', letterSpacing: '0', fontWeight: '500' }],
+        'body-sm': ['14px', { lineHeight: '1.5', letterSpacing: '0', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '1.4', letterSpacing: '0.02em', fontWeight: '600' }],
+        'button': ['14px', { lineHeight: '1.2', letterSpacing: '0', fontWeight: '700' }],
+        'eyebrow': ['12px', { lineHeight: '1.3', letterSpacing: '0.08em', fontWeight: '600' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    /* Warm Bone ambient backdrop */
+    .larium-ambient-light {
+      background-color: #F4ECE0;
+      background-image:
+        radial-gradient(50% 45% at 14% 12%, rgba(98, 53, 175, 0.07) 0%, rgba(98, 53, 175, 0) 70%),
+        radial-gradient(45% 40% at 86% 84%, rgba(244, 182, 76, 0.12) 0%, rgba(244, 182, 76, 0) 70%);
+    }
+
+    /* Frosted Bone Light glass (white 76% to 62%) with hairline rim */
+    .bone-glass {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.76) 0%, rgba(252, 248, 241, 0.70) 50%, rgba(255, 255, 255, 0.62) 100%);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+    }
+
+    /* Whole-card translucent state washes (light, still frosted) */
+    .bone-glass-urgent {
+      background: linear-gradient(155deg, rgba(255, 246, 244, 0.84) 0%, rgba(166, 56, 46, 0.18) 55%, rgba(255, 242, 240, 0.76) 100%);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.80);
+    }
+    .bone-glass-amber {
+      background: linear-gradient(155deg, rgba(255, 251, 240, 0.86) 0%, rgba(244, 182, 76, 0.22) 55%, rgba(255, 248, 232, 0.76) 100%);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.80);
+    }
+    .bone-glass-green {
+      background: linear-gradient(155deg, rgba(244, 252, 247, 0.84) 0%, rgba(46, 106, 76, 0.17) 55%, rgba(240, 250, 244, 0.76) 100%);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.80);
+    }
+
+    /* Tighter status glows paired with hairlines */
+    .glow-urgent-tight {
+      box-shadow: 0 0 12px rgba(166, 56, 46, 0.14);
+    }
+    .glow-needs-you-tight {
+      box-shadow: 0 0 12px rgba(244, 182, 76, 0.22);
+    }
+    .glow-james-tight {
+      box-shadow: 0 0 12px rgba(98, 53, 175, 0.14);
+    }
+
+    /* Restrained motion: James's writing dots */
+    @keyframes james-typing {
+      0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
+      30% { opacity: 1; transform: translateY(-2px); }
+    }
+    .james-dot-1 { animation: james-typing 1.4s infinite ease-in-out 0ms; }
+    .james-dot-2 { animation: james-typing 1.4s infinite ease-in-out 180ms; }
+    .james-dot-3 { animation: james-typing 1.4s infinite ease-in-out 360ms; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .james-dot-1, .james-dot-2, .james-dot-3 { animation: none; opacity: 0.85; }
+    }
+  </style>
+</head>
+<body class="bg-light-canvas text-light-ink font-body antialiased selection:bg-light-brand/20 selection:text-light-ink">
+  <div class="larium-ambient-light min-h-[1024px] w-full flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 1. Slim left sidebar (frosted glass, full height) -->
+    <aside aria-label="Navegación principal" class="bone-glass border-r border-light-ink/15 w-[240px] shrink-0 min-h-[1024px] p-md flex flex-col gap-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Logo mark + "larium" -->
+      <a href="#inicio" class="inline-flex items-center gap-sm min-h-[44px] px-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-brand rounded-sm">
+        <svg width="26" height="28" viewBox="0 0 28 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="shrink-0">
+          <path d="M5 27V13C5 8.02944 9.02944 4 14 4C18.9706 4 23 8.02944 23 13V27" stroke="#1B102C" stroke-width="2" stroke-linecap="round"></path>
+          <path d="M2.5 27H25.5" stroke="#1B102C" stroke-width="2" stroke-linecap="round"></path>
+          <path d="M9.5 26V13.5C9.5 11.0147 11.5147 9 14 9C16.4853 9 18.5 11.0147 18.5 13.5V26H9.5Z" fill="#F4B64C"></path>
+        </svg>
+        <span class="font-wordmark text-wordmark text-light-ink tracking-wide" data-design-text-token="wordmark">Larium</span>
+      </a>
+
+      <!-- THE ONE Lantern Gold button on screen: "+ Nuevo link" -->
+      <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center min-h-[44px] px-md py-sm rounded-sm bg-hand text-light-on-hand font-button text-button transition-transform duration-100 active:scale-[0.98] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-brand">
+        <span data-design-text-token="button">+ Nuevo link</span>
+      </button>
+
+      <!-- 4 navigation items -->
+      <nav aria-label="Secciones" class="flex flex-col gap-xs">
+        <a href="#inicio" aria-current="page" class="inline-flex items-center gap-sm min-h-[44px] px-md py-xs rounded-pill bg-light-brand/15 text-light-ink font-body text-body-sm transition-transform duration-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-brand">
+          <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">home</span>
+          <span data-design-text-token="body-sm">Inicio</span>
+        </a>
+
+        <a href="#chats" class="inline-flex items-center justify-between gap-sm min-h-[44px] px-md py-xs rounded-pill text-light-ink-muted hover:text-light-ink font-body text-body-sm transition-transform duration-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-brand">
+          <span class="inline-flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat_bubble</span>
+            <span data-design-text-token="body-sm">Chats</span>
+          </span>
+          <span class="min-w-[20px] h-[20px] px-xs rounded-pill bg-hand text-light-on-hand font-caption text-caption inline-flex items-center justify-center tabular-nums" aria-label="2 chats te necesitan" data-design-text-token="caption">2</span>
+        </a>
+
+        <a href="#propiedades" class="inline-flex items-center gap-sm min-h-[44px] px-md py-xs rounded-pill text-light-ink-muted hover:text-light-ink font-body text-body-sm transition-transform duration-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-brand">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">house</span>
+          <span data-design-text-token="body-sm">Propiedades</span>
+        </a>
+
+        <a href="#perfil" class="inline-flex items-center gap-sm min-h-[44px] px-md py-xs rounded-pill text-light-ink-muted hover:text-light-ink font-body text-body-sm transition-transform duration-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-brand">
+          <span class="inline-flex items-center justify-center w-lg h-lg rounded-pill bg-light-surface border border-light-ink/25 text-light-ink font-caption text-caption" data-design-text-token="caption">I</span>
+          <span data-design-text-token="body-sm">Perfil</span>
+        </a>
+      </nav>
+    </aside>
+
+    <!-- Main desktop content: max 1200px centred -->
+    <div class="flex-1 min-w-0">
+      <div class="max-w-[1200px] mx-auto px-xl py-lg flex flex-col gap-lg">
+
+      <main class="flex flex-col gap-lg">
+
+        <!-- 2. Greeting + summary + quiet weekly line on left, bell icon at top right -->
+        <section aria-labelledby="greeting-title" class="flex items-start justify-between gap-lg pt-xs">
+          <div class="flex flex-col gap-xxs">
+            <h1 id="greeting-title" class="font-title text-page-title text-light-ink text-balance" data-design-text-token="page-title">
+              Buenas noches, Ilse
+            </h1>
+            <p class="font-body text-body text-light-ink-muted text-pretty" data-design-text-token="body">
+              1 urgente · 1 te necesita · 2 propiedades con huéspedes
+            </p>
+            <p class="font-body text-body-sm text-light-ink-muted text-balance pt-xxs" data-design-text-token="body-sm">
+              Esta semana James respondió 47 mensajes y te ahorró 6 h.
+            </p>
+          </div>
+
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Alertas: 2 pendientes" class="relative shrink-0 inline-flex items-center justify-center w-[44px] h-[44px] rounded-pill bone-glass border border-light-ink/15 text-light-ink-muted hover:text-light-ink transition-transform duration-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-brand">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">notifications</span>
+            <span class="absolute top-xs right-xs w-xs h-xs rounded-pill bg-hand ring-2 ring-light-canvas" aria-hidden="true"></span>
+          </button>
+        </section>
+
+        <!-- 3. Atención section: full-width rows above the property cards -->
+        <section aria-labelledby="atencion-heading" class="flex flex-col gap-sm">
+          <h2 id="atencion-heading" class="font-title text-window-title text-light-ink" data-design-text-token="window-title">
+            Atención
+          </h2>
+
+          <div class="flex flex-col gap-sm">
+            <!-- Row 1: Urgent (Deep Óxido hairline + tight red glow + Deep Óxido button "Ver") -->
+            <div data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" role="button" tabindex="0" class="bone-glass glow-urgent-tight rounded-lg border border-light-danger p-md flex items-center justify-between gap-md cursor-pointer transition-transform duration-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-danger">
+              <div class="flex flex-wrap items-center gap-md min-w-0">
+                <span data-component-id="chip-urgent" data-component-type="chip" data-component-variant="with-icon" class="inline-flex items-center gap-xxs px-sm py-xxs rounded-pill bg-light-danger text-light-on-danger font-caption text-caption shrink-0">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">warning</span>
+                  <span data-design-text-token="caption">Urgente</span>
+                </span>
+                <p class="font-body text-body text-light-ink" data-design-text-token="body">
+                  Daniel Ortega · Casa Jacaranda
+                </p>
+                <p class="font-body text-body-sm text-light-ink-muted" data-design-text-token="body-sm">
+                  Huele a gas en la cocina
+                </p>
+                <span class="font-caption text-caption text-light-ink-muted tabular-nums" data-design-text-token="caption">hace 2 min</span>
+              </div>
+
+              <button data-component-id="button-urgent" data-component-type="button" data-component-variant="destructive" type="button" class="shrink-0 inline-flex items-center justify-center gap-xxs min-h-[44px] px-md py-sm rounded-sm bg-light-danger text-light-on-danger font-button text-button transition-transform duration-100 active:scale-[0.98] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-danger">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+                <span data-design-text-token="button">Ver</span>
+              </button>
+            </div>
+
+            <!-- Row 2: Needs you (Gold hairline + tight gold glow + outline button "Responder") -->
+            <div data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" role="button" tabindex="0" class="bone-glass glow-needs-you-tight rounded-lg border border-hand p-md flex items-center justify-between gap-md cursor-pointer transition-transform duration-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hand">
+              <div class="flex flex-wrap items-center gap-md min-w-0">
+                <span data-component-id="chip-needs-you" data-component-type="chip" data-component-variant="action" class="inline-flex items-center gap-xxs px-sm py-xxs rounded-pill bg-hand text-light-on-hand font-caption text-caption shrink-0">
+                  <span data-design-text-token="caption">Te necesita</span>
+                </span>
+                <p class="font-body text-body text-light-ink" data-design-text-token="body">
+                  Marina López · Loft Roma Norte
+                </p>
+                <p class="font-body text-body-sm text-light-ink-muted" data-design-text-token="body-sm">
+                  Pregunta si puede llegar a las 11 am
+                </p>
+                <span class="font-caption text-caption text-light-ink-muted tabular-nums" data-design-text-token="caption">hace 14 min</span>
+              </div>
+
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="shrink-0 inline-flex items-center justify-center min-h-[44px] px-md py-sm rounded-sm bg-light-surface/80 border border-light-brand/40 text-light-brand-text font-button text-button transition-transform duration-100 active:scale-[0.98] hover:bg-light-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-brand">
+                <span data-design-text-token="button">Responder</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Tus propiedades: 3-column grid with dashed "Agregar propiedad" card at the end -->
+        <section aria-labelledby="propiedades-heading" class="flex flex-col gap-sm">
+          <h2 id="propiedades-heading" class="font-title text-window-title text-light-ink" data-design-text-token="window-title">
+            Tus propiedades
+          </h2>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-md items-stretch">
+
+            <!-- Card 1: Casa Jacaranda (Deep red translucent wash) -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bone-glass-urgent rounded-lg border border-light-danger/55 overflow-hidden flex flex-col h-full">
+              <div class="relative aspect-video w-full bg-light-surface shrink-0">
+                <img src="images/image_1.png" alt="Casa Jacaranda al atardecer con una luz cálida" class="w-full h-full object-cover">
+                <div class="absolute top-sm left-sm">
+                  <span class="inline-flex items-center px-sm py-xxs rounded-pill bg-light-surface/95 border border-light-ink/15 text-light-ink font-caption text-caption" data-design-text-token="caption">1 chat</span>
+                </div>
+                <div class="absolute top-sm right-sm">
+                  <span data-component-id="chip-urgent" data-component-type="chip" data-component-variant="with-icon" class="inline-flex items-center gap-xxs px-sm py-xxs rounded-pill bg-light-danger text-light-on-danger font-caption text-caption">
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">warning</span>
+                    <span data-design-text-token="caption">Urgente</span>
+                  </span>
+                </div>
+              </div>
+              <div class="p-md flex items-center justify-between gap-sm flex-1">
+                <div class="flex flex-col gap-xs min-w-0">
+                  <h3 class="font-body text-card-title text-light-ink" data-design-text-token="card-title">Casa Jacaranda</h3>
+                  <div class="flex flex-wrap items-center gap-xs">
+                    <span class="inline-flex items-center gap-xs pr-sm pl-xxs py-xxs rounded-pill bg-light-danger/15 border border-light-danger/40 text-light-ink font-caption text-caption">
+                      <span class="inline-flex items-center justify-center w-md h-md rounded-pill bg-light-danger text-light-on-danger font-caption text-caption" data-design-text-token="caption">D</span>
+                      <span data-design-text-token="caption">Daniel</span>
+                    </span>
+                  </div>
+                  <p class="font-body text-body-sm text-light-ink-muted text-pretty" data-design-text-token="body-sm">
+                    Daniel escribió: huele a gas
+                  </p>
+                </div>
+                <a href="#casa-jacaranda" class="shrink-0 inline-flex items-center justify-center min-h-[44px] px-xs rounded-sm text-light-brand-text font-button text-button hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-brand">
+                  <span data-design-text-token="button">Abrir</span>
+                </a>
+              </div>
+            </article>
+
+            <!-- Card 2: Loft Roma Norte (Deep amber translucent wash) -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bone-glass-amber rounded-lg border border-hand/70 overflow-hidden flex flex-col h-full">
+              <div class="relative aspect-video w-full bg-light-surface shrink-0">
+                <img src="images/image_2.png" alt="Loft Roma Norte al atardecer con una luz cálida" class="w-full h-full object-cover">
+                <div class="absolute top-sm left-sm">
+                  <span class="inline-flex items-center px-sm py-xxs rounded-pill bg-light-surface/95 border border-light-ink/15 text-light-ink font-caption text-caption" data-design-text-token="caption">1 chat</span>
+                </div>
+                <div class="absolute top-sm right-sm">
+                  <span data-component-id="chip-needs-you" data-component-type="chip" data-component-variant="action" class="inline-flex items-center gap-xxs px-sm py-xxs rounded-pill bg-hand text-light-on-hand font-caption text-caption">
+                    <span data-design-text-token="caption">Te necesita</span>
+                  </span>
+                </div>
+              </div>
+              <div class="p-md flex items-center justify-between gap-sm flex-1">
+                <div class="flex flex-col gap-xs min-w-0">
+                  <h3 class="font-body text-card-title text-light-ink" data-design-text-token="card-title">Loft Roma Norte</h3>
+                  <div class="flex flex-wrap items-center gap-xs">
+                    <span class="inline-flex items-center gap-xs pr-sm pl-xxs py-xxs rounded-pill bg-hand/30 border border-hand/70 text-light-ink font-caption text-caption">
+                      <span class="inline-flex items-center justify-center w-md h-md rounded-pill bg-hand text-light-on-hand font-caption text-caption" data-design-text-token="caption">M</span>
+                      <span data-design-text-token="caption">Marina</span>
+                    </span>
+                  </div>
+                  <p class="font-body text-body-sm text-light-ink-muted text-pretty" data-design-text-token="body-sm">
+                    Marina espera tu respuesta
+                  </p>
+                </div>
+                <a href="#loft-roma-norte" class="shrink-0 inline-flex items-center justify-center min-h-[44px] px-xs rounded-sm text-light-brand-text font-button text-button hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-brand">
+                  <span data-design-text-token="button">Abrir</span>
+                </a>
+              </div>
+            </article>
+
+            <!-- Card 3: Casita Costa (Neutral glass with purple pills) -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bone-glass rounded-lg border border-light-ink/15 overflow-hidden flex flex-col h-full">
+              <div class="relative aspect-video w-full bg-light-surface shrink-0">
+                <img src="images/image_3.png" alt="Casita Costa al atardecer con una luz cálida" class="w-full h-full object-cover">
+                <div class="absolute top-sm left-sm">
+                  <span class="inline-flex items-center px-sm py-xxs rounded-pill bg-light-brand text-light-on-brand font-caption text-caption" data-design-text-token="caption">1 chat</span>
+                </div>
+                <div class="absolute top-sm right-sm">
+                  <span class="inline-flex items-center gap-xxs px-sm py-xs rounded-pill bg-light-surface/95 border border-light-brand/45" aria-label="James está escribiendo">
+                    <span class="w-xs h-xs rounded-pill bg-light-brand james-dot-1" aria-hidden="true"></span>
+                    <span class="w-xs h-xs rounded-pill bg-light-brand james-dot-2" aria-hidden="true"></span>
+                    <span class="w-xs h-xs rounded-pill bg-light-brand james-dot-3" aria-hidden="true"></span>
+                  </span>
+                </div>
+              </div>
+              <div class="p-md flex items-center justify-between gap-sm flex-1">
+                <div class="flex flex-col gap-xs min-w-0">
+                  <h3 class="font-body text-card-title text-light-ink" data-design-text-token="card-title">Casita Costa</h3>
+                  <div class="flex flex-wrap items-center gap-xs">
+                    <span class="inline-flex items-center gap-xs pr-sm pl-xxs py-xxs rounded-pill bg-light-brand/15 border border-light-brand/40 text-light-ink font-caption text-caption">
+                      <span class="inline-flex items-center justify-center w-md h-md rounded-pill bg-light-brand text-light-on-brand font-caption text-caption" data-design-text-token="caption">E</span>
+                      <span data-design-text-token="caption">Emma</span>
+                    </span>
+                  </div>
+                  <p class="font-body text-body-sm text-light-ink-muted text-pretty" data-design-text-token="body-sm">
+                    James está respondiendo a Emma
+                  </p>
+                </div>
+                <a href="#casita-costa" class="shrink-0 inline-flex items-center justify-center min-h-[44px] px-xs rounded-sm text-light-brand-text font-button text-button hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-brand">
+                  <span data-design-text-token="button">Abrir</span>
+                </a>
+              </div>
+            </article>
+
+            <!-- Card 4: Departamento Tulum (Deep green translucent wash) -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bone-glass-green rounded-lg border border-light-status/45 overflow-hidden flex flex-col h-full">
+              <div class="relative aspect-video w-full bg-light-surface shrink-0">
+                <img src="images/image_4.png" alt="Departamento Tulum al atardecer con una luz cálida" class="w-full h-full object-cover">
+                <div class="absolute top-sm left-sm">
+                  <span class="inline-flex items-center px-sm py-xxs rounded-pill bg-light-surface/95 border border-light-ink/15 text-light-ink font-caption text-caption" data-design-text-token="caption">1 chat</span>
+                </div>
+                <div class="absolute top-sm right-sm">
+                  <span data-component-id="chip-autopilot" data-component-type="chip" data-component-variant="action" class="inline-flex items-center gap-xs px-sm py-xxs rounded-pill bg-light-surface/95 border border-light-ink/15 text-light-status font-caption text-caption">
+                    <span class="w-xs h-xs rounded-pill bg-light-status" aria-hidden="true"></span>
+                    <span data-design-text-token="caption">Piloto automático</span>
+                  </span>
+                </div>
+              </div>
+              <div class="p-md flex items-center justify-between gap-sm flex-1">
+                <div class="flex flex-col gap-xs min-w-0">
+                  <h3 class="font-body text-card-title text-light-ink" data-design-text-token="card-title">Departamento Tulum</h3>
+                  <div class="flex flex-wrap items-center gap-xs">
+                    <span class="inline-flex items-center gap-xs pr-sm pl-xxs py-xxs rounded-pill bg-light-status/15 border border-light-status/40 text-light-ink font-caption text-caption">
+                      <span class="inline-flex items-center justify-center w-md h-md rounded-pill bg-light-status text-light-on-danger font-caption text-caption" data-design-text-token="caption">S</span>
+                      <span data-design-text-token="caption">Sofía</span>
+                    </span>
+                  </div>
+                  <p class="font-body text-body-sm text-light-ink-muted text-balance tabular-nums" data-design-text-token="body-sm">
+                    Huéspedes: Sofía y Tomás · 14-18 dic
+                  </p>
+                </div>
+                <a href="#departamento-tulum" class="shrink-0 inline-flex items-center justify-center min-h-[44px] px-xs rounded-sm text-light-brand-text font-button text-button hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-brand">
+                  <span data-design-text-token="button">Abrir</span>
+                </a>
+              </div>
+            </article>
+
+            <!-- Card 5: Casa del Lago (Neutral glass, no active guests) -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bone-glass rounded-lg border border-light-ink/15 overflow-hidden flex flex-col h-full">
+              <div class="relative aspect-video w-full bg-light-surface shrink-0">
+                <img src="images/image_5.png" alt="Casa del Lago al atardecer con una luz cálida" class="w-full h-full object-cover">
+              </div>
+              <div class="p-md flex items-center justify-between gap-sm flex-1">
+                <div class="flex flex-col gap-xxs min-w-0">
+                  <h3 class="font-body text-card-title text-light-ink" data-design-text-token="card-title">Casa del Lago</h3>
+                  <p class="font-body text-body-sm text-light-ink-muted text-pretty" data-design-text-token="body-sm">
+                    Sin huéspedes ahora
+                  </p>
+                </div>
+                <a href="#casa-del-lago" class="shrink-0 inline-flex items-center justify-center min-h-[44px] px-xs rounded-sm text-light-brand-text font-button text-button hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-brand">
+                  <span data-design-text-token="button">Abrir</span>
+                </a>
+              </div>
+            </article>
+
+            <!-- Card 6: Dashed "Agregar propiedad" card -->
+            <button type="button" class="rounded-lg border border-dashed border-light-ink/25 bg-light-surface/50 hover:bg-light-surface/80 transition-colors duration-100 p-lg flex flex-col items-center justify-center gap-sm text-center min-h-[240px] h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-brand">
+              <span class="inline-flex items-center justify-center w-xl h-xl rounded-pill bg-light-surface border border-light-ink/15 text-light-brand-text">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+              </span>
+              <span class="font-body text-card-title text-light-brand-text" data-design-text-token="card-title">Agregar propiedad</span>
+              <span class="font-body text-body-sm text-light-ink-muted" data-design-text-token="body-sm">Conecta tu anuncio de Airbnb</span>
+            </button>
+
+          </div>
+        </section>
+
+      </main>
+      </div>
+    </div>
+  </div>
+
+
+</body></html>

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 import 'glass_panel.dart';
 
@@ -129,6 +130,7 @@ class WalkthroughTipPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final l10n = AppLocalizations.of(context);
     // Soft white glow behind the panel — a tighter "lit from within" halo
     // plus a broader spotlight — so it reads as the foreground element
     // against the dialog's dark scrim instead of blending into it. Kept
@@ -176,7 +178,7 @@ class WalkthroughTipPanel extends StatelessWidget {
                   Text('🤖', style: GoogleFonts.manrope(fontSize: 13)),
                   const SizedBox(width: 5),
                   Text(
-                    '${stepIndex + 1} of $stepCount',
+                    l10n.r8WtCount(stepIndex + 1, stepCount),
                     style: GoogleFonts.manrope(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -186,7 +188,7 @@ class WalkthroughTipPanel extends StatelessWidget {
                   ),
                   const Spacer(),
                   Tooltip(
-                    message: 'Close walkthrough',
+                    message: l10n.r8WtClose,
                     child: InkWell(
                       onTap: onClose,
                       borderRadius: BorderRadius.circular(12),
@@ -218,11 +220,11 @@ class WalkthroughTipPanel extends StatelessWidget {
               Row(
                 children: [
                   if (onBack != null)
-                    TextButton(onPressed: onBack, child: const Text('Back')),
+                    TextButton(onPressed: onBack, child: Text(l10n.wtBack)),
                   const Spacer(),
                   FilledButton(
                     onPressed: onNext,
-                    child: Text(isLast ? 'Done' : 'Next'),
+                    child: Text(isLast ? l10n.r8WtDone : l10n.r8WtNext),
                   ),
                 ],
               ),

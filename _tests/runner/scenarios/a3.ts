@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP, AUTH } from '../lib/playwright-helpers.ts';
+import { hydratePage, typeSignIn, VP } from '../lib/playwright-helpers.ts';
 import { env } from '../lib/env.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -26,18 +26,7 @@ export async function runA3(): Promise<ScenarioResult> {
     await hydratePage(page);
     notes.push('opened staging auth page');
 
-    const vp = page.viewportSize() ?? VP;
-    const x = vp.width * AUTH.x;
-
-    await page.mouse.click(x, vp.height * AUTH.emailY);
-    await page.waitForTimeout(400);
-    await page.keyboard.type(env.testHostEmail, { delay: 30 });
-
-    await page.mouse.click(x, vp.height * AUTH.passwordY);
-    await page.waitForTimeout(400);
-    await page.keyboard.type('WRONG_PASSWORD_QA_TEST_123', { delay: 30 });
-
-    await page.mouse.click(x, vp.height * AUTH.submitY);
+    await typeSignIn(page, env.testHostEmail, 'WRONG_PASSWORD_QA_TEST_123');
     notes.push('submitted wrong password');
     await page.waitForTimeout(4_000);
 

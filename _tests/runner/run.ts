@@ -40,6 +40,7 @@ import { runP12 } from './scenarios/p12.ts';
 import { runP13 } from './scenarios/p13.ts';
 import { runP14 } from './scenarios/p14.ts';
 import { runP15 } from './scenarios/p15.ts';
+import { runP17 } from './scenarios/p17.ts';
 import { runQ1 } from './scenarios/q1.ts';
 import { runL1 } from './scenarios/l1.ts';
 import { runT1 } from './scenarios/t1.ts';
@@ -49,6 +50,21 @@ import { runT4 } from './scenarios/t4.ts';
 import { runT5 } from './scenarios/t5.ts';
 import { runT6 } from './scenarios/t6.ts';
 import { runA10 } from './scenarios/a10.ts';
+import { runI1 } from './scenarios/i1.ts';
+import { runI2 } from './scenarios/i2.ts';
+import { runR0 } from './scenarios/r0.ts';
+import { runR1 } from './scenarios/r1.ts';
+import { runR2 } from './scenarios/r2.ts';
+import { runR3 } from './scenarios/r3.ts';
+import { runR4 } from './scenarios/r4.ts';
+import { runR7 } from './scenarios/r7.ts';
+import { runR11 } from './scenarios/r11.ts';
+import { runR6 } from './scenarios/r6.ts';
+import { runR8 } from './scenarios/r8.ts';
+import { runS12 } from './scenarios/s12.ts';
+import { runS11 } from './scenarios/s11.ts';
+import { runS10 } from './scenarios/s10.ts';
+import { runS9 } from './scenarios/s9.ts';
 
 export type ScenarioResult = {
   id: string;
@@ -130,6 +146,9 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runA4,
     // Layer 2 — sign-in/sign-up fields visible to password managers (autofill inputs in a form)
     runA10,
+    // Layer 2 — app language: browser default, Profile switch, sign-in menu (changes the QA host's ui_locale, leaves it null)
+    runI1,
+    runI2,
     // Layer 2 — 12 h inactivity sign-out; /host-panel removed
     runA9,
     // Layer 2 — host endpoints require host auth + ownership (backend API, deployed staging)
@@ -186,6 +205,8 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runP14,
     // Layer 2 — web push "Phone alerts": switch states, push worker, no double alert, sign-out
     runP15,
+    // Layer 2 — device alerts when the browser refuses push: Brave steps + Copy, other browser, retry, Spanish
+    runP17,
     // Layer 2 — brand theme: dark first, gold walkthrough, reduced motion, readable muted text
     runT1,
     // Layer 2 — guest states (colours, Alfred-active, Daylight, chat order) on the dashboard
@@ -202,6 +223,30 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runQ1,
     // Layer 2 — landing waitlist form (static page + Supabase function, staging)
     runL1,
+    // Layer 2 — app frame (R0): tabs, bar/sidebar, Reply vs + New link, back button, Profile rows, Spanish
+    runR0,
+    // Layer 2 — Home and the bell (R1): attention rows, home cards, ended stays, Archive, en + es
+    runR1,
+    // Layer 2 — Chats tab (R2): search, filters, order, empty states, past chats, chat beside the list, en + es
+    runR2,
+    // Layer 2 — Properties rows (R3): every state, menu, delete, sizes, es, contrast
+    runR3,
+    // Layer 2 — Property page (R4): tabs, basics, photos and the main-photo pick, back, delete, tips, es, contrast
+    runR4,
+    // Layer 2 — new guest link sheet (R7): home picker, one create, share, failures, resize, Spanish
+    runR7,
+    // Layer 2 — files (R11): remove a queued or unreadable file for real, Retrain under the list, Spanish errors and feedback
+    runR11,
+    // Layer 2 — Perfil tab (R6): load and save failures, typed text kept, numbers toggle, alert switches, password and delete windows, logout
+    runR6,
+    // Layer 2 — add a home and train (R8): form, wait window, steps, stalled/partial/failed/offline, Stop, leave, done and questions windows, Spanish
+    runR8,
+    // Layer 2 — round 2 check fixes (RF): door code, More about the home, main photo, files open, Fix link everywhere, Reservations
+    runS12,
+    runS11,
+    runS10,
+    // Layer 2 — the host's chat window (R5): who answers, open issue, reply box in every mode and size, drafts, retry, es
+    runS9,
   ];
 }
 

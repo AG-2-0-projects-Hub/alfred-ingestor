@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP, DASHBOARD } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, openProfileSection, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // D6 — dashboard-settings-menu-01
@@ -30,15 +30,13 @@ export async function runD6(): Promise<ScenarioResult> {
     await loginAs(page);
     notes.push('logged in');
 
-    const vp = page.viewportSize() ?? VP;
-    await page.mouse.click(vp.width * DASHBOARD.settingsIconX, vp.height * DASHBOARD.settingsIconY);
-    await page.waitForTimeout(1_200);
+    await openProfileSection(page, 'help'); // Profile tab > Help (R6)
 
     const menuShot = await page.screenshot({ fullPage: true });
     artifacts.menuScreenshot = menuShot.toString('base64');
     const menuVerdict = await judgeScreenshot(
       menuShot,
-      'A small dialog titled "Settings" containing a row labeled "+ Show walkthrough again" with a toggle switch next to it, and a Close button. This is NOT a property drawer (should not show Overview/Files/Knowledge tabs, Master JSON, or Delete Property).',
+      'A window titled "Help" containing "Host setup guide", "Send feedback" and a row "Show the tips again" with a toggle switch next to it, and a close (X) button. This is NOT a property drawer (should not show Overview/Files/Knowledge tabs, Master JSON, or Delete Property).',
     );
     artifacts.menuVerdict = menuVerdict.raw;
     notes.push(`menu judge: ${menuVerdict.pass ? 'PASS' : 'FAIL'} — ${menuVerdict.notes}`);
@@ -60,21 +58,19 @@ export async function runD6(): Promise<ScenarioResult> {
 
     const onVerdict = await judgeScreenshot(
       menuShot,
-      'In the Settings dialog, the switch next to "+ Show walkthrough again" is turned ON (thumb on the right, track filled with a colour).',
+      'In the Help window, the switch next to "Show the tips again" is turned ON (thumb on the right, track filled with a colour).',
     );
     artifacts.onVerdict = onVerdict.raw;
     notes.push(`initial-ON judge: ${onVerdict.pass ? 'PASS' : 'FAIL'} — ${onVerdict.notes}`);
 
-    // Toggle it. Fixed viewport dialog is centered ~380px wide; the switch
-    // sits at the right edge of the toggle row, roughly 60% down the panel.
-    await page.mouse.click(vp.width * 0.5 + 130, vp.height * 0.5 - 10);
+    await page.getByRole('switch', { name: /Show the tips again/ }).click();
     await page.waitForTimeout(800);
 
     const toggledShot = await page.screenshot({ fullPage: true });
     artifacts.toggledScreenshot = toggledShot.toString('base64');
     const toggledVerdict = await judgeScreenshot(
       toggledShot,
-      'In the Settings dialog, the switch next to "+ Show walkthrough again" is turned OFF (thumb on the left, track grey/unfilled).',
+      'In the Help window, the switch next to "Show the tips again" is turned OFF (thumb on the left, track grey/unfilled).',
     );
     artifacts.toggledVerdict = toggledVerdict.raw;
     notes.push(`toggled-OFF judge: ${toggledVerdict.pass ? 'PASS' : 'FAIL'} — ${toggledVerdict.notes}`);

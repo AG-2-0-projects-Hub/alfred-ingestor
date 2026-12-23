@@ -2,6 +2,8 @@
 // (plan §2.6, §2.7). QA scenario T2/T3 are the browser legs.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_ingestor/l10n/app_localizations_en.dart';
+import 'package:the_ingestor/l10n/app_localizations_es.dart';
 import 'package:the_ingestor/utils/guest_state.dart';
 import 'package:the_ingestor/utils/property_phase.dart';
 
@@ -200,7 +202,7 @@ void main() {
         () => expect(card([conv(spoke: true)]), CardState.messaged));
     test('a guest in their stay: green',
         () => expect(card([inStayConv()]), CardState.green));
-    test('Alfred active: green (never purple)', () {
+    test('Sebastian active: green (never purple)', () {
       expect(card([conv(id: 'x', spoke: true)], active: {'x'}), CardState.green);
     });
     test('needs you beats green; emergency beats needs', () {
@@ -255,16 +257,19 @@ void main() {
       expect(propertyPhase(prop('', master: true)), PropertyPhase.other);
       expect(propertyPhase(prop('Scraped')), PropertyPhase.other);
     });
-    test('the not-ready reasons the menu shows', () {
-      expect(notReadyReason(PropertyPhase.processing), 'Still training');
-      expect(notReadyReason(PropertyPhase.stalled), 'Still training');
-      expect(notReadyReason(PropertyPhase.conflict), 'Resolve conflicts first');
-      expect(notReadyReason(PropertyPhase.error), 'Training failed');
-      expect(notReadyReason(PropertyPhase.stopped), 'Training stopped');
+    test('the not-ready reasons the menu shows, in both languages', () {
+      final en = AppLocalizationsEn();
+      expect(notReadyReason(en, PropertyPhase.processing), 'Still training');
+      expect(notReadyReason(en, PropertyPhase.stalled), 'Still training');
+      expect(notReadyReason(en, PropertyPhase.conflict), 'Resolve conflicts first');
+      expect(notReadyReason(en, PropertyPhase.error), 'Training failed');
+      expect(notReadyReason(en, PropertyPhase.stopped), 'Training stopped');
+      expect(notReadyReason(AppLocalizationsEs(), PropertyPhase.processing),
+          'Todavía entrenando');
     });
   });
 
-  group('pickGold: one gold button on the dashboard', () {
+  group('pickGold: one gold button in the shell', () {
     M p(String id, String status, {bool master = false}) => {
           'id': id,
           'status': status,
@@ -272,33 +277,60 @@ void main() {
           'ingest_heartbeat_at': DateTime.now().toUtc().toIso8601String(),
         };
 
-    test('no properties: none (the welcome screen has its own)', () {
-      expect(pickGold([], {}), const GoldPick(GoldKind.none));
+    test('no properties: none (the empty state has its own gold button)', () {
+      expect(pickGold([], 0), GoldKind.none);
+      expect(pickGold([], 2), GoldKind.none);
     });
-    test('a guest needs the host: none, whatever else is true', () {
-      expect(
-          pickGold([p('a', 'Trained'), p('b', 'Conflict_Pending')], {'a': true}),
-          const GoldPick(GoldKind.none));
+    test('a guest needs the host: Reply, whatever else is true', () {
+      expect(pickGold([p('a', 'Trained'), p('b', 'Conflict_Pending')], 1),
+          GoldKind.reply);
+      expect(pickGold([p('a', 'Training')], 3), GoldKind.reply);
     });
-    test('a setup step waiting: that card, first one', () {
-      expect(
-          pickGold([p('a', 'Trained'), p('b', 'Conflict_Pending'), p('c', 'Error')], {}),
-          const GoldPick(GoldKind.cardAction, 'b'));
-      expect(pickGold([p('a', 'Ingest_Error')], {}),
-          const GoldPick(GoldKind.cardAction, 'a'));
-      expect(pickGold([p('a', '')], {}), const GoldPick(GoldKind.cardAction, 'a'));
+    test('calm with a ready property: + New link', () {
+      expect(pickGold([p('a', 'Trained'), p('b', 'Training')], 0),
+          GoldKind.newLink);
     });
-    test('calm with a ready property: New guest link', () {
-      expect(pickGold([p('a', 'Trained'), p('b', 'Training')], {}),
-          const GoldPick(GoldKind.newGuestLink));
+    test('calm but nothing ready: none (disabled, with a reason)', () {
+      expect(pickGold([p('a', 'Training')], 0), GoldKind.none);
+      expect(pickGold([p('a', 'Conflict_Pending'), p('b', 'Error')], 0),
+          GoldKind.none);
     });
-    test('only processing cards: the Add Property tile', () {
-      expect(pickGold([p('a', 'Training')], {}),
-          const GoldPick(GoldKind.addProperty));
+  });
+
+  group('activeChats: Reply and the Chats tab', () {
+    M c(String id, {bool attention = false, String? reason, bool archived = false,
+        String last = '2026-12-09T10:00:00Z', String mode = 'autopilot'}) =>
+        {
+          'id': id,
+          'booking_id': 'b$id',
+          'property_id': 'p1',
+          'requires_attention': attention,
+          'escalation_reason': reason,
+          'archived_at': archived ? '2026-12-01T00:00:00Z' : null,
+          'last_message_at': last,
+          'mode': mode,
+          'has_guest_message': true,
+        };
+
+    test('needs-host only: emergency first, archived and calm ones left out', () {
+      final rows = activeChats([
+        c('calm'),
+        c('needs', attention: true, reason: 'host_requested'),
+        c('fire', attention: true, reason: 'emergency_fire'),
+        c('old', attention: true, archived: true),
+      ], now, needsHostOnly: true);
+      expect([for (final r in rows) r['id']], ['fire', 'needs']);
     });
-    test('a needs-you flag on another property does not count for a stalled one', () {
-      expect(pickGold([p('a', 'Training')], {'zzz': true}),
-          const GoldPick(GoldKind.addProperty));
+    test('all active chats keep the one order, newest first inside a bucket', () {
+      final rows = activeChats([
+        c('quietOld', last: '2026-12-01T10:00:00Z'),
+        c('quietNew', last: '2026-12-09T11:00:00Z'),
+        c('needs', attention: true),
+      ], now);
+      expect([for (final r in rows) r['id']], ['needs', 'quietNew', 'quietOld']);
+    });
+    test('nothing needs the host: empty', () {
+      expect(activeChats([c('a'), c('b')], now, needsHostOnly: true), isEmpty);
     });
   });
 }

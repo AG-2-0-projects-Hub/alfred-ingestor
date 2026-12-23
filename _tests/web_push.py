@@ -202,13 +202,14 @@ configure()
 sent = alert(FakeDB([device(1)]))
 check("payload is exactly the contract's shape", sent == [{
     "kind": "escalation", "title": "🔔 Maria · Bungalow",
-    "body": "Reason: check in question", "url": CHAT_URL, "tag": "c1"}])
+    "body": "Your guest needs your attention.", "url": CHAT_URL, "tag": "c1"}])
 raw = PUSHES[0]["data"]
 check("no guest message, draft or stay dates in it",
       not any(w in raw for w in ("GUESTWORDS", "DRAFTWORDS", "4471", "Dec", "Stay")))
 check("Telegram, then email, then push", ORDER == ["telegram", "email", "push"])
 sent = alert(FakeDB([device(1)]), reason="very_long_" * 60, prop="Casa " * 60)[0]
-check("long text is trimmed to 120", len(sent["body"]) == 120 and len(sent["title"]) == 120)
+check("long title is trimmed to 120; an unlisted code never reaches the lock screen",
+      len(sent["title"]) == 120 and sent["body"] == "Your guest needs your attention.")
 sent = alert(FakeDB([device(1)]), reason=None, prop=None, icon="💬")[0]
 check("follow-up: no reason -> empty body; no property -> 'Your property'",
       sent["body"] == "" and sent["title"] == "💬 Maria · Your property")
@@ -349,7 +350,7 @@ check("subscribe stores the device and sends the test push",
       r.status_code == 200 and r.json() == {"status": "subscribed", "test_sent": True}
       and db.args_of("upsert_push_subscription") == [("h1", EP, "p", "a", "UA")]
       and [json.loads(p["data"]) for p in PUSHES] == [{
-          "kind": "test", "title": "Phone alerts are on",
+          "kind": "test", "title": "Alerts are on for this device",
           "body": "You'll get guest alerts here.", "url": APP_URL, "tag": "test"}])
 BEHAVIOUR[EP] = 500
 r = api.post("/api/push/subscribe", json=BODY, headers=HOST)

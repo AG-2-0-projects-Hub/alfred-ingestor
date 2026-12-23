@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
+import '../utils/hold_text.dart';
 import '../utils/guest_name.dart';
-import 'glass_panel.dart';
+import 'app_window.dart';
 
-// Shared "training finished" result popups -- extracted from
+// Shared "training finished" result windows -- extracted from
 // add_property_screen.dart (2026-09-17) so any flow that can finish a
 // training/merge cycle (not just first-time property creation) can show the
 // same result, from whichever screen is on top. useRootNavigator: true so
 // these always render above an open drawer or EditPropertyScreen, regardless
-// of who calls them.
+// of who calls them. Restyle R8: both are AppWindow (a sheet under 900 px, a
+// window from 900 px); signatures and behaviour are unchanged.
 
 Future<void> showTrainedResultDialog(
   BuildContext context,
@@ -17,152 +20,99 @@ Future<void> showTrainedResultDialog(
   String? caveat,
   // Called after the dialog closes -- add_property_screen.dart uses this to
   // also pop itself back to the dashboard; callers already sitting on the
-  // dashboard (dashboard_screen.dart) can leave this null.
+  // dashboard (dashboard_data.dart) can leave this null.
   VoidCallback? onDismiss,
   // The gold "Create guest link" button: closes this dialog, then runs this.
-  // Null hides the button and "Back to Dashboard" stays the gold one.
+  // Null hides the button and "Go to home" stays the main one.
   VoidCallback? onCreateGuestLink,
   // Shows "Guests will see your home as: <name> Change". Null hides it.
   String? propertyId,
 }) async {
-  // True while the name editor is open: the footer buttons wait for it, so a
-  // typed name cannot be left behind by pressing "Create guest link".
+  // True while the name editor is open: the buttons and the window's own
+  // closing wait for it, so a typed name cannot be left behind.
   final editingName = ValueNotifier(false);
   await showDialog<void>(
     context: context,
     useRootNavigator: true,
+    useSafeArea: false,
     barrierDismissible: false,
     barrierColor: Colors.black.withValues(alpha: 0.65),
-    builder: (ctx) => Dialog(
-      // Opaque surface backing for the dialog. GlassPanel paints a translucent
-      // highlight gradient that overrides its own solid `tint`, so a fully
-      // transparent dialog let the dimmed barrier bleed through and crushed
-      // text contrast. Backing it with the solid surface keeps the soft glass
-      // sheen on top while staying readable.
-      backgroundColor: context.palette.surface,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      elevation: 0,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: GlassPanel(
-          radius: 24,
-          blurSigma: AppTheme.glassBlurSigmaHeavy,
-          // Light sheen over the opaque dialog backing above (see Dialog).
-          tint: context.palette.glassTintStrong,
-          padding: const EdgeInsets.fromLTRB(28, 32, 28, 20),
-          // Scrolls when the phone keyboard is up under the name editor.
-          child: SingleChildScrollView(
-              child: Column(
+    builder: (ctx) => ValueListenableBuilder<bool>(
+      valueListenable: editingName,
+      builder: (_, editing, __) {
+        final l10n = AppLocalizations.of(ctx);
+        final p = ctx.palette;
+        final back = editing
+            ? null
+            : () {
+                Navigator.of(ctx).pop();
+                onDismiss?.call();
+              };
+        return AppWindow(
+          title: propertyName.isNotEmpty
+              ? l10n.r8DoneTitle(propertyName)
+              : l10n.r8DoneTitleNoName,
+          quietLine: l10n.r8DoneQuiet,
+          locked: editing,
+          maxWidth: 460,
+          footer: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: context.palette.brand,
+              if (onCreateGuestLink != null) ...[
+                FilledButton(
+                  onPressed: editing
+                      ? null
+                      : () {
+                          Navigator.of(ctx).pop();
+                          onCreateGuestLink();
+                        },
+                  child: Text(l10n.r8CreateLink),
                 ),
-                child: Icon(Icons.check_rounded,
-                    color: context.palette.onFill, size: 34),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                propertyName.isNotEmpty ? propertyName : 'Property Ready',
-                style: GoogleFonts.marcellus(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w400,
-                    color: context.palette.textPrimary),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Alfred is now trained and ready to take over conversations.',
-                style: GoogleFonts.manrope(
-                    fontSize: 15,
-                    height: 1.5,
-                    color: context.palette.textPrimary),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'He’ll respond on autopilot to incoming guest messages. You can review or intervene anytime from the Dashboard.',
-                style: GoogleFonts.manrope(
-                    fontSize: 13,
-                    color: context.palette.textSecondary,
-                    height: 1.5),
-                textAlign: TextAlign.center,
-              ),
+                const SizedBox(height: 4),
+                TextButton(onPressed: back, child: Text(l10n.r8GoHome)),
+              ] else
+                FilledButton(onPressed: back, child: Text(l10n.r8GoHome)),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l10n.r8DoneBody1,
+                  style: GoogleFonts.manrope(
+                      fontSize: 15, height: 1.5, color: p.textPrimary)),
+              const SizedBox(height: 8),
+              Text(l10n.r8DoneBody2,
+                  style: GoogleFonts.manrope(
+                      fontSize: 13, height: 1.5, color: p.textSecondary)),
               if (caveat != null) ...[
                 const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: context.palette.warningContainer,
+                    color: p.warningContainer,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     caveat,
                     style: GoogleFonts.manrope(
-                        fontSize: 12,
-                        color: context.palette.warning,
-                        height: 1.5),
-                    textAlign: TextAlign.center,
+                        fontSize: 13, color: p.warning, height: 1.5),
                   ),
                 ),
               ],
               if (propertyId != null)
                 _GuestNameBlock(propertyId: propertyId, editing: editingName),
-              const SizedBox(height: 24),
-              Center(
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: editingName,
-                  builder: (_, editing, __) {
-                    final back = editing
-                        ? null
-                        : () {
-                            Navigator.of(ctx).pop();
-                            onDismiss?.call();
-                          };
-                    if (onCreateGuestLink == null) {
-                      return FilledButton(
-                        onPressed: back,
-                        child: const Text('Back to Dashboard'),
-                      );
-                    }
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FilledButton(
-                          onPressed: editing
-                              ? null
-                              : () {
-                                  Navigator.of(ctx).pop();
-                                  onCreateGuestLink();
-                                },
-                          child: const Text('Create guest link'),
-                        ),
-                        const SizedBox(height: 4),
-                        TextButton(
-                          onPressed: back,
-                          child: const Text('Back to Dashboard'),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
+              const SizedBox(height: 8),
             ],
-          )),
-        ),
-      ),
+          ),
+        );
+      },
     ),
   );
 }
 
-/// The Trained popup's "Guests will see your home as" box. Shows nothing while
-/// loading, or if the property cannot be read (the popup is then as before).
+/// The Trained window's "Guests will see your home as" box. Shows nothing while
+/// loading, or if the property cannot be read (the window is then as before).
 class _GuestNameBlock extends StatefulWidget {
   const _GuestNameBlock({required this.propertyId, required this.editing});
   final String propertyId;
@@ -225,6 +175,8 @@ class _GuestNameBlockState extends State<_GuestNameBlock> {
   Widget build(BuildContext context) {
     final fallback = _fallback;
     if (fallback == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
     final shown = guestNameShown(_saved, fallback);
     return Container(
       width: double.infinity,
@@ -233,7 +185,7 @@ class _GuestNameBlockState extends State<_GuestNameBlock> {
           ? const EdgeInsets.all(14)
           : const EdgeInsets.fromLTRB(14, 12, 8, 12),
       decoration: BoxDecoration(
-        color: context.palette.primaryContainer,
+        color: p.primaryContainer,
         borderRadius: BorderRadius.circular(12),
       ),
       child: widget.editing.value
@@ -243,19 +195,19 @@ class _GuestNameBlockState extends State<_GuestNameBlock> {
                 TextField(
                   controller: _controller,
                   autofocus: true,
-                  enabled: !_saving,
+                  inputFormatters: [if (_saving) holdText],
                   maxLength: kGuestNameMaxLength,
-                  decoration: const InputDecoration(
-                      labelText: 'Name guests see', counterText: ''),
+                  decoration: InputDecoration(
+                      labelText: l10n.r8GuestNameLabel, counterText: ''),
                   onSubmitted: (_) => _save(),
                 ),
                 if (_failed)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      kGuestNameSaveError,
-                      style: GoogleFonts.manrope(
-                          fontSize: 12, color: context.palette.danger),
+                      l10n.guestNameSaveFailed,
+                      style:
+                          GoogleFonts.manrope(fontSize: 13, color: p.danger),
                     ),
                   ),
                 const SizedBox(height: 10),
@@ -264,12 +216,12 @@ class _GuestNameBlockState extends State<_GuestNameBlock> {
                   children: [
                     TextButton(
                       onPressed: _saving ? null : () => _setEditing(false),
-                      child: const Text('Cancel'),
+                      child: Text(l10n.r8Cancel),
                     ),
                     const SizedBox(width: 6),
                     OutlinedButton(
                       onPressed: _saving ? null : _save,
-                      child: Text(_saving ? 'Saving…' : 'Save'),
+                      child: Text(_saving ? l10n.r8Saving : l10n.r8Save),
                     ),
                   ],
                 ),
@@ -282,16 +234,16 @@ class _GuestNameBlockState extends State<_GuestNameBlock> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Guests will see your home as:',
+                        l10n.r8GuestsSee,
                         style: GoogleFonts.manrope(
-                            fontSize: 12, color: context.palette.textSecondary),
+                            fontSize: 13, color: p.textSecondary),
                       ),
                       Text(
-                        shown.isEmpty ? 'No name yet' : shown,
+                        shown.isEmpty ? l10n.r8NoNameYet : shown,
                         style: GoogleFonts.manrope(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: context.palette.textPrimary),
+                            color: p.textPrimary),
                       ),
                     ],
                   ),
@@ -302,7 +254,7 @@ class _GuestNameBlockState extends State<_GuestNameBlock> {
                     _controller.text = _saved ?? '';
                     _setEditing(true);
                   },
-                  child: const Text('Change'),
+                  child: Text(l10n.r8Change),
                 ),
               ],
             ),
@@ -314,7 +266,7 @@ Future<void> showConflictResultDialog(
   BuildContext context,
   int conflictCount,
   String propertyName, {
-  // Called after the dialog closes -- dashboard_screen.dart uses this to open
+  // Called after the dialog closes -- dashboard_data.dart uses this to open
   // the property's drawer so the host lands straight on the resolution flow;
   // add_property_screen.dart already renders the questionnaire inline on the
   // same screen, so it leaves this null.
@@ -323,99 +275,50 @@ Future<void> showConflictResultDialog(
   await showDialog<void>(
     context: context,
     useRootNavigator: true,
+    useSafeArea: false,
     barrierDismissible: false,
     barrierColor: Colors.black.withValues(alpha: 0.65),
-    builder: (ctx) => Dialog(
-      // Opaque surface backing for the dialog. GlassPanel paints a translucent
-      // highlight gradient that overrides its own solid `tint`, so a fully
-      // transparent dialog let the dimmed barrier bleed through and crushed
-      // text contrast. Backing it with the solid surface keeps the soft glass
-      // sheen on top while staying readable.
-      backgroundColor: context.palette.surface,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      elevation: 0,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: GlassPanel(
-          radius: 24,
-          blurSigma: AppTheme.glassBlurSigmaHeavy,
-          // Light sheen over the opaque dialog backing above (see Dialog).
-          tint: context.palette.glassTintStrong,
-          padding: const EdgeInsets.fromLTRB(28, 32, 28, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: context.palette.warningContainer,
-                  boxShadow: [
-                    BoxShadow(
-                      color: context.palette.warning.withValues(alpha: 0.25),
-                      blurRadius: 20,
-                      offset: const Offset(0, 6),
-                      blurStyle: BlurStyle.outer,
-                    ),
-                  ],
-                ),
-                child: Icon(Icons.tune_rounded,
-                    color: context.palette.warning, size: 32),
+    builder: (ctx) {
+      final l10n = AppLocalizations.of(ctx);
+      final p = ctx.palette;
+      return AppWindow(
+        title: l10n.r8ConflictTitle,
+        quietLine: propertyName.isNotEmpty ? propertyName : null,
+        maxWidth: 460,
+        footer: FilledButton(
+          onPressed: () {
+            Navigator.of(ctx).pop();
+            onResolve?.call();
+          },
+          child: Text(l10n.r8ResolveCta),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                color: p.warningContainer,
+                borderRadius: BorderRadius.circular(999),
               ),
-              const SizedBox(height: 18),
-              Text(
-                propertyName.isNotEmpty ? propertyName : 'Property Ready',
-                style: GoogleFonts.marcellus(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w400,
-                    color: context.palette.textPrimary),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 6),
-              // Design approved via artifact (2026-09-19): title becomes the
-              // property name, matching showTrainedResultDialog's format; the
-              // conflict count moves into this pill instead of crowding the
-              // title.
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                decoration: BoxDecoration(
-                  color: context.palette.warningContainer,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '$conflictCount ${conflictCount == 1 ? 'conflict' : 'conflicts'} found',
-                  style: GoogleFonts.manrope(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: context.palette.warning),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Alfred learned from your information but found $conflictCount ${conflictCount == 1 ? 'point' : 'points'} where your listing and uploaded documents disagree. Review each one and choose the version Alfred should use.',
+              child: Text(
+                l10n.r8ConflictPill(conflictCount),
                 style: GoogleFonts.manrope(
                     fontSize: 13,
-                    color: context.palette.textSecondary,
-                    height: 1.5),
-                textAlign: TextAlign.center,
+                    fontWeight: FontWeight.w600,
+                    color: p.warning),
               ),
-              const SizedBox(height: 24),
-              Center(
-                child: FilledButton(
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    onResolve?.call();
-                  },
-                  child: const Text('Resolve Conflicts'),
-                ),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              l10n.r8ConflictBody(conflictCount),
+              style: GoogleFonts.manrope(
+                  fontSize: 14, color: p.textSecondary, height: 1.5),
+            ),
+            const SizedBox(height: 8),
+          ],
         ),
-      ),
-    ),
+      );
+    },
   );
 }

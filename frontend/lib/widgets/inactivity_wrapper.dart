@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/app_localizations.dart';
 import '../screens/auth_screen.dart';
 
 /// Signs the host out after [timeout] with no taps or keys. Lives above the
@@ -49,12 +50,13 @@ class _InactivityWrapperState extends State<InactivityWrapper> {
     // Also runs on the sign-in screen, where there is nobody to sign out.
     if (!mounted || Supabase.instance.client.auth.currentSession == null) return;
     final messenger = ScaffoldMessenger.of(context);
+    final idle = AppLocalizations.of(context).signedOutIdle;
     // Phone alerts deliberately stay on (founder, 2026-12-07): the host didn't ask
     // to sign out, and an idle tab must not silently stop guest alerts.
     await Supabase.instance.client.auth.signOut();
     if (!mounted) return;
     messenger.showSnackBar(
-      const SnackBar(content: Text('You were signed out due to inactivity.')),
+      SnackBar(content: Text(idle)),
     );
     widget.navigatorKey.currentState?.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const AuthScreen()),

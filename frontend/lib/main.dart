@@ -4,14 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'l10n/app_localizations.dart';
 import 'screens/auth_screen.dart';
-import 'screens/dashboard_screen.dart';
+import 'screens/app_shell.dart';
 import 'screens/add_property_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/chat_live_screen.dart';
 import 'screens/reset_password_screen.dart';
+import 'services/locale_controller.dart';
 import 'services/push_notification_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/keyboard_guard.dart';
 import 'widgets/reduced_motion.dart';
 import 'theme/theme_controller.dart';
 import 'widgets/inactivity_wrapper.dart';
@@ -80,6 +83,9 @@ void _assertNotAServiceRoleKey(String key) {
 /// Captured BEFORE Supabase.initialize, which consumes both.
 bool _openedFromEmailConfirmation = false;
 
+/// The sign-in page still has to say that the e-mail is confirmed.
+bool _sayConfirmed = false;
+
 /// True when the URL carries the `flow=recovery` marker this app adds to its
 /// own password-reset links (see above). Checked in `_IngestorAppState.
 /// initState()` once a session is confirmed to exist post-init, to route to
@@ -99,6 +105,7 @@ Future<void> main() async {
           q.containsKey('confirmed') ||
           (q.containsKey('code') && !_openedFromPasswordRecovery) || // PKCE confirmation code
           q.containsKey('token_hash');   // older verify-OTP links
+  _sayConfirmed = _openedFromEmailConfirmation;
 
   // Boot-time config is validated below and, on failure, this function
   // renders a legible error screen instead of letting an uncaught exception
@@ -127,9 +134,10 @@ Future<void> main() async {
     );
 
     await themeController.load();
+    await localeController.load(guest: launchUri.path == '/chat');
   } catch (e, st) {
     // ignore: avoid_print
-    print('Alfred failed to start: $e\n$st');
+    print('Larium failed to start: $e\n$st');
     runApp(_BootFailureApp(error: e));
     return;
   }
@@ -141,6 +149,10 @@ Future<void> main() async {
     (options) {
       options.dsn = dotenv.env['SENTRY_DSN'] ?? '';
       options.environment = dotenv.env['ENVIRONMENT'] ?? 'local';
+      // A live-update channel that lost its connection reconnects by itself, and
+      // the screens also poll: every dropped Wi-Fi would e-mail us otherwise.
+      options.beforeSend = (event, hint) =>
+          event.throwable is RealtimeSubscribeException ? null : event;
     },
     appRunner: () => runApp(const IngestorApp()),
   );
@@ -152,6 +164,10 @@ Future<void> main() async {
 class _BootFailureApp extends StatelessWidget {
   final Object error;
   const _BootFailureApp({required this.error});
+
+  // By hand: the app's own texts may be what failed to load.
+  static bool get _es =>
+      WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'es';
 
   @override
   Widget build(BuildContext context) {
@@ -167,19 +183,20 @@ class _BootFailureApp extends StatelessWidget {
               children: [
                 const Text('🤖', style: TextStyle(fontSize: 40)),
                 const SizedBox(height: 16),
-                const Text(
-                  "Alfred couldn't start",
-                  style: TextStyle(
+                Text(
+                  _es ? 'Larium no pudo abrir' : "Larium couldn't start",
+                  style: const TextStyle(
                       color: AppTheme.onHeroArt,
                       fontSize: 18,
                       fontWeight: FontWeight.w600),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Please try again in a moment. If this keeps happening, '
-                  'contact support.',
-                  style: TextStyle(color: AppTheme.onHeroArt, fontSize: 13),
+                Text(
+                  _es
+                      ? 'Inténtalo de nuevo en un momento.'
+                      : 'Please try again in a moment.',
+                  style: const TextStyle(color: AppTheme.onHeroArt, fontSize: 13),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -238,17 +255,27 @@ class _IngestorAppState extends State<IngestorApp> {
     }
 
     _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((data) async {
-      if (_openedFromEmailConfirmation && data.session != null) {
+      if (data.session != null &&
+          _openedFromEmailConfirmation &&
+          !_confirmedNeedsSignIn) {
         await _tearDownConfirmationSession();
         return;
       }
+      if (data.session != null) _sayConfirmed = false; // signed in for real
       // Covers app start (initialSession) and sign-in. Not awaited: signing in
       // never waits on it.
       if (data.session != null) {
         unawaited(PushNotificationService.dropOtherHostsPush());
+        // The host's saved language (guest chat ignores this). Here, not on the
+        // dashboard: the alert link opens a conversation without it.
+        unawaited(localeController.syncHost(data.session!.user.id));
+      } else {
+        localeController.signedOut();
       }
       if (mounted) setState(() {});
-    });
+      // An expired e-mail link or no connection: the screens already say so.
+      // Without this it counts as a crash.
+    }, onError: (Object _) {});
   }
 
   bool _tearingDown = false;
@@ -313,7 +340,7 @@ class _IngestorAppState extends State<IngestorApp> {
 
     final session = Supabase.instance.client.auth.currentSession;
     if (session != null) {
-      return _app(const DashboardScreen());
+      return _app(const AppShell());
     }
     return _app(const AuthScreen());
   }
@@ -322,18 +349,21 @@ class _IngestorAppState extends State<IngestorApp> {
 
   Widget _app(Widget home, {bool guest = false}) {
     return AnimatedBuilder(
-      animation: themeController,
+      animation: Listenable.merge([themeController, localeController]),
       builder: (context, _) {
         return MaterialApp(
           navigatorKey: _navigatorKey,
-          title: 'Alfred',
+          title: 'Larium',
+          locale: localeController.locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.daylightTheme,
           darkTheme: AppTheme.midnightTheme,
           themeMode: themeController.mode,
           home: _AuthWatcher(child: home),
           routes: {
             '/auth': (_) => const AuthScreen(),
-            '/dashboard': (_) => const DashboardScreen(),
+            '/dashboard': (_) => const AppShell(),
             '/add-property': (_) => const AddPropertyScreen(),
           },
           builder: (context, child) {
@@ -351,10 +381,12 @@ class _IngestorAppState extends State<IngestorApp> {
             // The idle sign-out sits above the Navigator so it covers every
             // page and dialog, however the host got there. Guests never time out.
             return ReducedMotion(
-              child: guest
-                  ? themed
-                  : InactivityWrapper(
-                      navigatorKey: _navigatorKey, child: themed),
+              child: KeyboardGuard(
+                child: guest
+                    ? themed
+                    : InactivityWrapper(
+                        navigatorKey: _navigatorKey, child: themed),
+              ),
             );
           },
         );
@@ -388,9 +420,13 @@ class _AuthWatcherState extends State<_AuthWatcher> {
         if (snapshot.hasData) {
           final event = snapshot.data!.event;
           if (event == AuthChangeEvent.signedOut) {
+            // The first sign-out after a confirmation link is ours: this page
+            // replaces the one that says the e-mail is confirmed.
+            final confirmed = _sayConfirmed;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const AuthScreen()),
+                MaterialPageRoute(
+                    builder: (_) => AuthScreen(justConfirmed: confirmed)),
                 (_) => false,
               );
             });

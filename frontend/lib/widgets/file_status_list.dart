@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 
 class FileStatusList extends StatelessWidget {
@@ -70,7 +71,7 @@ class _FileStatusRow extends StatelessWidget {
                 const SizedBox(width: 4),
                 IconButton(
                   icon: const Icon(Icons.close_rounded, size: 16),
-                  tooltip: 'Remove',
+                  tooltip: AppLocalizations.of(context).r8RemoveFile(filename),
                   color: palette.textMuted,
                   visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -94,7 +95,7 @@ class _FileStatusRow extends StatelessWidget {
                     // error/timeout get the alarming danger color.
                     color: status == 'processing'
                         ? palette.textMuted
-                        : palette.danger),
+                        : palette.skins.dangerInk),
               ),
             ),
         ],
@@ -152,15 +153,17 @@ class _StatusLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final l10n = AppLocalizations.of(context);
     final (label, color) = switch (status) {
-      'queued' => ('Queued', palette.textMuted),
-      'processing' => ('Processing…', palette.accent),
-      'done' => ('Done', palette.success),
-      'already_in_db' => ('Already in database', palette.textSecondary),
-      'file_updated' => ('File updated in database', palette.accent),
-      'skipped' => ('Skipped', palette.warning),
-      'error' => ('Error', palette.danger),
-      'timeout' => ('Timeout — try again', palette.warning),
+      'queued' => (l10n.r8FileQueued, palette.textMuted),
+      'processing' => (l10n.r8FileProcessing, palette.accent),
+      'done' => (l10n.r8FileDone, palette.success),
+      'already_in_db' => (l10n.r8FileKnown, palette.textSecondary),
+      'file_updated' => (l10n.r8FileUpdated, palette.accent),
+      // The state inks (not the icon colours) keep these words readable on the card.
+      'skipped' => (l10n.r8FileSkipped, palette.skins.warningInk),
+      'error' => (l10n.r8FileError, palette.skins.dangerInk),
+      'timeout' => (l10n.r8FileTimeout, palette.skins.warningInk),
       _ => (status, palette.textMuted),
     };
     return Text(label,

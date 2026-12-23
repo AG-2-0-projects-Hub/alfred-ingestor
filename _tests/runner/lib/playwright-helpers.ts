@@ -11,14 +11,6 @@ export const REPORTS_DIR = resolve(__dirname, '../../reports');
 // calibrated for this size — change them together if the viewport changes.
 export const VP = { width: 1440, height: 900 } as const;
 
-// Auth screen — right-column form layout
-export const AUTH = {
-  x:          0.75,
-  emailY:     0.46,
-  passwordY:  0.515,
-  submitY:    0.60,
-} as const;
-
 // Dashboard — AppBar trailing area (wide viewport, TextButton.icon "Logout")
 export const DASHBOARD = {
   logoutX:       0.93,
@@ -50,14 +42,6 @@ export const APPBAR = {
   backY: 0.0311,
 } as const;
 
-// Add-property screen — single-column centred form (maxWidth 760px)
-export const ADD_PROPERTY = {
-  x:          0.5,
-  urlY:       0.23,   // Airbnb URL TextField
-  dropZoneY:  0.875,  // DropZone widget centre, unscrolled (was 0.39 before the Gold/Also-helps tips cards pushed it down; re-measured 2026-10-01)
-  ingestY:    0.59,   // INGEST NOW button
-} as const;
-
 // Opens the staging URL (with Vercel bypass if configured) and waits for Flutter
 // web hydration. Call this once per test before any interaction.
 export async function hydratePage(page: Page, path = ''): Promise<void> {
@@ -66,68 +50,89 @@ export async function hydratePage(page: Page, path = ''): Promise<void> {
   await page.waitForTimeout(6_000);
 }
 
-// Fills in email + password on the auth screen and clicks Sign In.
-// Assumes the page is already on the auth screen (call hydratePage first).
+// Signs in with the keyboard, so no screen position matters: the email field has the focus when
+// the page opens, Tab goes to the password, Enter sends. Assumes the auth screen is showing.
+export async function typeSignIn(page: Page, email: string, password: string): Promise<void> {
+  // Typed keys are lost until Flutter's hidden input has the focus (seen on a busy computer).
+  const focused = (type: 'text' | 'password', timeout = 15_000) => page.waitForFunction((t) => {
+    const el = document.activeElement as HTMLInputElement | null;
+    return el?.tagName === 'INPUT' && (el.type === 'password') === (t === 'password');
+  }, type, { timeout });
+
+  // After a language menu or a button the focus is elsewhere: Tab to the field.
+  for (let i = 0; i < 8; i++) {
+    if (await focused('text', i ? 1_000 : 5_000).then(() => true, () => false)) break;
+    await page.keyboard.press('Tab');
+  }
+  await focused('text');
+  await page.waitForTimeout(400);
+  await page.keyboard.type(email, { delay: 30 });
+  await page.keyboard.press('Tab');
+  await focused('password');
+  await page.waitForTimeout(400);
+  await page.keyboard.type(password, { delay: 30 });
+  await page.keyboard.press('Enter');
+}
+
 export async function loginAs(
   page: Page,
   email: string = env.testHostEmail,
   password: string = env.testHostPassword,
 ): Promise<void> {
-  const vp = page.viewportSize() ?? VP;
-  const x = vp.width * AUTH.x;
-
-  await page.mouse.click(x, vp.height * AUTH.emailY);
-  await page.waitForTimeout(400);
-  await page.keyboard.type(email, { delay: 30 });
-
-  await page.mouse.click(x, vp.height * AUTH.passwordY);
-  await page.waitForTimeout(400);
-  await page.keyboard.type(password, { delay: 30 });
-
-  await page.mouse.click(x, vp.height * AUTH.submitY);
+  await typeSignIn(page, email, password);
   await page.waitForTimeout(6_000); // wait for dashboard to hydrate
 }
 
-// Clicks the dashboard's "Add Property" tile (the tile after the last real property card). By its
-// name in the semantics tree, not by position: B3b put a "New guest link" row above the grid, which
-// moved every card, so the old count-based coordinates no longer land (2026-12-09). The empty-state
+// Every home's row (state, setup action, the ⋮ menu) is on the Properties tab (R3); Home has its
+// cards (R1). Either language.
+export async function openProperties(page: Page): Promise<void> {
+  await semantics(page);
+  await page.getByRole('button', { name: /^(Properties|Propiedades)$/ }).last().click();
+  await page.waitForTimeout(1_200);
+}
+
+// Clicks "+ Add property" on the Properties tab. By its name in the semantics tree, not by
+// position: positions moved more than once (B3b, R0, R3). The empty-state
 // "Add Your First Property" button only exists on an account with zero properties, which the QA
 // account no longer is (it owns the isolated QA property several scenarios depend on).
 export async function openAddPropertyFromDashboard(page: Page): Promise<void> {
-  await semantics(page);
-  await page.getByRole('button', { name: /Add Property/ }).last().click();
+  await openProperties(page);
+  await page.getByRole('button', { name: /Add property|Agregar propiedad/i }).last().click();
   await page.waitForTimeout(2_000);
 }
 
-// The first property card's "+ Guest" button, found by name (B3b moved the cards down, so the
-// CARD1 coordinates no longer land). Opens the New Guest Link form.
+// The first ready home's ⋮ menu -> "Guest link". Opens the New Guest Link form.
 export async function tapFirstCardGuest(page: Page): Promise<void> {
-  await semantics(page);
-  await page.getByRole('button', { name: '+ Guest' }).first().click();
+  await openProperties(page);
+  await page.getByRole('button', { name: /^(More options|Más opciones): / }).first().click();
+  await page.waitForTimeout(800);
+  await page.getByRole('menuitem', { name: /^(Guest link|Link para tu huésped)$/ }).click();
   await page.waitForTimeout(2_500);
 }
 
-// Taps the first property card's body (opens its popup). Found relative to its "+ Guest" button:
-// the body is the card above that row.
+// Taps the first property row (opens its details).
 export async function tapFirstCardBody(page: Page): Promise<void> {
-  await semantics(page);
-  const box = await page.getByRole('button', { name: '+ Guest' }).first().boundingBox();
-  if (!box) throw new Error('no "+ Guest" button on the dashboard');
-  await page.mouse.click(box.x + box.width / 2, box.y - 120);
+  await openProperties(page);
+  await page.getByRole('button', { name: /^(Open|Abrir) .+\. / }).first().click();
   await page.waitForTimeout(1_500);
 }
 
-// Profile dialog: "Phone alerts" (2026-12-07) sits above Telegram and Email. Scroll past it so the
-// click points below are back where they were measured. 146 px = that section's height in headless
-// Chromium, where notifications always read as blocked. Goes to the top first, so it can be repeated
-// after the dialog has scrolled itself (it does after Connect Telegram and an email-alert request).
-export async function scrollPastPhoneAlerts(page: Page): Promise<void> {
-  const vp = page.viewportSize() ?? VP;
-  await page.mouse.move(vp.width / 2, vp.height / 2);
-  await page.mouse.wheel(0, -5000);
-  await page.waitForTimeout(500);
-  await page.mouse.wheel(0, 146);
-  await page.waitForTimeout(800);
+// "Open" on the first Home card: its chats and "New Guest Link" popup (2026-12-20). Either language.
+export async function openFirstHomeCard(page: Page): Promise<void> {
+  await semantics(page);
+  await page.getByRole('button', { name: /^(Open|Abrir) (?!the chat|el chat)/ }).first().click();
+  await page.waitForTimeout(1_500);
+}
+
+// A home's page (R4; was the details drawer): the row on the Properties tab, by home name or the
+// first one. Either language.
+export async function openPropertyPage(page: Page, home?: string): Promise<void> {
+  await openProperties(page);
+  const name = home
+    ? new RegExp(`^(Open|Abrir) ${home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\. `)
+    : /^(Open|Abrir) .+\. /;
+  await page.getByRole('button', { name }).first().click();
+  await page.waitForTimeout(1_500);
 }
 
 // Saves a full-page screenshot to the reports dir and returns its path.
@@ -159,6 +164,51 @@ export async function sees(page: Page, text: string | RegExp, ms = 10_000): Prom
     await page.waitForTimeout(500);
   }
   return false;
+}
+
+// The host app's frame (R0, 2026-12-18): four tabs in a bottom bar (< 900 px) or a left sidebar
+// (>= 900 px). The Profile tab (R6) has the host's block on top (it opens "Your profile") and the
+// rows Settings, Appearance, Help and Account, each opening its own window.
+// Tabs are found by their name in the semantics tree, so they work at any width.
+export type ShellLang = 'en' | 'es';
+const TAB_NAMES = {
+  en: { home: 'Home', chats: 'Chats', properties: 'Properties', profile: 'Profile' },
+  es: { home: 'Inicio', chats: 'Chats', properties: 'Propiedades', profile: 'Perfil' },
+} as const;
+// Each name is the start of the row's accessible name (a row may add a status under it).
+const ROW_NAMES = {
+  en: { profile: /Edit profile/, settings: /^Settings/, appearance: /^Appearance/, help: /^Help/, account: /^Account/, logout: 'Logout', close: 'Close' },
+  es: { profile: /Editar perfil/, settings: /^Ajustes/, appearance: /^Apariencia/, help: /^Ayuda/, account: /^Cuenta/, logout: 'Cerrar sesión', close: 'Cerrar' },
+} as const;
+export type ProfileSection = 'profile' | 'settings' | 'appearance' | 'help' | 'account';
+
+// The left edge of the content: 240 px of sidebar at >= 900 px wide, none below.
+export const contentLeft = (page: Page): number => ((page.viewportSize() ?? VP).width >= 900 ? 240 : 0);
+
+export async function openTab(page: Page, tab: keyof typeof TAB_NAMES.en, lang: ShellLang = 'en'): Promise<void> {
+  await semantics(page);
+  await page.getByRole('button', { name: TAB_NAMES[lang][tab], exact: true }).last().click();
+  await page.waitForTimeout(1_200);
+}
+
+// Opens one of the Profile tab's windows.
+export async function openProfileSection(page: Page, section: ProfileSection, lang: ShellLang = 'en'): Promise<void> {
+  await openTab(page, 'profile', lang);
+  await page.getByRole('button', { name: ROW_NAMES[lang][section] }).last().click();
+  await page.waitForTimeout(1_500);
+}
+
+// The ✕ of the window on top.
+export async function closeWindow(page: Page, lang: ShellLang = 'en'): Promise<void> {
+  await page.getByRole('button', { name: ROW_NAMES[lang].close, exact: true }).last().click();
+  await page.waitForTimeout(900);
+}
+
+// Logout: Account on the Profile tab, then "Logout".
+export async function signOut(page: Page, lang: ShellLang = 'en'): Promise<void> {
+  await openProfileSection(page, 'account', lang);
+  await page.getByRole('button', { name: ROW_NAMES[lang].logout, exact: true }).last().click();
+  await page.waitForTimeout(1_500);
 }
 
 // The QA host over the API, for setting up and checking data. Never log what it returns raw.
@@ -197,4 +247,39 @@ export function recorder() {
     await writeFile(resolve(dir, label + ".png"), png);
   };
   return { notes, artifacts, need, shot };
+}
+
+/** One finger, moved slowly from (x, y) by dy, resting before it lifts (no fling). Needs a hasTouch context. */
+export async function fingerDrag(page: Page, o: { x: number; y: number; dy: number; steps?: number }): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const at = (y: number) => [{ x: o.x, y }];
+  const steps = o.steps ?? 30;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(o.y) });
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(o.y + (o.dy * i) / steps) });
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(120);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+  await page.waitForTimeout(600);
+}
+
+/**
+ * Presses a button of a floating tip. Since Flutter 3.50 the accessibility tree keeps a tip's old place
+ * for a while after the page scrolled under it (on screen it is right), so wait for the real one.
+ */
+export async function pressTip(page: Page, name: string, ms = 12_000): Promise<void> {
+  const button = page.getByRole('button', { name, exact: true }).last();
+  const vp = page.viewportSize() ?? VP;
+  for (const end = Date.now() + ms; ; ) {
+    const b = await button.boundingBox({ timeout: 2_000 }).catch(() => null);
+    if (b && b.y >= 0 && b.y + b.height <= vp.height) return page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    if (Date.now() > end) throw new Error(`tip button "${name}" is not on screen (${JSON.stringify(b)})`);
+    // Any change of layout makes Flutter send the places again.
+    await page.setViewportSize({ width: vp.width, height: vp.height - 1 });
+    await page.waitForTimeout(300);
+    await page.setViewportSize(vp);
+    await page.waitForTimeout(500);
+  }
 }

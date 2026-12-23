@@ -28,7 +28,7 @@ import type { ScenarioResult } from '../run.ts';
 // deterministic live scrape) -- this isolates exactly the frontend logic
 // that changed. Runs against the isolated QA property only.
 
-const PROPERTY_ID = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f';
+const PROPERTY_ID = env.testPropertyId;
 const ORIGINAL = { status: 'Trained', scrape_retry: {} as Record<string, unknown> };
 const NEEDS_ATTENTION = {
   status: 'Trained',
@@ -109,7 +109,7 @@ export async function runB16(): Promise<ScenarioResult> {
     artifacts.popupScreenshot = afterResolve.toString('base64');
     const popupVerdict = await judgeScreenshot(
       afterResolve,
-      'A popup/dialog confirming Alfred is now trained and ready, with a gold "Create guest link" button and a "Back to Dashboard" button or link. Must NOT be a bare dashboard with no dialog.',
+      'A popup/dialog confirming Sebastian is now trained and ready, with a gold "Create guest link" button and a "Go to home" button or link. Must NOT be a bare dashboard with no dialog.',
     );
     artifacts.popupVerdict = popupVerdict.raw;
     notes.push(`popup judge: ${popupVerdict.pass ? 'PASS' : 'FAIL'} — ${popupVerdict.notes}`);
@@ -119,7 +119,7 @@ export async function runB16(): Promise<ScenarioResult> {
       // By name: B3b added a gold "Create guest link" above "Back to Dashboard" (now a text button),
       // so the old pixel position (0.5, 0.642) no longer hits it.
       await semantics(page);
-      await page.getByRole('button', { name: 'Back to Dashboard' }).last().click();
+      await page.getByRole('button', { name: /^(Go to home|Back to Dashboard)$/ }).last().click();
       await page.waitForTimeout(1500);
       const afterDismiss = await page.screenshot({ fullPage: true });
       artifacts.dismissScreenshot = afterDismiss.toString('base64');

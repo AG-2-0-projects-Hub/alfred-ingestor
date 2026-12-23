@@ -1,99 +1,66 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../l10n/app_localizations.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
+import '../utils/relative_time.dart';
 import 'guest_stay_fields.dart';
 
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/// The guest's stay as a live-chat view needs it: loaded once, shown in the
+/// header line and (on a wide chat) in the side panel. Everything comes from
+/// GET /api/guests/{id}/stay (local dates and times in the listing's zone,
+/// computed by the server).
+class GuestStay extends ChangeNotifier {
+  GuestStay(this.bookingId, this.propertyId);
 
-/// '2026-11-12' -> '12 Nov' ('Thu 12 Nov' with [weekday]; the year is added
-/// when it isn't the current one).
-String _day(String iso, {bool weekday = false}) {
-  final d = DateTime.tryParse(iso);
-  if (d == null) return iso;
-  final y = d.year == DateTime.now().year ? '' : ' ${d.year}';
-  final w = weekday ? '${_weekdays[d.weekday - 1]} ' : '';
-  return '$w${d.day} ${_months[d.month - 1]}$y';
-}
-
-String _dayTime(String date, String? time, {bool weekday = false}) {
-  final d = _day(date, weekday: weekday);
-  return time == null ? d : '$d $time';
-}
-
-/// '2026-12-10','2026-12-12' -> '10–12 Dec'; across months '30 Nov–2 Dec'; the
-/// year is added when it isn't the current one.
-String _range(String a, String b) {
-  final x = DateTime.tryParse(a), y = DateTime.tryParse(b);
-  if (x == null || y == null) return '$a–$b';
-  final now = DateTime.now().year;
-  final yr = (x.year == now && y.year == now) ? '' : ' ${y.year}';
-  if (x.month == y.month && x.year == y.year) {
-    return '${x.day}–${y.day} ${_months[y.month - 1]}$yr';
-  }
-  return '${x.day} ${_months[x.month - 1]}–${y.day} ${_months[y.month - 1]}$yr';
-}
-
-/// The guest's stay as a few quiet words after the property name in the
-/// live-chat header (both chat screens): " · 10–12 Dec". Amber "Dates not set"
-/// when no dates are set yet, red "Stay ended" once the stay has ended. Tapping
-/// it opens a small dialog with the date/time fields; hovering shows when the
-/// chat closes. Everything shown comes from GET /api/guests/{id}/stay (local
-/// dates and times in the listing's zone, computed by the server).
-class GuestStayPanel extends StatefulWidget {
   final String bookingId;
   final String propertyId;
-  const GuestStayPanel({
-    super.key,
-    required this.bookingId,
-    required this.propertyId,
-  });
 
-  @override
-  State<GuestStayPanel> createState() => _GuestStayPanelState();
-}
-
-class _GuestStayPanelState extends State<GuestStayPanel> {
-  Map<String, dynamic>? _stay;
+  Map<String, dynamic>? data;
+  bool loading = true;
   Map<String, dynamic>? _defaults; // only fetched when the stay has no zone yet
-  bool _loading = true;
+  bool _disposed = false;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  void _changed() {
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> load() async {
+    loading = true;
+    _changed();
     try {
-      final s = await GuestStayApi.stay(widget.bookingId);
-      if (mounted) setState(() => _stay = s);
+      data = await GuestStayApi.stay(bookingId);
     } catch (_) {
       // keeps the previous summary if there was one, else shows "unavailable"
     } finally {
-      if (mounted) setState(() => _loading = false);
+      loading = false;
+      _changed();
     }
   }
 
-  Future<void> _edit() async {
-    final s = _stay!;
+  /// The small dialog with the date and time fields.
+  Future<void> edit(BuildContext context) async {
+    final s = data;
+    if (s == null) return;
+    final l10n = AppLocalizations.of(context);
     final c = GuestStayController();
     String? error;
     if (s['provisional'] == true) {
       // No confirmed dates yet: empty dates, times + zone from the listing.
       try {
-        _defaults ??= await GuestStayApi.defaults(widget.propertyId);
+        _defaults ??= await GuestStayApi.defaults(propertyId);
         c.fillTimes(_defaults!);
       } on ApiException catch (e) {
         error = e.userMessage;
       } catch (_) {
-        error = "Couldn't load the listing's times.";
+        error = l10n.r5ListingTimesFailed;
       }
     } else {
       c.load(
@@ -103,7 +70,7 @@ class _GuestStayPanelState extends State<GuestStayPanel> {
         outTime: s['check_out_time'] as String?,
       );
     }
-    if (!mounted) {
+    if (!context.mounted) {
       c.dispose();
       return;
     }
@@ -112,98 +79,220 @@ class _GuestStayPanelState extends State<GuestStayPanel> {
       builder: (_) => _StayEditDialog(
         controller: c,
         timezone: (s['timezone'] ?? _defaults?['timezone']) as String?,
-        bookingId: widget.bookingId,
+        bookingId: bookingId,
         initialError: error,
       ),
     );
     c.dispose();
-    if (saved == true && mounted) await _load();
+    if (saved == true) await load();
   }
+}
 
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final small = GoogleFonts.manrope(fontSize: 11, color: p.textMuted);
-    if (_loading && _stay == null) return const SizedBox.shrink();
-    if (_stay == null) {
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        Text('Stay dates unavailable', style: small),
-        _linkButton('Retry', _load),
-      ]);
-    }
-    final s = _stay!;
+/// What both places say about a loaded stay.
+class _Words {
+  final String dates;
+  final String closes; // '' = unknown
+  final bool provisional;
+  final bool ended;
+  final int? nights;
+
+  _Words(this.dates, this.closes,
+      {required this.provisional, required this.ended, this.nights});
+
+  factory _Words.of(Map<String, dynamic> s, AppLocalizations l10n) {
+    final locale = l10n.localeName;
     final provisional = s['provisional'] == true;
     final ended = s['ended'] == true;
-    final verb = ended ? 'closed' : 'closes';
+
+    String day(String iso, {bool weekday = false}) {
+      final d = DateTime.tryParse(iso);
+      return d == null ? iso : dayLabel(d, locale, weekday: weekday);
+    }
 
     String closes;
     if (provisional) {
       final at = DateTime.tryParse((s['closes_at'] as String?) ?? '')?.toLocal();
-      closes = at == null
+      final when =
+          at == null ? null : day(GuestStayController.formatDate(at));
+      closes = when == null
           ? ''
-          : 'Chat $verb ${_day(GuestStayController.formatDate(at))}';
+          : ended
+              ? l10n.r5ChatClosed(when)
+              : l10n.r5ChatCloses(when);
     } else if (s['closes_time'] != null) {
-      closes =
-          'Chat $verb ${_dayTime(s['closes_date'] as String, s['closes_time'] as String?, weekday: true)}';
+      final when =
+          '${day(s['closes_date'] as String, weekday: true)} ${s['closes_time']}';
+      closes = ended ? l10n.r5ChatClosed(when) : l10n.r5ChatCloses(when);
     } else {
-      closes = 'Chat $verb end of ${_day(s['closes_date'] as String)}';
+      final when = day(s['closes_date'] as String);
+      closes =
+          ended ? l10n.r5ChatClosedEndOf(when) : l10n.r5ChatClosesEndOf(when);
     }
 
-    // Quiet words; colour only for the two states that need the host's eye.
-    final needsEye = provisional || ended;
-    final Color color =
-        ended ? p.danger : (provisional ? p.warning : p.textMuted);
-    final String text = provisional
-        ? 'Dates not set'
-        : ended
-            ? 'Stay ended'
-            : _range(s['check_in_date'] as String, s['check_out_date'] as String);
-
-    final tip = ended
-        ? "$closes. Alfred has stopped answering; you'll get an alert if the guest writes."
-        : closes;
-
-    // container: the dates stay their own button for screen readers even inside
-    // the full page's app bar (which would otherwise merge them into its title).
-    Widget line = Semantics(
-      button: true,
-      container: true,
-      child: InkWell(
-        onTap: _edit,
-        borderRadius: BorderRadius.circular(4),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
-          child: Text(text,
-              style: GoogleFonts.manrope(
-                  fontSize: 12,
-                  fontWeight: needsEye ? FontWeight.w600 : FontWeight.w400,
-                  color: color)),
-        ),
-      ),
+    var dates = '';
+    int? nights;
+    if (!provisional) {
+      final a = DateTime.tryParse(s['check_in_date'] as String);
+      final b = DateTime.tryParse(s['check_out_date'] as String);
+      dates = a == null || b == null
+          ? '${s['check_in_date']}–${s['check_out_date']}'
+          : dayRange(a, b, locale);
+      if (a != null && b != null) {
+        nights = DateTime.utc(b.year, b.month, b.day)
+            .difference(DateTime.utc(a.year, a.month, a.day))
+            .inDays;
+      }
+    }
+    return _Words(
+      provisional
+          ? l10n.r5DatesNotSet
+          : ended
+              ? l10n.r5StayEnded
+              : dates,
+      closes,
+      provisional: provisional,
+      ended: ended,
+      nights: nights,
     );
-    if (closes.isNotEmpty) {
-      line = Tooltip(
-          message: tip,
-          excludeFromSemantics: true,
-          waitDuration: const Duration(milliseconds: 500),
-          child: line);
-    }
-    // Sits after the property name in the header, so it brings its own " · ".
-    return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [Text('  ·  ', style: small), line]);
   }
+}
 
-  Widget _linkButton(String label, VoidCallback onTap) => TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
-            minimumSize: const Size(0, 24),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            textStyle:
-                GoogleFonts.manrope(fontWeight: FontWeight.w600, fontSize: 12)),
-        child: Text(label),
-      );
+/// The stay as a few quiet words after the home's name in the header:
+/// " · 10–12 Dec ✎". Amber "Dates not set", red "Stay ended". Tapping it edits;
+/// hovering says when the chat closes. It brings its own " · ".
+class GuestStayLine extends StatelessWidget {
+  final GuestStay stay;
+  const GuestStayLine(this.stay, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final l10n = AppLocalizations.of(context);
+    final quiet = GoogleFonts.manrope(fontSize: 12, color: p.textMuted);
+    final dot = Text(' · ', style: quiet);
+    return ListenableBuilder(
+      listenable: stay,
+      builder: (context, _) {
+        final s = stay.data;
+        if (s == null) {
+          if (stay.loading) return const SizedBox.shrink();
+          return Row(mainAxisSize: MainAxisSize.min, children: [
+            dot,
+            Flexible(
+              child: Text(l10n.r5StayUnavailable,
+                  style: quiet, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            TextButton(
+              onPressed: stay.load,
+              style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: const Size(0, 28),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle: GoogleFonts.manrope(
+                      fontWeight: FontWeight.w600, fontSize: 12)),
+              child: Text(l10n.r5Retry),
+            ),
+          ]);
+        }
+        final w = _Words.of(s, l10n);
+        final needsEye = w.provisional || w.ended;
+        final color = w.ended
+            ? p.skins.dangerInk
+            : w.provisional
+                ? p.skins.warningInk
+                : p.textMuted;
+        // container: its own button for screen readers, never merged into the
+        // header's names.
+        Widget line = Semantics(
+          button: true,
+          container: true,
+          child: InkWell(
+            onTap: () => stay.edit(context),
+            borderRadius: BorderRadius.circular(4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(w.dates,
+                    style: quiet.copyWith(
+                        fontWeight:
+                            needsEye ? FontWeight.w600 : FontWeight.w400,
+                        color: color)),
+                const SizedBox(width: 4),
+                Icon(Icons.edit_calendar_outlined, size: 14, color: color),
+              ]),
+            ),
+          ),
+        );
+        if (w.closes.isNotEmpty) {
+          line = Tooltip(
+              message: w.ended ? l10n.r5StayEndedTip(w.closes) : w.closes,
+              excludeFromSemantics: true,
+              waitDuration: const Duration(milliseconds: 500),
+              child: line);
+        }
+        return Row(mainAxisSize: MainAxisSize.min, children: [dot, line]);
+      },
+    );
+  }
+}
+
+/// The side panel's stay box: home, dates and nights, "Edit".
+class GuestStayBlock extends StatelessWidget {
+  final GuestStay stay;
+  final String home;
+  const GuestStayBlock(this.stay, {super.key, required this.home});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final l10n = AppLocalizations.of(context);
+    return ListenableBuilder(
+      listenable: stay,
+      builder: (context, _) {
+        final s = stay.data;
+        if (s == null && stay.loading) return const SizedBox.shrink();
+        final w = s == null ? null : _Words.of(s, l10n);
+        final line = w == null
+            ? l10n.r5StayUnavailable
+            : w.nights == null || w.ended
+                ? w.dates
+                : '${w.dates} · ${l10n.r5Nights(w.nights!)}';
+        return Container(
+          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: p.border),
+          ),
+          child: Row(children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(home,
+                      style: GoogleFonts.manrope(
+                          fontSize: 13.5, color: p.textPrimary),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 2),
+                  Text(line,
+                      style: GoogleFonts.manrope(
+                          fontSize: 12, color: p.textSecondary)),
+                ],
+              ),
+            ),
+            w == null
+                ? TextButton(onPressed: stay.load, child: Text(l10n.r5Retry))
+                : TextButton.icon(
+                    onPressed: () => stay.edit(context),
+                    icon: const Icon(Icons.edit_calendar_outlined, size: 16),
+                    label: Text(l10n.r5Edit,
+                        semanticsLabel: l10n.r5EditStay),
+                  ),
+          ]),
+        );
+      },
+    );
+  }
 }
 
 /// The small "Stay" editor dialog: check-in/out date + time fields, Cancel /
@@ -230,11 +319,12 @@ class _StayEditDialogState extends State<_StayEditDialog> {
   late String? _error = widget.initialError;
 
   Future<void> _save() async {
+    final l10n = AppLocalizations.of(context);
     final c = widget.controller;
     if (_saving || !c.complete) return;
     final tz = widget.timezone;
     if (tz == null) {
-      setState(() => _error = "Couldn't work out the time zone for this listing.");
+      setState(() => _error = l10n.r5NoTimezone);
       return;
     }
     setState(() {
@@ -247,7 +337,7 @@ class _StayEditDialogState extends State<_StayEditDialog> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.userMessage);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Something went wrong. Please try again.');
+      if (mounted) setState(() => _error = l10n.r5Wrong);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -256,10 +346,11 @@ class _StayEditDialogState extends State<_StayEditDialog> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final l10n = AppLocalizations.of(context);
     final c = widget.controller;
     return AlertDialog(
       backgroundColor: p.surface,
-      title: Text('Stay',
+      title: Text(l10n.r5Stay,
           style: GoogleFonts.manrope(
               fontWeight: FontWeight.w600, fontSize: 16, color: p.textPrimary)),
       content: ConstrainedBox(
@@ -280,12 +371,12 @@ class _StayEditDialogState extends State<_StayEditDialog> {
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
+          child: Text(l10n.dashCancel),
         ),
         ListenableBuilder(
           listenable: c,
           builder: (_, __) => Tooltip(
-            message: "Applies from the guest's next message.",
+            message: l10n.r5SaveDatesTip,
             waitDuration: const Duration(milliseconds: 500),
             child: FilledButton(
               onPressed: (_saving || !c.complete) ? null : _save,
@@ -295,7 +386,7 @@ class _StayEditDialogState extends State<_StayEditDialog> {
                       height: 14,
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: context.palette.textMuted))
-                  : const Text('Save dates'),
+                  : Text(l10n.r5SaveDates),
             ),
           ),
         ),

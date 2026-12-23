@@ -10,13 +10,13 @@ DEFAULT_LANG = "en"
 
 WELCOME = {
     "en": (
-        "Welcome to {property}. I'm Alfred, your invisible assistant for a "
+        "Welcome to {property}. I'm Sebastian, your invisible assistant for a "
         "flawless stay. Ask me anything — check-in, wifi, details about the "
         "home, or local tips — anytime, day or night. And if you ever need "
         "your host, I'll bring them in."
     ),
     "es": (
-        "Bienvenido a {property}. Soy Alfred, tu asistente invisible para una "
+        "Bienvenido a {property}. Soy Sebastián, tu asistente invisible para una "
         "estancia perfecta. Pregúntame lo que necesites —entrada, wifi, "
         "detalles sobre el alojamiento o recomendaciones locales— a cualquier "
         "hora. Y si necesitas a tu anfitrión, le aviso al instante."

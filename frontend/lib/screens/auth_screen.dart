@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
-import 'dashboard_screen.dart';
+import '../widgets/auth/auth_card.dart';
+import 'app_shell.dart';
 
 class AuthScreen extends StatefulWidget {
   /// True when the host just arrived from the "confirm your email" link. The
@@ -39,7 +41,8 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isLogin = true;
   bool _isLoading = false;
   bool _showPassword = false;
-  String? _fieldError;
+  // A key into the texts, not a String, so a visible error follows a language switch.
+  String Function(AppLocalizations)? _fieldError;
 
   /// Set once a sign-up succeeds but returns no session, i.e. the account needs
   /// email confirmation. The form is replaced by a "check your inbox" panel.
@@ -80,22 +83,20 @@ class _AuthScreenState extends State<AuthScreen> {
 
   /// Sign-up only. Returns (error message, the field to send them back to), or
   /// (null, null) when the input is good.
-  (String?, FocusNode?) _validateSignUp(String password, String confirm) {
+  (String Function(AppLocalizations)?, FocusNode?) _validateSignUp(
+      String password, String confirm) {
     if (password.length < _minPasswordLength) {
-      return ('Use at least $_minPasswordLength characters.', _passwordFocus);
+      return ((l) => l.authPasswordTooShort(_minPasswordLength), _passwordFocus);
     }
     // A host's account holds their guests' conversations, so make the password
     // do some work: an 8-char all-lowercase password is barely a password.
     if (!RegExp(r'[a-z]').hasMatch(password) ||
         !RegExp(r'[A-Z]').hasMatch(password) ||
         !RegExp(r'\d').hasMatch(password)) {
-      return (
-        'Use upper- and lower-case letters and at least one number.',
-        _passwordFocus,
-      );
+      return ((l) => l.authPasswordTooSimple, _passwordFocus);
     }
     if (password != confirm) {
-      return ("Passwords don't match.", _confirmFocus);
+      return ((l) => l.authPasswordMismatch, _confirmFocus);
     }
     return (null, null);
   }
@@ -106,7 +107,7 @@ class _AuthScreenState extends State<AuthScreen> {
     if (email.isEmpty || password.isEmpty) {
       // Was a silent no-op — tapping Sign In/Sign Up with a blank field did
       // nothing visible, reading as a broken button.
-      setState(() => _fieldError = 'Enter your email and password.');
+      setState(() => _fieldError = (l) => l.authMissingCredentials);
       return;
     }
 
@@ -128,17 +129,18 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       if (_isLogin) {
-        await Supabase.instance.client.auth.signInWithPassword(
-          email: email,
-          password: password,
-        );
+        await Supabase.instance.client.auth
+            .signInWithPassword(email: email, password: password)
+            .timeout(authTimeout);
       } else {
         final redirectTo = '${Uri.base.scheme}://${Uri.base.host}';
-        final res = await Supabase.instance.client.auth.signUp(
-          email: email,
-          password: password,
-          emailRedirectTo: redirectTo,
-        );
+        final res = await Supabase.instance.client.auth
+            .signUp(
+              email: email,
+              password: password,
+              emailRedirectTo: redirectTo,
+            )
+            .timeout(authTimeout);
         // With email confirmation on, sign-up returns a user but NO session.
         // Sending them to the dashboard anyway left them signed out but looking
         // signed in — no email, no stats, and nothing loadable. Show the
@@ -170,23 +172,11 @@ class _AuthScreenState extends State<AuthScreen> {
       if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
-              builder: (_) => widget.returnTo ?? const DashboardScreen()),
-        );
-      }
-    } on AuthException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message, style: context.onFillStyle), backgroundColor: context.palette.danger),
+              builder: (_) => widget.returnTo ?? const AppShell()),
         );
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Something went wrong. Please try again.', style: context.onFillStyle),
-              backgroundColor: context.palette.danger),
-        );
-      }
+      if (mounted) setState(() => _fieldError = (l) => authErrorText(l, e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -198,25 +188,21 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _resendConfirmation() async {
     final email = _awaitingConfirmationFor;
     if (email == null || _isResendingConfirmation) return;
-    setState(() => _isResendingConfirmation = true);
+    setState(() {
+      _isResendingConfirmation = true;
+      _fieldError = null;
+    });
     try {
-      await Supabase.instance.client.auth.resend(
-        type: OtpType.signup,
-        email: email,
-      );
+      await Supabase.instance.client.auth
+          .resend(type: OtpType.signup, email: email)
+          .timeout(authTimeout);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Confirmation email resent.')),
+          SnackBar(content: Text(AppLocalizations.of(context).authConfirmationResent)),
         );
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Could not resend. Please try again.', style: context.onFillStyle),
-              backgroundColor: context.palette.danger),
-        );
-      }
+      if (mounted) setState(() => _fieldError = (l) => l.authResendFailed);
     } finally {
       if (mounted) setState(() => _isResendingConfirmation = false);
     }
@@ -232,7 +218,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _sendPasswordReset() async {
     final email = _emailController.text.trim();
     if (email.isEmpty) {
-      setState(() => _fieldError = 'Enter your email address.');
+      setState(() => _fieldError = (l) => l.authMissingEmail);
       return;
     }
     setState(() {
@@ -241,802 +227,324 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       final redirectTo = '${Uri.base.scheme}://${Uri.base.host}/?flow=recovery';
-      await Supabase.instance.client.auth.resetPasswordForEmail(
-        email,
-        redirectTo: redirectTo,
-      );
+      await Supabase.instance.client.auth
+          .resetPasswordForEmail(email, redirectTo: redirectTo)
+          .timeout(authTimeout);
       if (mounted) setState(() => _resetSentTo = email);
-    } on AuthException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message, style: context.onFillStyle), backgroundColor: context.palette.danger),
-        );
-      }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Something went wrong. Please try again.', style: context.onFillStyle),
-              backgroundColor: context.palette.danger),
-        );
-      }
+      if (mounted) setState(() => _fieldError = (l) => authErrorText(l, e));
     } finally {
       if (mounted) setState(() => _isSendingReset = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.palette.background,
-      body: LayoutBuilder(builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 900;
-        if (isWide) return _buildWideLayout();
-        return _buildNarrowLayout();
-      }),
-    );
-  }
+  Widget build(BuildContext context) => AuthPage(child: _buildForm());
 
-  // ── Two-panel layout for desktop ─────────────────────────────────────────
-  Widget _buildWideLayout() {
-    return Row(
-      children: [
-        // Left: brand panel
-        Expanded(
-          flex: 5,
-          child: _buildBrandPanel(),
-        ),
-        // Right: form panel
-        Expanded(
-          flex: 4,
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 40),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 400),
-                child: _buildForm(),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  /// Changes which step the card shows; an old error does not follow.
+  void _go(VoidCallback change) => setState(() {
+        _fieldError = null;
+        change();
+      });
 
-  // ── Single-column layout for mobile ──────────────────────────────────────
-  Widget _buildNarrowLayout() {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 24),
-              _buildLogo(large: false),
-              const SizedBox(height: 32),
-              _buildForm(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  void _backToSignIn() => _go(() {
+        _awaitingConfirmationFor = null;
+        _alreadyRegisteredEmail = null;
+        _resetSentTo = null;
+        _showForgotPassword = false;
+        _isLogin = true;
+        _passwordController.clear();
+        _confirmController.clear();
+      });
 
-  // ── Brand panel (left side on desktop) ───────────────────────────────────
-  Widget _buildBrandPanel() {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: AppTheme.nightArt,
-          stops: [0.0, 0.55, 1.0],
-        ),
-      ),
-      child: Stack(
-        children: [
-          // Subtle pattern overlay
-          Positioned.fill(
-            child: CustomPaint(painter: _DotPatternPainter()),
-          ),
-          // Content
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 56, vertical: 64),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildLogo(large: true, light: true),
-                const Spacer(),
-                Text(
-                  'Give yourself\nthe gift of time.',
-                  style: GoogleFonts.marcellus(
-                    fontSize: AppTheme.responsiveFontSize(context, 42),
-                    color: Colors.white,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'Alfred answers every guest message,\n'
-                  '24/7 — while you live your life.',
-                  style: GoogleFonts.manrope(
-                    fontSize: 17,
-                    color: Colors.white.withValues(alpha: 0.82),
-                    height: 1.6,
-                  ),
-                ),
-                const SizedBox(height: 40),
-                _buildFeaturePill(
-                    Icons.smart_toy_outlined, 'AI that knows your property'),
-                const SizedBox(height: 14),
-                _buildFeaturePill(
-                    Icons.schedule_outlined, 'Replies at 3am so you don\'t'),
-                const SizedBox(height: 14),
-                _buildFeaturePill(
-                    Icons.sentiment_satisfied_alt_outlined,
-                    'Guests love it, hosts love it more'),
-                const Spacer(),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFeaturePill(IconData icon, String label) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, color: Colors.white, size: 18),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          label,
-          style: GoogleFonts.manrope(
-            fontSize: 14,
-            color: Colors.white.withValues(alpha: 0.9),
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildLogo({required bool large, bool light = false}) {
-    final color = light ? Colors.white : context.palette.primary;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: large ? 44 : 36,
-          height: large ? 44 : 36,
-          decoration: BoxDecoration(
-            color: light
-                ? Colors.white.withValues(alpha: 0.2)
-                : context.palette.primaryContainer,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            Icons.home_work_rounded,
-            color: color,
-            size: large ? 26 : 20,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          'Alfred',
-          style: GoogleFonts.marcellus(
-            fontSize: large ? 28 : 22,
-            fontWeight: FontWeight.w400,
-            color: color,
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ── "Confirm your email" step (sign-up returned no session) ───────────────
-  Widget _buildAwaitingConfirmation() {
+  /// A step with nothing to fill in: what happened, one button, one link.
+  Widget _buildStep(
+    AppLocalizations l10n, {
+    required IconData icon,
+    required String title,
+    required String body,
+    required String action,
+    required VoidCallback onAction,
+    required String link,
+    required VoidCallback? onLink,
+  }) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Icon(Icons.mark_email_unread_outlined,
-            size: 44, color: context.palette.primary),
-        const SizedBox(height: 20),
-        Text(
-          'Confirm your email',
-          style: GoogleFonts.marcellus(
-            fontSize: 26,
-            fontWeight: FontWeight.w400,
-            color: context.palette.textPrimary,
-          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Icon(icon, size: 40, color: context.palette.primary),
         ),
-        const SizedBox(height: 10),
-        Text(
-          'We sent a confirmation link to $_awaitingConfirmationFor.\n'
-          'Open it to activate your account, then sign in.',
-          style: GoogleFonts.manrope(
-            fontSize: 14,
-            height: 1.5,
-            color: context.palette.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 28),
-        SizedBox(
-          height: 48,
-          child: FilledButton(
-            onPressed: () => setState(() {
-              _awaitingConfirmationFor = null;
-              _isLogin = true;
-              _passwordController.clear();
-              _confirmController.clear();
-            }),
-            child: Text(
-              'Back to sign in',
-              style: GoogleFonts.manrope(
-                  fontSize: 15, fontWeight: FontWeight.w500),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Center(
-          child: TextButton(
-            onPressed: _isResendingConfirmation ? null : _resendConfirmation,
-            child: Text(
-              _isResendingConfirmation ? 'Resending…' : 'Resend email',
-              style: GoogleFonts.manrope(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: context.palette.primary,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ── Notice shown when sign-up hit an already-registered email ────────────
-  Widget _buildAlreadyRegistered() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Icon(Icons.info_outline, size: 44, color: context.palette.primary),
-        const SizedBox(height: 20),
-        Text(
-          'Email already registered',
-          style: GoogleFonts.marcellus(
-            fontSize: 26,
-            fontWeight: FontWeight.w400,
-            color: context.palette.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Your email is already registered. If you forgot your password, '
-          'you can reset it below.',
-          style: GoogleFonts.manrope(
-            fontSize: 14,
-            height: 1.5,
-            color: context.palette.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 28),
-        SizedBox(
-          height: 48,
-          child: FilledButton(
-            onPressed: () => setState(() {
-              _alreadyRegisteredEmail = null;
-              _showForgotPassword = true;
-            }),
-            child: Text(
-              'Reset password',
-              style: GoogleFonts.manrope(
-                  fontSize: 15, fontWeight: FontWeight.w500),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Center(
-          child: TextButton(
-            onPressed: () => setState(() {
-              _alreadyRegisteredEmail = null;
-              _isLogin = true;
-              _passwordController.clear();
-              _confirmController.clear();
-            }),
-            child: Text(
-              'Back to sign in',
-              style: GoogleFonts.manrope(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: context.palette.primary,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ── "Check your inbox" step after a password-reset email is sent ─────────
-  Widget _buildResetSent() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Icon(Icons.mark_email_unread_outlined,
-            size: 44, color: context.palette.primary),
-        const SizedBox(height: 20),
-        Text(
-          'Check your email',
-          style: GoogleFonts.marcellus(
-            fontSize: 26,
-            fontWeight: FontWeight.w400,
-            color: context.palette.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'We sent a password reset link to $_resetSentTo.\n'
-          'Open it to choose a new password.',
-          style: GoogleFonts.manrope(
-            fontSize: 14,
-            height: 1.5,
-            color: context.palette.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 28),
-        SizedBox(
-          height: 48,
-          child: FilledButton(
-            onPressed: () => setState(() {
-              _resetSentTo = null;
-              _showForgotPassword = false;
-            }),
-            child: Text(
-              'Back to sign in',
-              style: GoogleFonts.manrope(
-                  fontSize: 15, fontWeight: FontWeight.w500),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Center(
-          child: TextButton(
-            onPressed: _isSendingReset ? null : _sendPasswordReset,
-            child: Text(
-              _isSendingReset ? 'Resending…' : 'Resend email',
-              style: GoogleFonts.manrope(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: context.palette.primary,
-              ),
-            ),
-          ),
-        ),
+        const SizedBox(height: 16),
+        AuthHeading(title, body: body),
+        if (_fieldError != null) AuthError(_fieldError!(l10n)),
+        const SizedBox(height: 24),
+        AuthButton(label: action, onPressed: onAction),
+        const SizedBox(height: 8),
+        Center(child: AuthLink(label: link, onPressed: onLink)),
       ],
     );
   }
 
   // ── "Forgot password" mini-form ───────────────────────────────────────────
-  Widget _buildForgotPasswordForm() {
+  Widget _buildForgotPasswordForm(AppLocalizations l10n) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Reset your password',
-          style: GoogleFonts.marcellus(
-            fontSize: 26,
-            fontWeight: FontWeight.w400,
-            color: context.palette.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          "Enter your email and we'll send you a reset link",
-          style: GoogleFonts.manrope(
-            fontSize: 14,
-            color: context.palette.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 32),
+        AuthHeading(l10n.authResetTitle, body: l10n.authResetSubtitle),
+        const SizedBox(height: 24),
         TextField(
           controller: _emailController,
-          decoration: const InputDecoration(
-            labelText: 'Email address',
-            prefixIcon: Icon(Icons.email_outlined),
-          ),
+          decoration: InputDecoration(labelText: l10n.authEmailLabel),
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.done,
           autofocus: true,
           onSubmitted: (_) => _isSendingReset ? null : _sendPasswordReset(),
         ),
-        if (_fieldError != null) ...[
-          const SizedBox(height: 12),
-          Text(
-            _fieldError!,
-            style: GoogleFonts.manrope(
-                fontSize: 13, color: context.palette.danger),
-          ),
-        ],
+        if (_fieldError != null) AuthError(_fieldError!(l10n)),
         const SizedBox(height: 24),
-        SizedBox(
-          height: 48,
-          child: FilledButton(
-            onPressed: _isSendingReset ? null : _sendPasswordReset,
-            child: _isSendingReset
-                ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: context.palette.textMuted,
-                    ),
-                  )
-                : Text(
-                    'Send reset link',
-                    style: GoogleFonts.manrope(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-          ),
+        AuthButton(
+          label: l10n.authSendResetLink,
+          busy: _isSendingReset,
+          onPressed: _sendPasswordReset,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 8),
         Center(
-          child: TextButton(
+          child: AuthLink(
+            label: l10n.authBackToSignIn,
             onPressed: _isSendingReset
                 ? null
-                : () => setState(() {
-                      _showForgotPassword = false;
-                      _fieldError = null;
-                    }),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(
-              'Back to sign in',
-              style: GoogleFonts.manrope(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: context.palette.primary,
-              ),
-            ),
+                : () => _go(() => _showForgotPassword = false),
           ),
         ),
       ],
     );
   }
 
+  /// A line above the form saying why they are here.
+  Widget _notice(IconData icon, Color color, String text, {Widget? action}) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  text,
+                  style: GoogleFonts.manrope(
+                      fontSize: 13, color: context.palette.textPrimary),
+                ),
+              ),
+            ],
+          ),
+          if (action != null)
+            Align(alignment: Alignment.centerRight, child: action),
+        ],
+      ),
+    );
+  }
+
   // ── Login / Sign-up form ──────────────────────────────────────────────────
   Widget _buildForm() {
-    if (_awaitingConfirmationFor != null) return _buildAwaitingConfirmation();
-    if (_alreadyRegisteredEmail != null) return _buildAlreadyRegistered();
-    if (_resetSentTo != null) return _buildResetSent();
-    if (_showForgotPassword) return _buildForgotPasswordForm();
+    final l10n = AppLocalizations.of(context);
+    // "Confirm your email": sign-up returned no session.
+    if (_awaitingConfirmationFor != null) {
+      return _buildStep(
+        l10n,
+        icon: Icons.mark_email_unread_outlined,
+        title: l10n.authConfirmEmailTitle,
+        body: l10n.authConfirmationSent(_awaitingConfirmationFor!),
+        action: l10n.authBackToSignIn,
+        onAction: _backToSignIn,
+        link: _isResendingConfirmation
+            ? l10n.authResending
+            : l10n.authResendEmail,
+        onLink: _isResendingConfirmation ? null : _resendConfirmation,
+      );
+    }
+    // Sign-up hit an already-registered email.
+    if (_alreadyRegisteredEmail != null) {
+      return _buildStep(
+        l10n,
+        icon: Icons.info_outline,
+        title: l10n.authAlreadyRegisteredTitle,
+        body: l10n.authAlreadyRegisteredBody,
+        action: l10n.authResetPassword,
+        onAction: () => _go(() {
+          _alreadyRegisteredEmail = null;
+          _showForgotPassword = true;
+        }),
+        link: l10n.authBackToSignIn,
+        onLink: _backToSignIn,
+      );
+    }
+    // "Check your inbox" after a password-reset email is sent.
+    if (_resetSentTo != null) {
+      return _buildStep(
+        l10n,
+        icon: Icons.mark_email_unread_outlined,
+        title: l10n.authCheckEmailTitle,
+        body: l10n.authResetSent(_resetSentTo!),
+        action: l10n.authBackToSignIn,
+        onAction: () => _go(() {
+          _resetSentTo = null;
+          _showForgotPassword = false;
+        }),
+        link: _isSendingReset ? l10n.authResending : l10n.authResendEmail,
+        onLink: _isSendingReset ? null : _sendPasswordReset,
+      );
+    }
+    if (_showForgotPassword) return _buildForgotPasswordForm(l10n);
 
+    final p = context.palette;
     // Marks the fields as a login form for the browser's password manager
     // (Flutter web draws its own fields, so without this none is offered).
     // cancel on dispose: only a successful sign-in/sign-up saves (see _submit).
     return AutofillGroup(
       onDisposeAction: AutofillContextAction.cancel,
       child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.returnTo != null) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: context.palette.primary.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(10),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.returnTo != null)
+            _notice(Icons.lock_outline, p.primary,
+                l10n.authSignInToOpenConversation),
+          if (widget.justConfirmed)
+            _notice(Icons.check_circle_outline, p.primary,
+                l10n.authEmailConfirmed),
+          if (widget.recoveryLinkExpired)
+            _notice(
+              Icons.error_outline,
+              p.danger,
+              l10n.authResetLinkInvalid,
+              action: AuthLink(
+                label: l10n.authSendNewOne,
+                onPressed: () => _go(() => _showForgotPassword = true),
+              ),
             ),
-            child: Row(
-              children: [
-                Icon(Icons.lock_outline,
-                    size: 18, color: context.palette.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Sign in to open this conversation.',
-                    style: GoogleFonts.manrope(
-                        fontSize: 13, color: context.palette.textPrimary),
-                  ),
-                ),
-              ],
-            ),
+          AuthHeading(
+            _isLogin ? l10n.authWelcomeBack : l10n.authCreateAccount,
+            body: _isLogin ? l10n.authSignInSubtitle : l10n.authSignUpSubtitle,
           ),
-          const SizedBox(height: 20),
-        ],
-        if (widget.justConfirmed) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: context.palette.primary.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.check_circle_outline,
-                    size: 18, color: context.palette.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Email confirmed. Sign in to continue.',
-                    style: GoogleFonts.manrope(
-                        fontSize: 13, color: context.palette.textPrimary),
-                  ),
-                ),
-              ],
-            ),
+          const SizedBox(height: 24),
+          // Email
+          TextField(
+            controller: _emailController,
+            decoration: InputDecoration(labelText: l10n.authEmailLabel),
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            autofocus: true,
+            // On web only the first hint counts: "username" is what password
+            // managers pair with the password.
+            autofillHints: const [AutofillHints.username, AutofillHints.email],
           ),
-          const SizedBox(height: 20),
-        ],
-        if (widget.recoveryLinkExpired) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: context.palette.danger.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.error_outline,
-                    size: 18, color: context.palette.danger),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'That reset link is invalid or has expired.',
-                    style: GoogleFonts.manrope(
-                        fontSize: 13, color: context.palette.textPrimary),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => setState(() => _showForgotPassword = true),
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(
-                    'Send a new one',
-                    style: GoogleFonts.manrope(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: context.palette.primary),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-        ],
-        Text(
-          _isLogin ? 'Welcome back' : 'Create your account',
-          style: GoogleFonts.marcellus(
-            fontSize: 26,
-            fontWeight: FontWeight.w400,
-            color: context.palette.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          _isLogin
-              ? 'Sign in to manage your properties'
-              : 'Start giving yourself time back',
-          style: GoogleFonts.manrope(
-            fontSize: 14,
-            color: context.palette.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 32),
-        // Email
-        TextField(
-          controller: _emailController,
-          decoration: const InputDecoration(
-            labelText: 'Email address',
-            prefixIcon: Icon(Icons.email_outlined),
-          ),
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
-          autofocus: true,
-          // On web only the first hint counts: "username" is what password
-          // managers pair with the password.
-          autofillHints: const [AutofillHints.username, AutofillHints.email],
-        ),
-        const SizedBox(height: 16),
-        // Password
-        TextField(
-          controller: _passwordController,
-          focusNode: _passwordFocus,
-          autofillHints: [
-            _isLogin ? AutofillHints.password : AutofillHints.newPassword
-          ],
-          onChanged: (_) {
-            if (_fieldError != null) setState(() => _fieldError = null);
-          },
-          decoration: InputDecoration(
-            labelText: 'Password',
-            helperText: _isLogin
-                ? null
-                : 'At least 8 characters, with upper- and lower-case and a number',
-            prefixIcon: const Icon(Icons.lock_outline),
-            suffixIcon: Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: IconButton(
-                icon: Icon(
-                  _showPassword
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  size: 20,
-                  color: context.palette.textMuted,
-                ),
-                splashRadius: 22,
-                tooltip: _showPassword ? 'Hide password' : 'Show password',
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                padding: EdgeInsets.zero,
+          const SizedBox(height: 16),
+          // Password
+          TextField(
+            controller: _passwordController,
+            focusNode: _passwordFocus,
+            autofillHints: [
+              _isLogin ? AutofillHints.password : AutofillHints.newPassword
+            ],
+            onChanged: (_) {
+              if (_fieldError != null) setState(() => _fieldError = null);
+            },
+            decoration: InputDecoration(
+              labelText: l10n.authPasswordLabel,
+              helperText: _isLogin
+                  ? null
+                  : l10n.authPasswordHelper(_minPasswordLength),
+              helperMaxLines: 3,
+              suffixIcon: PasswordEye(
+                shown: _showPassword,
                 onPressed: () =>
                     setState(() => _showPassword = !_showPassword),
               ),
             ),
-          ),
-          obscureText: !_showPassword,
-          textInputAction:
-              _isLogin ? TextInputAction.done : TextInputAction.next,
-          onSubmitted: (_) => _isLoading ? null : _submit(),
-        ),
-        if (_isLogin) ...[
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: _isLoading
-                  ? null
-                  : () => setState(() {
-                        _showForgotPassword = true;
-                        _fieldError = null;
-                      }),
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: Text(
-                'Forgot password?',
-                style: GoogleFonts.manrope(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: context.palette.primary,
-                ),
-              ),
-            ),
-          ),
-        ],
-        // Confirm password — sign-up only. A typo here otherwise locks the host
-        // out of an account they can no longer guess the password to.
-        if (!_isLogin) ...[
-          const SizedBox(height: 16),
-          TextField(
-            controller: _confirmController,
-            focusNode: _confirmFocus,
-            autofillHints: const [AutofillHints.newPassword],
-            onChanged: (_) {
-              if (_fieldError != null) setState(() => _fieldError = null);
-            },
-            decoration: const InputDecoration(
-              labelText: 'Confirm password',
-              prefixIcon: Icon(Icons.lock_outline),
-            ),
             obscureText: !_showPassword,
-            textInputAction: TextInputAction.done,
+            textInputAction:
+                _isLogin ? TextInputAction.done : TextInputAction.next,
             onSubmitted: (_) => _isLoading ? null : _submit(),
           ),
-        ],
-        if (_fieldError != null) ...[
-          const SizedBox(height: 12),
-          Text(
-            _fieldError!,
-            style: GoogleFonts.manrope(
-                fontSize: 13, color: context.palette.danger),
-          ),
-        ],
-        const SizedBox(height: 24),
-        // Primary action
-        SizedBox(
-          height: 48,
-          child: FilledButton(
-            onPressed: _isLoading ? null : _submit,
-            child: _isLoading
-                ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: context.palette.textMuted,
-                    ),
-                  )
-                : Text(
-                    _isLogin ? 'Sign In' : 'Sign Up',
-                    style: GoogleFonts.manrope(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-          ),
-        ),
-        const SizedBox(height: 20),
-        // Toggle login/signup
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              _isLogin
-                  ? "Don't have an account?"
-                  : 'Already have an account?',
-              style: GoogleFonts.manrope(
-                  fontSize: 13, color: context.palette.textSecondary),
-            ),
-            TextButton(
-              onPressed: _isLoading
-                  ? null
-                  : () => setState(() {
-                        _isLogin = !_isLogin;
-                        _fieldError = null;
-                        _confirmController.clear();
-                      }),
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          if (_isLogin)
+            Align(
+              alignment: Alignment.centerRight,
+              child: AuthLink(
+                label: l10n.authForgotPassword,
+                onPressed: _isLoading
+                    ? null
+                    : () => _go(() => _showForgotPassword = true),
               ),
-              child: Text(
-                _isLogin ? 'Sign up' : 'Sign in',
-                style: GoogleFonts.manrope(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: context.palette.primary,
+            ),
+          // Confirm password — sign-up only. A typo here otherwise locks the
+          // host out of an account they can no longer guess the password to.
+          if (!_isLogin) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: _confirmController,
+              focusNode: _confirmFocus,
+              autofillHints: const [AutofillHints.newPassword],
+              onChanged: (_) {
+                if (_fieldError != null) setState(() => _fieldError = null);
+              },
+              decoration: InputDecoration(
+                labelText: l10n.authConfirmPasswordLabel,
+                suffixIcon: PasswordEye(
+                  shown: _showPassword,
+                  onPressed: () =>
+                      setState(() => _showPassword = !_showPassword),
                 ),
               ),
+              obscureText: !_showPassword,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _isLoading ? null : _submit(),
             ),
           ],
-        ),
-      ],
+          if (_fieldError != null) AuthError(_fieldError!(l10n)),
+          const SizedBox(height: 20),
+          // Primary action
+          AuthButton(
+            label: _isLogin ? l10n.authSignInButton : l10n.authSignUpButton,
+            busy: _isLoading,
+            onPressed: _submit,
+          ),
+          const SizedBox(height: 20),
+          Divider(height: 1, color: p.border),
+          const SizedBox(height: 8),
+          // Toggle login/signup
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                _isLogin ? l10n.authNoAccount : l10n.authHaveAccount,
+                style: GoogleFonts.manrope(
+                    fontSize: 13, color: p.textSecondary),
+              ),
+              AuthLink(
+                label: _isLogin ? l10n.authSignUpLink : l10n.authSignInLink,
+                onPressed: _isLoading
+                    ? null
+                    : () => _go(() {
+                          _isLogin = !_isLogin;
+                          _confirmController.clear();
+                        }),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
-}
-
-// ── Subtle dot-grid background for brand panel ────────────────────────────
-class _DotPatternPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.06)
-      ..style = PaintingStyle.fill;
-    const spacing = 28.0;
-    const radius = 1.5;
-    for (double x = 0; x < size.width; x += spacing) {
-      for (double y = 0; y < size.height; y += spacing) {
-        canvas.drawCircle(Offset(x, y), radius, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

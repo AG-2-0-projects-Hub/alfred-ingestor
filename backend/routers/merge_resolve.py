@@ -80,9 +80,11 @@ async def run_merge_and_save(
     """
     scraped = prop.get("scraped_markdown") or ""
     ingested = prop.get("ingested_markdown") or ""
+    told = await asyncio.to_thread(supabase_client.get_host_told, property_id)
 
     result = await gemini_merge_resolve.run_merger(
-        scraped, ingested, prop.get("name") or "", prop.get("curated_photos")
+        scraped, gemini_merge_resolve.with_host_told(ingested, told),
+        prop.get("name") or "", prop.get("curated_photos"),
     )
 
     # Training's suggested guest-facing name is its own column, not part of
@@ -97,6 +99,14 @@ async def run_merge_and_save(
             )
         except Exception as exc:
             log.warning("guest-facing name suggestion not saved for %s: %s", property_id, exc)
+
+    # Told while the merge was running: add it now, or this save would drop it.
+    late = (await asyncio.to_thread(supabase_client.get_host_told, property_id))[len(told):]
+    if late:
+        injected = await gemini_merge_resolve.run_knowledge_injection(
+            result, "\n".join(entry["text"] for entry in late)
+        )
+        result = injected.get("master_json") or result
 
     has_conflicts = result.get("_conflicts_summary", {}).get("_has_conflicts", False)
     new_status = "Conflict_Pending" if has_conflicts else "Merged"
@@ -165,6 +175,19 @@ async def merge_property(property_id: str, authorization: str | None = Header(de
         raise HTTPException(status_code=502, detail=str(exc))
 
 
+def _answers_as_told(master_json: dict, resolutions: list[Resolution]) -> list[str]:
+    """Each answer with the question it settles: a field path alone means little to the
+    next training, which may name that field differently."""
+    questions = {
+        str(item.get("id")): item.get("question")
+        for item in master_json.get("conflict_report") or [] if isinstance(item, dict)
+    }
+    return [
+        f'Asked "{questions.get(r.field) or r.field}" (about {r.field}), the host answered: {r.value}'
+        for r in resolutions if r.value.strip()
+    ]
+
+
 @router.post("/resolve/{property_id}")
 async def resolve_conflicts(
     property_id: str, req: ResolveRequest, authorization: str | None = Header(default=None)
@@ -216,6 +239,9 @@ async def resolve_conflicts(
 
     history_text = json.dumps(history_entry, ensure_ascii=False) if history_entry else ""
 
+    await asyncio.to_thread(
+        supabase_client.append_host_told, property_id, _answers_as_told(master_json, req.resolutions)
+    )
     await asyncio.to_thread(
         supabase_client.save_resolve_result,
         property_id, updated_master, history_text, history_entry,

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
+import '../utils/hold_text.dart';
 
 /// In-app beta feedback "chatbox". A host taps the feedback icon, picks an
 /// optional type, types anything, and it lands in the `feedback` table (with
@@ -29,19 +31,13 @@ class FeedbackDialog extends StatefulWidget {
   State<FeedbackDialog> createState() => _FeedbackDialogState();
 }
 
-class _FeedbackType {
-  final String value;
-  final String emoji;
-  final String label;
-  const _FeedbackType(this.value, this.emoji, this.label);
-}
-
-const _types = <_FeedbackType>[
-  _FeedbackType('bug', '🐛', 'Bug'),
-  _FeedbackType('idea', '💡', 'Idea'),
-  _FeedbackType('confusing', '😕', 'Confusing'),
-  _FeedbackType('other', '💬', 'Other'),
-];
+/// The stored value, its emoji and its name.
+List<(String, String, String)> _types(AppLocalizations l10n) => [
+      ('bug', '🐛', l10n.feedbackBug),
+      ('idea', '💡', l10n.feedbackIdea),
+      ('confusing', '😕', l10n.feedbackConfusing),
+      ('other', '💬', l10n.feedbackOther),
+    ];
 
 class _FeedbackDialogState extends State<FeedbackDialog> {
   final _messageController = TextEditingController();
@@ -68,11 +64,12 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
         'host_email': email,
       });
       if (mounted) setState(() => _sent = true);
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text("Couldn't send feedback: $e", style: context.onFillStyle),
+            content: Text(AppLocalizations.of(context).feedbackFailed,
+                style: context.onFillStyle),
             backgroundColor: context.palette.danger,
           ),
         );
@@ -85,19 +82,20 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final l10n = AppLocalizations.of(context);
     final isMobile = MediaQuery.of(context).size.width < 600;
 
     if (_sent) {
       return AlertDialog(
-        title: const Text('Thanks — got it ✨'),
+        title: Text(l10n.feedbackThanks),
         content: Text(
-          "Your feedback is in. I'll review it and we'll sort out a fix together.",
+          l10n.feedbackThanksBody,
           style: GoogleFonts.manrope(fontSize: 14, color: palette.textSecondary),
         ),
         actions: [
           FilledButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Done'),
+            child: Text(l10n.r8WtDone),
           ),
         ],
       );
@@ -107,7 +105,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
       insetPadding: isMobile
           ? const EdgeInsets.symmetric(horizontal: 12, vertical: 24)
           : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-      title: const Text('Send feedback'),
+      title: Text(l10n.feedbackTitle),
       content: SizedBox(
         width: isMobile ? double.maxFinite : 380,
         child: Column(
@@ -115,7 +113,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Spotted a bug or have an idea? Tell me anything — it goes straight to the team.',
+              l10n.feedbackIntro,
               style:
                   GoogleFonts.manrope(fontSize: 13, color: palette.textSecondary),
             ),
@@ -123,13 +121,14 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: _types.map((t) {
-                final selected = t.value == _type;
+              children: _types(l10n).map((t) {
+                final (value, emoji, label) = t;
+                final selected = value == _type;
                 return ChoiceChip(
-                  label: Text('${t.emoji}  ${t.label}'),
+                  label: Text('$emoji  $label'),
                   selected: selected,
                   onSelected:
-                      _loading ? null : (_) => setState(() => _type = t.value),
+                      _loading ? null : (_) => setState(() => _type = value),
                 );
               }).toList(),
             ),
@@ -139,11 +138,11 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
               autofocus: true,
               minLines: 3,
               maxLines: 6,
-              enabled: !_loading,
+              inputFormatters: [if (_loading) holdText],
               textInputAction: TextInputAction.newline,
-              decoration: const InputDecoration(
-                hintText: 'What happened, or what would make this better?',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                hintText: l10n.feedbackHint,
+                border: const OutlineInputBorder(),
               ),
               onChanged: (_) => setState(() {}),
             ),
@@ -153,7 +152,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
       actions: [
         TextButton(
           onPressed: _loading ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.r8Cancel),
         ),
         FilledButton(
           onPressed: (_loading || _messageController.text.trim().isEmpty)
@@ -166,7 +165,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
                   child: CircularProgressIndicator(
                       strokeWidth: 2.5, color: context.palette.textMuted),
                 )
-              : const Text('Send'),
+              : Text(l10n.feedbackSend),
         ),
       ],
     );

@@ -9,9 +9,8 @@ Vertex rejects that API outright; see gemini_client.py's module docstring):
   Audio (webm/mp3/...) → inline bytes → Prompt C
   DOCX/DOC             → python-docx native extraction → Prompt A (text)
   XLSX/CSV             → pandas native extraction → Prompt D (text)
-  Anything else        → decoded as UTF-8 plain text → Prompt A (text) --
-                         undocumented before 2026-09-28's ingestion audit;
-                         documented here now, not changed in behavior.
+  TXT/MD/JSON          → plain text → Prompt A (text)
+  Anything else        → UnsupportedFile, never sent to the model
 """
 
 import io
@@ -50,6 +49,15 @@ _IMAGE_EXTS = {"jpg", "jpeg", "png", "webp", "heic", "gif"}
 _AUDIO_EXTS = {"webm", "mp3", "wav", "ogg", "m4a", "aac"}
 _DOCX_EXTS = {"doc", "docx"}
 _SHEET_EXTS = {"xlsx", "xls", "csv"}
+# Together the same list as `_supportedExtensions` in frontend drop_zone.dart.
+_TEXT_EXTS = {"txt", "md", "json"}
+
+
+class UnsupportedFile(Exception):
+    """Not a file we read. Trying again cannot help."""
+
+    def __str__(self) -> str:
+        return "unsupported_file"  # the app looks for it and says it in the host's language
 
 
 def _ext(filename: str) -> str:
@@ -61,6 +69,8 @@ async def process_file(filename: str, data: bytes) -> str:
     ext = _ext(filename)
 
     if ext == "pdf":
+        if b"%PDF" not in data[:1024]:  # a renamed file
+            raise UnsupportedFile()
         return await _process_document(filename, data, "pdf")
 
     if ext in _IMAGE_EXTS:
@@ -75,8 +85,12 @@ async def process_file(filename: str, data: bytes) -> str:
     if ext in _SHEET_EXTS:
         return await _process_sheet(filename, data, ext)
 
-    # Fallback: treat as plain text → Prompt A
-    text = data.decode("utf-8", errors="replace")
+    # A program renamed to .txt is full of zero bytes; text never is (UTF-16
+    # exports from Windows are, and start with their own mark).
+    utf16 = data[:2] in (b"\xff\xfe", b"\xfe\xff")
+    if ext not in _TEXT_EXTS or (b"\0" in data and not utf16):
+        raise UnsupportedFile()
+    text = data.decode("utf-16" if utf16 else "utf-8", errors="replace")
     return await gemini_client.process_with_prompt_a_text(text)
 
 

@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import { hydratePage, loginAs, saveScreenshot, semantics, VP, AUTH } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, saveScreenshot, semantics, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // A10 — auth-autofill-01
@@ -37,9 +37,9 @@ export async function runA10(): Promise<ScenarioResult> {
 
   try {
     await hydratePage(page);
-    const x = VP.width * AUTH.x;
-    // Focusing a field is what makes Flutter web create the DOM inputs.
-    await page.mouse.click(x, VP.height * AUTH.emailY);
+    // Focusing a field is what makes Flutter web create the DOM inputs; the email field
+    // takes the focus by itself.
+    await page.waitForFunction(() => document.activeElement?.tagName === 'INPUT', null, { timeout: 15_000 });
     await page.waitForTimeout(600);
     let f = await domFields(page);
     const desc = (fs: Field[]) => fs.map((i) => `${i.autocomplete || '-'}/${i.type}${i.inForm ? '/form' : ''}`).join(', ');
@@ -53,14 +53,15 @@ export async function runA10(): Promise<ScenarioResult> {
     await page.getByRole('button', { name: 'Sign up' }).click({ timeout: 5_000 });
     await page.waitForTimeout(1_200);
     check('the sign-up form opened', (await page.getByText('Create your account').count()) > 0);
-    await page.mouse.click(x, VP.height * AUTH.emailY);
+    await page.getByRole('textbox', { name: 'Password', exact: true }).click({ timeout: 5_000 });
     await page.waitForTimeout(600);
     f = await domFields(page);
     check('sign up: password inputs marked "new-password"', f.some((i) => i.autocomplete === 'new-password' && i.inForm), desc(f));
     await page.getByRole('button', { name: 'Sign in' }).click({ timeout: 5_000 });
     await page.waitForTimeout(1_200);
 
-    // A real sign-in still works with the group in place.
+    // A real sign-in still works with the group in place (from a fresh page, field focused).
+    await hydratePage(page);
     await loginAs(page);
     const stillOnLogin = await page.getByText('Welcome back').count().catch(() => 0);
     check('signing in still reaches the dashboard', stillOnLogin === 0);

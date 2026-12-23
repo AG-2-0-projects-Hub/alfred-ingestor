@@ -1,0 +1,2343 @@
+{
+  "@@locale": "en",
+  "languageName": "English",
+  "@languageName": {
+    "description": "This language's own name, shown in the language menus"
+  },
+  "languageLabel": "Language",
+  "@languageLabel": {
+    "description": "Sign-in screen: tooltip / screen-reader name of the language button"
+  },
+  "languageSectionTitle": "App language",
+  "@languageSectionTitle": {
+    "description": "Profile dialog: heading of the language section"
+  },
+  "languageAlertsNote": "Alerts use this language too.",
+  "@languageAlertsNote": {
+    "description": "Profile dialog: note under the language choice"
+  },
+  "butlerName": "Sebastian",
+  "@butlerName": {
+    "description": "The assistant's name, on its own (guest chat header)"
+  },
+  "authWelcomeBack": "Welcome back",
+  "@authWelcomeBack": {
+    "description": "Sign-in form title"
+  },
+  "authCreateAccount": "Create your account",
+  "@authCreateAccount": {
+    "description": "Sign-up form title"
+  },
+  "authSignInSubtitle": "Sign in to manage your properties",
+  "@authSignInSubtitle": {
+    "description": "Sign-in form subtitle"
+  },
+  "authSignUpSubtitle": "Start giving yourself time back",
+  "@authSignUpSubtitle": {
+    "description": "Sign-up form subtitle"
+  },
+  "authEmailLabel": "Email address",
+  "@authEmailLabel": {
+    "description": "Email field label"
+  },
+  "authPasswordLabel": "Password",
+  "@authPasswordLabel": {
+    "description": "Password field label"
+  },
+  "authConfirmPasswordLabel": "Confirm password",
+  "@authConfirmPasswordLabel": {
+    "description": "Sign-up: repeat password field"
+  },
+  "authPasswordHelper": "At least {min} characters, with upper- and lower-case and a number",
+  "@authPasswordHelper": {
+    "description": "Sign-up: hint under the password field",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "authShowPassword": "Show password",
+  "@authShowPassword": {
+    "description": "Eye button tooltip"
+  },
+  "authHidePassword": "Hide password",
+  "@authHidePassword": {
+    "description": "Eye button tooltip"
+  },
+  "authForgotPassword": "Forgot password?",
+  "@authForgotPassword": {
+    "description": "Link under the password field"
+  },
+  "authSignInButton": "Sign In",
+  "@authSignInButton": {
+    "description": "Main button, sign-in"
+  },
+  "authSignUpButton": "Sign Up",
+  "@authSignUpButton": {
+    "description": "Main button, sign-up"
+  },
+  "authNoAccount": "Don't have an account?",
+  "@authNoAccount": {
+    "description": "Below the sign-in button"
+  },
+  "authSignUpLink": "Sign up",
+  "@authSignUpLink": {
+    "description": "Link to the sign-up form"
+  },
+  "authHaveAccount": "Already have an account?",
+  "@authHaveAccount": {
+    "description": "Below the sign-up button"
+  },
+  "authSignInLink": "Sign in",
+  "@authSignInLink": {
+    "description": "Link to the sign-in form"
+  },
+  "authSignInToOpenConversation": "Sign in to open this conversation.",
+  "@authSignInToOpenConversation": {
+    "description": "Banner after tapping an alert link while signed out"
+  },
+  "authEmailConfirmed": "Email confirmed. Sign in to continue.",
+  "@authEmailConfirmed": {
+    "description": "Banner after the confirmation link"
+  },
+  "authResetLinkInvalid": "That reset link is invalid or has expired.",
+  "@authResetLinkInvalid": {
+    "description": "Banner for a dead password-reset link"
+  },
+  "authSendNewOne": "Send a new one",
+  "@authSendNewOne": {
+    "description": "Button on that banner"
+  },
+  "authConfirmEmailTitle": "Confirm your email",
+  "@authConfirmEmailTitle": {
+    "description": "After sign-up: title"
+  },
+  "authConfirmationSent": "We sent a confirmation link to {email}.\nOpen it to activate your account, then sign in.",
+  "@authConfirmationSent": {
+    "description": "After sign-up: body",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "authBackToSignIn": "Back to sign in",
+  "@authBackToSignIn": {
+    "description": "Button/link back to the form"
+  },
+  "authResendEmail": "Resend email",
+  "@authResendEmail": {
+    "description": "Resend link"
+  },
+  "authResending": "Resending…",
+  "@authResending": {
+    "description": "Resend link while sending"
+  },
+  "authAlreadyRegisteredTitle": "Email already registered",
+  "@authAlreadyRegisteredTitle": {
+    "description": "Sign-up with a known email: title"
+  },
+  "authAlreadyRegisteredBody": "Your email is already registered. If you forgot your password, you can reset it below.",
+  "@authAlreadyRegisteredBody": {
+    "description": "Sign-up with a known email: body"
+  },
+  "authResetPassword": "Reset password",
+  "@authResetPassword": {
+    "description": "Button on that screen"
+  },
+  "authCheckEmailTitle": "Check your email",
+  "@authCheckEmailTitle": {
+    "description": "After asking for a reset link: title"
+  },
+  "authResetSent": "We sent a password reset link to {email}.\nOpen it to choose a new password.",
+  "@authResetSent": {
+    "description": "After asking for a reset link: body",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "authResetTitle": "Reset your password",
+  "@authResetTitle": {
+    "description": "Forgot-password form title"
+  },
+  "authResetSubtitle": "Enter your email and we'll send you a reset link",
+  "@authResetSubtitle": {
+    "description": "Forgot-password form subtitle"
+  },
+  "authSendResetLink": "Send reset link",
+  "@authSendResetLink": {
+    "description": "Forgot-password button"
+  },
+  "authPasswordTooShort": "Use at least {min} characters.",
+  "@authPasswordTooShort": {
+    "description": "Sign-up error",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "authPasswordTooSimple": "Use upper- and lower-case letters and at least one number.",
+  "@authPasswordTooSimple": {
+    "description": "Sign-up error"
+  },
+  "authPasswordMismatch": "Passwords don't match.",
+  "@authPasswordMismatch": {
+    "description": "Sign-up error"
+  },
+  "authMissingCredentials": "Enter your email and password.",
+  "@authMissingCredentials": {
+    "description": "Sign-in error: empty field"
+  },
+  "authMissingEmail": "Enter your email address.",
+  "@authMissingEmail": {
+    "description": "Forgot-password error: empty field"
+  },
+  "authGenericError": "Something went wrong. Please try again.",
+  "@authGenericError": {
+    "description": "Red message bar"
+  },
+  "authConfirmationResent": "Confirmation email resent.",
+  "@authConfirmationResent": {
+    "description": "Message bar"
+  },
+  "authResendFailed": "Could not resend. Please try again.",
+  "@authResendFailed": {
+    "description": "Red message bar"
+  },
+  "authErrorInvalidCredentials": "Invalid login credentials",
+  "@authErrorInvalidCredentials": {
+    "description": "Server error: wrong email or password"
+  },
+  "authErrorEmailNotConfirmed": "Email not confirmed",
+  "@authErrorEmailNotConfirmed": {
+    "description": "Server error"
+  },
+  "authErrorWeakPassword": "That password is too weak. Use a longer one.",
+  "@authErrorWeakPassword": {
+    "description": "Server error"
+  },
+  "authErrorInvalidEmail": "That email address is not valid.",
+  "@authErrorInvalidEmail": {
+    "description": "Server error"
+  },
+  "authErrorTooManyAttempts": "Too many attempts. Wait a moment and try again.",
+  "@authErrorTooManyAttempts": {
+    "description": "Server error: rate limit"
+  },
+  "timeJustNow": "Just now",
+  "@timeJustNow": {
+    "description": "Under a chat message: under 45 seconds old"
+  },
+  "timeSecondsAgo": "{n}s ago",
+  "@timeSecondsAgo": {
+    "description": "Under a chat message",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeMinutesAgo": "{n}m ago",
+  "@timeMinutesAgo": {
+    "description": "Under a chat message",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeHoursAgo": "{n}h ago",
+  "@timeHoursAgo": {
+    "description": "Under a chat message",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeYesterday": "Yesterday",
+  "@timeYesterday": {
+    "description": "Under a chat message"
+  },
+  "timeDaysAgo": "{n}d ago",
+  "@timeDaysAgo": {
+    "description": "Under a chat message",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pushHowToUse": "How to use",
+  "@pushHowToUse": {
+    "description": "Profile: button opening the device-alerts help panel"
+  },
+  "pushHelpTitle": "How alerts on this device work",
+  "@pushHelpTitle": {
+    "description": "Profile: title of the device-alerts help panel"
+  },
+  "pushHelp1a": "Turn it on, then tap ",
+  "@pushHelp1a": {
+    "description": "Help line 1, plain part before the bold word"
+  },
+  "pushHelp1b": "Allow",
+  "@pushHelp1b": {
+    "description": "Help line 1, bold word (the browser's Allow button)"
+  },
+  "pushHelp1c": " when your browser asks. A test alert arrives right away.",
+  "@pushHelp1c": {
+    "description": "Help line 1, plain part after the bold word"
+  },
+  "pushHelp2": "Do this once on each device you want alerts on.",
+  "@pushHelp2": {
+    "description": "Help line 2"
+  },
+  "pushHelp3": "Alerts arrive even when the app is closed. On a computer, keep your browser running. They show the guest, the property and the reason, never the guest's message.",
+  "@pushHelp3": {
+    "description": "Help line 3"
+  },
+  "pushHelp4": "Tap an alert to open that guest's chat.",
+  "@pushHelp4": {
+    "description": "Help line 4"
+  },
+  "pushOffHint": "Arrives even when the app is closed. On a computer, keep your browser running.",
+  "@pushOffHint": {
+    "description": "Under the switch while it is off"
+  },
+  "pushOn": "On for this device.",
+  "@pushOn": {
+    "description": "Note: device alerts are on"
+  },
+  "pushOnTestSent": "On for this device. A test alert was just sent.",
+  "@pushOnTestSent": {
+    "description": "Note: on, test alert sent"
+  },
+  "pushOnTestFailed": "On for this device. Couldn't send the test alert. Check your connection and try again.",
+  "@pushOnTestFailed": {
+    "description": "Note: on, test alert not sent"
+  },
+  "pushAsking": "Your browser is asking for permission. Tap Allow.",
+  "@pushAsking": {
+    "description": "Note while the browser permission prompt is open"
+  },
+  "pushBlocked": "Notifications are blocked for this site. In your browser, open the site settings (icon left of the address), then Notifications, Allow. Then try again.",
+  "@pushBlocked": {
+    "description": "Note: notification permission denied"
+  },
+  "pushUnsupported": "This browser can't show alerts with the app closed. On iPhone: open the app in Safari, tap Share, then Add to Home Screen, and turn this on from there.",
+  "@pushUnsupported": {
+    "description": "Note: browser without web push"
+  },
+  "pushFailed": "Couldn't turn on alerts on this device. Check your connection and try again.",
+  "@pushFailed": {
+    "description": "Note: network, server or test-alert failure"
+  },
+  "pushBrowserBlocked": "This browser couldn't turn on alerts. Try again, or use another browser, such as Chrome or Edge.",
+  "@pushBrowserBlocked": {
+    "description": "Note: the browser rejected the push sign-up (not Brave)"
+  },
+  "pushBraveTitle": "Brave is blocking alerts on this device. To fix it:",
+  "@pushBraveTitle": {
+    "description": "Brave note: heading"
+  },
+  "pushBraveStep1": "Open brave://settings/privacy",
+  "@pushBraveStep1": {
+    "description": "Brave note step 1 (keep the address as is)"
+  },
+  "pushBraveStep2": "Turn on \"Use Google services for push messaging\"",
+  "@pushBraveStep2": {
+    "description": "Brave note step 2 (the quoted text is Brave's own setting label)"
+  },
+  "pushBraveStep3": "Fully close and reopen Brave, then try again.",
+  "@pushBraveStep3": {
+    "description": "Brave note step 3"
+  },
+  "pushCopyAddress": "Copy address",
+  "@pushCopyAddress": {
+    "description": "Brave note: button copying brave://settings/privacy"
+  },
+  "pushCopied": "Copied",
+  "@pushCopied": {
+    "description": "Brave note: the copy button after it was tapped"
+  },
+  "pushTestButton": "Send a test alert",
+  "@pushTestButton": {
+    "description": "Button sending a test alert to this device"
+  },
+  "pushTestSending": "Sending…",
+  "@pushTestSending": {
+    "description": "Test button while the alert is being sent"
+  },
+  "shellNavHome": "Home",
+  "@shellNavHome": {
+    "description": "App shell: Home tab label"
+  },
+  "shellNavChats": "Chats",
+  "@shellNavChats": {
+    "description": "App shell: Chats tab label"
+  },
+  "shellNavProperties": "Properties",
+  "@shellNavProperties": {
+    "description": "App shell: Properties tab label"
+  },
+  "shellNavProfile": "Profile",
+  "@shellNavProfile": {
+    "description": "App shell: Profile tab label"
+  },
+  "shellNewLink": "+ New link",
+  "@shellNewLink": {
+    "description": "App shell: gold button that creates a guest link"
+  },
+  "shellReply": "Reply",
+  "@shellReply": {
+    "description": "App shell: gold centre button when a guest needs the host"
+  },
+  "shellNavLabel": "Main navigation",
+  "@shellNavLabel": {
+    "description": "App shell: accessibility label of the tab bar"
+  },
+  "shellChatsBadge": "{count, plural, =1{1 chat needs you} other{{count} chats need you}}",
+  "@shellChatsBadge": {
+    "description": "Accessibility label of the number on the Chats tab",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellNoHome": "Add a home first",
+  "@shellNoHome": {
+    "description": "Reason shown next to the disabled New link button when the host has no homes"
+  },
+  "shellNoReadyHome": "No home is ready yet",
+  "@shellNoReadyHome": {
+    "description": "Reason shown next to the disabled New link button when no home is trained yet"
+  },
+  "shellReasonConflict": "Resolve conflicts first",
+  "@shellReasonConflict": {
+    "description": "Why a home cannot get a guest link yet"
+  },
+  "shellReasonError": "Training failed",
+  "@shellReasonError": {
+    "description": "Why a home cannot get a guest link yet"
+  },
+  "shellReasonStopped": "Training stopped",
+  "@shellReasonStopped": {
+    "description": "Why a home cannot get a guest link yet"
+  },
+  "shellReasonTraining": "Still training",
+  "@shellReasonTraining": {
+    "description": "Why a home cannot get a guest link yet"
+  },
+  "shellReplyTitle": "These chats need you",
+  "@shellReplyTitle": {
+    "description": "Title of the list that opens from the Reply button when several chats need the host"
+  },
+  "chatsEmpty": "No active chats right now.",
+  "@chatsEmpty": {
+    "description": "Chats tab: empty state"
+  },
+  "profileEmailLabel": "Signed in as",
+  "@profileEmailLabel": {
+    "description": "Profile tab: label above the host email"
+  },
+  "profileRowEdit": "Edit profile",
+  "@profileRowEdit": {
+    "description": "Profile tab: row that opens the profile dialog"
+  },
+  "profileRowSettings": "Settings",
+  "@profileRowSettings": {
+    "description": "Profile tab: row that opens the settings dialog"
+  },
+  "profileRowGuide": "Host setup guide",
+  "@profileRowGuide": {
+    "description": "Profile tab: row that opens the host setup guide"
+  },
+  "profileRowFeedback": "Send feedback",
+  "@profileRowFeedback": {
+    "description": "Profile tab: row that opens the feedback dialog"
+  },
+  "profileRowLogout": "Logout",
+  "@profileRowLogout": {
+    "description": "Profile tab: sign-out row"
+  },
+  "profileNotifBlocked": "Notifications blocked: enable them in your browser settings",
+  "@profileNotifBlocked": {
+    "description": "Profile tab: notice shown when the browser blocks notifications"
+  },
+  "profileNotifDismiss": "Dismiss",
+  "@profileNotifDismiss": {
+    "description": "Profile tab: button hiding the blocked-notifications notice"
+  },
+  "dashLoadError": "We couldn't load your properties. Check your connection.",
+  "@dashLoadError": {
+    "description": "Home: shown when the first load fails"
+  },
+  "dashTryAgain": "Try again",
+  "@dashTryAgain": {
+    "description": "Home: retry button after a failed load"
+  },
+  "dashAddFirst": "Add Your First Property",
+  "@dashAddFirst": {
+    "description": "Home: empty state button"
+  },
+  "dashRefreshFailed": "We couldn't refresh your properties. Check your connection.",
+  "@dashRefreshFailed": {
+    "description": "Snackbar when a background refresh fails"
+  },
+  "scrapeCaveatGaveUp": "Sebastian couldn't fully read your Airbnb listing after a couple of tries — the link may be outdated or private. Check it from the property's Overview tab.",
+  "@scrapeCaveatGaveUp": {
+    "description": "Training-finished popup caveat"
+  },
+  "scrapeCaveatRetry": "Sebastian couldn't fully read your Airbnb listing this time. We'll try again automatically shortly.",
+  "@scrapeCaveatRetry": {
+    "description": "Training-finished popup caveat"
+  },
+  "dashDeleteTitle": "Stop and delete this property?",
+  "@dashDeleteTitle": {
+    "description": "Dialog: cancel training of a processing property"
+  },
+  "dashDeleteBody": "This cancels training on \"{name}\" right now and permanently deletes it — including anything already uploaded. You'll need to add it again from scratch. This can't be undone.",
+  "@dashDeleteBody": {
+    "description": "Dialog body",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dashCancel": "Cancel",
+  "@dashCancel": {
+    "description": "Generic cancel button"
+  },
+  "dashDeleteForever": "Delete Forever",
+  "@dashDeleteForever": {
+    "description": "Dialog confirm button"
+  },
+  "dashDeleteFailed": "Delete failed: {msg}",
+  "@dashDeleteFailed": {
+    "description": "Snackbar after a failed delete",
+    "placeholders": {
+      "msg": {
+        "type": "String"
+      }
+    }
+  },
+  "dashThisProperty": "this property",
+  "@dashThisProperty": {
+    "description": "Fallback name of a property without a name"
+  },
+  "dashProperty": "Property",
+  "@dashProperty": {
+    "description": "Fallback title of a property without a name"
+  },
+  "dashReservations": "Reservations",
+  "@dashReservations": {
+    "description": "Reservations dialog title"
+  },
+  "dashClose": "Close",
+  "@dashClose": {
+    "description": "Generic close button"
+  },
+  "homeGreetMorning": "Good morning",
+  "@homeGreetMorning": {
+    "description": "Home greeting before noon; the host's first name follows"
+  },
+  "homeGreetAfternoon": "Good afternoon",
+  "@homeGreetAfternoon": {
+    "description": "Home greeting from noon to 7 pm"
+  },
+  "homeGreetNight": "Good evening",
+  "@homeGreetNight": {
+    "description": "Home greeting from 7 pm to 5 am"
+  },
+  "homeSumUrgent": "{count} urgent",
+  "@homeSumUrgent": {
+    "description": "Home summary line: emergencies",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeSumNeeds": "{count, plural, =1{1 needs you} other{{count} need you}}",
+  "@homeSumNeeds": {
+    "description": "Home summary line: chats waiting for the host",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeSumStays": "{count, plural, =1{1 home with guests} other{{count} homes with guests}}",
+  "@homeSumStays": {
+    "description": "Home summary line: homes with a running stay",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeSumCalm": "All quiet.",
+  "@homeSumCalm": {
+    "description": "Home summary line when nothing is going on"
+  },
+  "homeMonthValue": "{count, plural, =1{This month Sebastian answered 1 message and saved you {hours} h} other{This month Sebastian answered {count} messages and saved you {hours} h}}",
+  "@homeMonthValue": {
+    "description": "Home: what Sebastian did this month",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAttention": "Attention",
+  "@homeAttention": {
+    "description": "Home: heading over the chats that need the host"
+  },
+  "homeYourHomes": "Your properties",
+  "@homeYourHomes": {
+    "description": "Home: heading over the home cards"
+  },
+  "homeAddProperty": "Add property",
+  "@homeAddProperty": {
+    "description": "Home: tile that adds a home"
+  },
+  "homeAddPropertyPlus": "+ Add property",
+  "@homeAddPropertyPlus": {
+    "description": "Home: link that adds a home (phone)"
+  },
+  "homeAddPropertyHint": "Connect your Airbnb listing",
+  "@homeAddPropertyHint": {
+    "description": "Home: add tile, second line"
+  },
+  "homeTagUrgent": "Urgent",
+  "@homeTagUrgent": {
+    "description": "State tag: emergency"
+  },
+  "homeTagNeeds": "Needs you",
+  "@homeTagNeeds": {
+    "description": "State tag: the chat needs the host"
+  },
+  "homeTagAutopilot": "Automatic",
+  "@homeTagAutopilot": {
+    "description": "State tag: Sebastian is looking after a running stay"
+  },
+  "homeTagAnswering": "You're answering",
+  "@homeTagAnswering": {
+    "description": "State tag: the host has taken over the chat"
+  },
+  "homeTagLink": "Check the link",
+  "@homeTagLink": {
+    "description": "State tag: the Airbnb listing link could not be read"
+  },
+  "homeChatCount": "{count, plural, =1{1 chat} other{{count} chats}}",
+  "@homeChatCount": {
+    "description": "Home card: number of active chats",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeView": "View",
+  "@homeView": {
+    "description": "Button: open an urgent chat"
+  },
+  "homeViewNamed": "View the chat with {name}",
+  "@homeViewNamed": {
+    "description": "Accessibility label of View",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeReply": "Reply",
+  "@homeReply": {
+    "description": "Button: open a chat that needs the host"
+  },
+  "homeReplyNamed": "Reply to {name}",
+  "@homeReplyNamed": {
+    "description": "Accessibility label of Reply",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeOpen": "Open",
+  "@homeOpen": {
+    "description": "Home card: open the home"
+  },
+  "homeOpenNamed": "Open {name}",
+  "@homeOpenNamed": {
+    "description": "Accessibility label of Open",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeOpenChat": "Open the chat with {name}",
+  "@homeOpenChat": {
+    "description": "Accessibility label of the guest chip",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeGuestLink": "Guest link",
+  "@homeGuestLink": {
+    "description": "Button: create a guest link"
+  },
+  "homePhoto": "Photo",
+  "@homePhoto": {
+    "description": "Preview of a guest message that is a photo"
+  },
+  "homeVoice": "Voice message",
+  "@homeVoice": {
+    "description": "Preview of a guest message that is a voice note"
+  },
+  "homeNamesAnd": "{first} and {last}",
+  "@homeNamesAnd": {
+    "description": "Joins guest names; {first} may already be a comma list",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineSaid": "{name} wrote: {message}",
+  "@homeLineSaid": {
+    "description": "Home card line: emergency with a text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLinePhoto": "{name} sent a photo",
+  "@homeLinePhoto": {
+    "description": "Home card line: emergency, last message is a photo",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineVoice": "{name} sent a voice message",
+  "@homeLineVoice": {
+    "description": "Home card line: emergency, last message is a voice note",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineUrgent": "{name} needs you now",
+  "@homeLineUrgent": {
+    "description": "Home card line: emergency, message unknown",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineWaiting": "{name} is waiting for your reply",
+  "@homeLineWaiting": {
+    "description": "Home card line: chat needs the host",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineWriting": "Sebastian is answering {name}",
+  "@homeLineWriting": {
+    "description": "Home card line: Sebastian is active",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineAnswering": "You're answering {name}",
+  "@homeLineAnswering": {
+    "description": "Home card line: host has taken over",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineInStay": "{count, plural, =1{Guest: {names} · {dates}} other{Guests: {names} · {dates}}}",
+  "@homeLineInStay": {
+    "description": "Home card line: running stay",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      },
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineUpcoming": "Next stay: {name} · {dates}",
+  "@homeLineUpcoming": {
+    "description": "Home card line: next confirmed stay",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineWroteAt": "{name} wrote {when}",
+  "@homeLineWroteAt": {
+    "description": "Home card line: guest without dates wrote",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineWroteNoTime": "{name} wrote",
+  "@homeLineWroteNoTime": {
+    "description": "Home card line: guest wrote, time unknown",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineUnused": "{name} hasn't written yet",
+  "@homeLineUnused": {
+    "description": "Home card line: link sent, no message yet",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineEnded": "{name}'s stay ended",
+  "@homeLineEnded": {
+    "description": "Home card and bell: the stay is over",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLineNoGuests": "No guests right now",
+  "@homeLineNoGuests": {
+    "description": "Home card line: no active chat"
+  },
+  "homeLineTraining": "Sebastian is training…",
+  "@homeLineTraining": {
+    "description": "Home card line: training is running"
+  },
+  "homeLineStalled": "Training stopped",
+  "@homeLineStalled": {
+    "description": "Home card and bell: training stopped or stalled"
+  },
+  "homeLineError": "Training failed",
+  "@homeLineError": {
+    "description": "Home card and bell: training failed"
+  },
+  "homeLineConflict": "Some details don't match",
+  "@homeLineConflict": {
+    "description": "Home card and bell: conflicts to resolve"
+  },
+  "homeLineOther": "Setup isn't finished",
+  "@homeLineOther": {
+    "description": "Home card line: any other unfinished state"
+  },
+  "homeContinue": "Continue training",
+  "@homeContinue": {
+    "description": "Button: resume a stopped training"
+  },
+  "homeRetry": "Retry",
+  "@homeRetry": {
+    "description": "Button: retry a failed training"
+  },
+  "homeReview": "Review",
+  "@homeReview": {
+    "description": "Button: review conflicts or the listing link"
+  },
+  "homeTipTitle": "STEP 0",
+  "@homeTipTitle": {
+    "description": "Walkthrough tip on Home: title"
+  },
+  "homeTipBody": "Two shortcuts: “{link}” connects your guest and “{open}” shows the training. Tap either one to continue.",
+  "@homeTipBody": {
+    "description": "Walkthrough tip on Home; {link} and {open} are the two button labels",
+    "placeholders": {
+      "link": {
+        "type": "String"
+      },
+      "open": {
+        "type": "String"
+      }
+    }
+  },
+  "bellTitle": "Notifications",
+  "@bellTitle": {
+    "description": "Bell panel title and button"
+  },
+  "bellWithDot": "Notifications: something needs you",
+  "@bellWithDot": {
+    "description": "Bell button when the dot is on"
+  },
+  "bellSubtitle": "What needs you right now",
+  "@bellSubtitle": {
+    "description": "Bell panel: quiet line under the title"
+  },
+  "bellEmpty": "All quiet. Nothing pending.",
+  "@bellEmpty": {
+    "description": "Bell panel: empty state"
+  },
+  "bellChats": "Chats",
+  "@bellChats": {
+    "description": "Bell panel: group of chats"
+  },
+  "bellHomes": "Properties",
+  "@bellHomes": {
+    "description": "Bell panel: group of homes"
+  },
+  "bellNoLink": "No guest link yet",
+  "@bellNoLink": {
+    "description": "Bell panel: trained home without a guest link"
+  },
+  "bellEndedArchived": "{name}'s stay ended · chat archived",
+  "@bellEndedArchived": {
+    "description": "Bell panel: stay over, chat already archived",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bellArchive": "Archive",
+  "@bellArchive": {
+    "description": "Bell panel: archive an ended chat"
+  },
+  "bellArchiveFailed": "We couldn't archive it. Try again.",
+  "@bellArchiveFailed": {
+    "description": "Bell panel: archive request failed"
+  },
+  "r3Ready": "Ready",
+  "@r3Ready": {
+    "description": "row: trained home, no confirmed stay"
+  },
+  "r3ReadyGuests": "Ready · guests {dates}",
+  "@r3ReadyGuests": {
+    "description": "row: a stay in progress",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "r3ReadyNext": "Ready · next stay {dates}",
+  "@r3ReadyNext": {
+    "description": "row: the next confirmed stay",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "r3Rereading": "Sebastian is reading your listing again",
+  "@r3Rereading": {
+    "description": "row: Airbnb link being retried"
+  },
+  "r3Continue": "Continue",
+  "@r3Continue": {
+    "description": "row: resume a stopped training"
+  },
+  "r3Delete": "Delete",
+  "@r3Delete": {
+    "description": "row: delete an unfinished home"
+  },
+  "r3DeleteNamed": "Delete {name}",
+  "@r3DeleteNamed": {
+    "description": "row: accessible name of Delete",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r3More": "More options: {name}",
+  "@r3More": {
+    "description": "row: accessible name of the menu",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r3ChatHistory": "Chat history",
+  "@r3ChatHistory": {
+    "description": "row menu"
+  },
+  "r3ChatsAndLinks": "Chats and links",
+  "@r3ChatsAndLinks": {
+    "description": "row menu"
+  },
+  "r7Title": "New link for your guest",
+  "@r7Title": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7GuestName": "Guest name (optional)",
+  "@r7GuestName": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7GuestNameHint": "e.g. Maria Garcia",
+  "@r7GuestNameHint": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7AddLater": "Add dates later",
+  "@r7AddLater": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7AddLaterTip": "Creates the link now. Add the dates later from the chat.",
+  "@r7AddLaterTip": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7Create": "Create link",
+  "@r7Create": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7CheckIn": "Check-in",
+  "@r7CheckIn": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7CheckOut": "Check-out",
+  "@r7CheckOut": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7Time": "Time",
+  "@r7Time": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7TimeTip": "Times come from the listing. Change them for an early or late agreement.",
+  "@r7TimeTip": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7CheckOutTip": "The chat stays open until 24 h after check-out.",
+  "@r7CheckOutTip": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7OutOfOrder": "Check-out is before check-in.",
+  "@r7OutOfOrder": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7PickRange": "Select check-in and check-out",
+  "@r7PickRange": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7Done": "Done",
+  "@r7Done": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7PickDate": "Choose",
+  "@r7PickDate": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7DateOf": "{label} date: {value}",
+  "@r7DateOf": {
+    "description": "New guest link sheet (R7)",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "r7TimeOf": "{label} time: {value}",
+  "@r7TimeOf": {
+    "description": "New guest link sheet (R7)",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "r7ReadyTitle": "Ready for {name}",
+  "@r7ReadyTitle": {
+    "description": "New guest link sheet (R7)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r7ReadyTitleNoName": "Ready for your guest",
+  "@r7ReadyTitleNoName": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7NoDates": "No dates yet",
+  "@r7NoDates": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7WebChat": "Web chat",
+  "@r7WebChat": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7Copy": "Copy",
+  "@r7Copy": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7Copied": "Copied!",
+  "@r7Copied": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7CopyNamed": "Copy {channel}",
+  "@r7CopyNamed": {
+    "description": "New guest link sheet (R7)",
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "r7CopiedNamed": "Copied {channel}",
+  "@r7CopiedNamed": {
+    "description": "New guest link sheet (R7)",
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "r7ManualCopy": "Couldn't copy automatically. Select the link and copy it:",
+  "@r7ManualCopy": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7Share": "Share on WhatsApp",
+  "@r7Share": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7Answers": "Send any of these links. Sebastian answers on all.",
+  "@r7Answers": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7OpenChat": "Open the chat",
+  "@r7OpenChat": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7ShareHi": "Hi {name}!",
+  "@r7ShareHi": {
+    "description": "New guest link sheet (R7)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r7ShareHiNoName": "Hi!",
+  "@r7ShareHiNoName": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7ErrorNoTimezone": "Couldn't work out this listing's time zone. Use “Add dates later”, then set the dates in the chat.",
+  "@r7ErrorNoTimezone": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7ErrorNotSent": "Larium didn't answer. Check your connection and try again.",
+  "@r7ErrorNotSent": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7ErrorMaybeMade": "Larium didn't confirm the link. Check Chats before trying again: the guest may already be there.",
+  "@r7ErrorMaybeMade": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7ErrorSession": "Your session expired. Reload the page and sign in again.",
+  "@r7ErrorSession": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7TipTitle": "Create a guest link",
+  "@r7TipTitle": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7TipName": "I've filled in a test name — hit Create link and I'll create real links you can use to message me myself, as a guest.",
+  "@r7TipName": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7TipLinksStart": "You have up to three ways to reach your guest — web chat, WhatsApp, or Telegram. Send whichever you or your guest prefers; it's the same ",
+  "@r7TipLinksStart": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7TipLinksMe": "Me",
+  "@r7TipLinksMe": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r7TipLinksEnd": " either way, already briefed on this stay. One more thing to show you first →",
+  "@r7TipLinksEnd": {
+    "description": "New guest link sheet (R7)"
+  },
+  "r6AboutTitle": "Your profile",
+  "r6AboutLine": "Your name and photo",
+  "r6AddName": "Add your name",
+  "r6Unsaved": "Unsaved changes",
+  "r6LoadError": "We couldn't load your profile",
+  "r6Retry": "Try again",
+  "r6NameField": "Name",
+  "r6NicknameField": "What should we call you?",
+  "r6NicknameHelp": "Sebastian uses this name to greet you in the app. Your guests don't see it.",
+  "r6Homes": "Registered properties",
+  "r6ChangePhoto": "Change photo",
+  "r6Save": "Save",
+  "r6Discard": "Discard changes",
+  "r6Saved": "Profile saved.",
+  "r6SaveFailed": "We couldn't save your profile. Try again.",
+  "r6PhotoFailed": "We couldn't upload the photo. Try again.",
+  "r6StatsTitle": "Sebastian in numbers",
+  "r6StatsMonth": "This month",
+  "r6StatsAll": "All time",
+  "r6StatReplies": "Sebastian's replies",
+  "r6StatHours": "Hours saved (est.)",
+  "r6StatAutopilot": "On automatic",
+  "r6StatGuests": "Guests helped",
+  "r6StatsError": "We couldn't load your numbers",
+  "r6SettingsLine": "How we reach you and the app's language",
+  "r6AlertsTitle": "How we alert you",
+  "r6BlockedStatus": "Blocked on this device",
+  "r6DeviceTitle": "Notifications on this device",
+  "r6TelegramTitle": "Telegram",
+  "r6EmailTitle": "Email",
+  "r6Connected": "Connected",
+  "r6Waiting": "Waiting",
+  "r6Pending": "Needs confirmation",
+  "r6Connect": "Connect",
+  "r6ConnectName": "Connect {channel}",
+  "@r6ConnectName": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "r6AlertLoadError": "We couldn't check this one.",
+  "r6TelegramLine": "Get alerts and reply from Telegram.",
+  "r6TelegramScan": "Tap Open Telegram, or scan the QR code from another device, then tap Start.",
+  "r6CopyLink": "Copy link",
+  "r6OpenTelegram": "Open Telegram",
+  "r6LinkFailed": "We couldn't create the link. Try again.",
+  "r6DisconnectTelegramTitle": "Disconnect Telegram?",
+  "r6DisconnectTelegramBody": "You'll stop getting guest alerts there. You can reconnect anytime.",
+  "r6DisconnectTelegramActive": "You'll stop getting guest alerts there. You have a Telegram conversation open: reply from the app after disconnecting.",
+  "r6Disconnect": "Disconnect",
+  "r6DisconnectFailed": "We couldn't disconnect it. Try again.",
+  "r6Cancel": "Cancel",
+  "r6EmailLine": "An email when a guest needs you.",
+  "r6DisconnectEmailTitle": "Disconnect email?",
+  "r6DisconnectEmailBody": "You'll stop getting alerts at {address}. To get them back you'll need to confirm the address again.",
+  "@r6DisconnectEmailBody": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "r6EmailField": "Email for alerts",
+  "r6EmailSend": "Send confirmation link",
+  "r6EmailNote": "We'll email a confirmation link first; alerts only start once it is confirmed.",
+  "r6EmailWaiting": "Check the inbox of {address} and tap the link (it may land in spam).",
+  "@r6EmailWaiting": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "r6Resend": "Resend",
+  "r6Sending": "Sending…",
+  "r6EmailInvalid": "Enter a valid email address.",
+  "r6EmailTooMany": "Too many requests. Wait a few minutes.",
+  "r6EmailSendFailed": "We couldn't send the email. Try again.",
+  "r6EmailFailed": "We couldn't update email alerts. Try again.",
+  "r6TgHelpTitle": "How Telegram replies work",
+  "r6TgHelp1": "When a guest needs you, you'll get an alert there with their message, Sebastian's draft, and a **Mark Resolved** button.",
+  "r6TgHelp2": "Just **type to reply**: it goes straight to that guest, no need to tap anything first.",
+  "r6TgHelp3": "Several guests waiting? You'll see a **list** to pick from. You can also **reply directly** to a guest's **alert message** to jump to them.",
+  "r6TgHelp4": "Send **/switch** anytime to bring that list back.",
+  "r6TgHelp5": "Tap **Mark Resolved** when you're done: Sebastian takes over again and the guest is told.",
+  "r6EmailHelpTitle": "How email alerts work",
+  "r6EmailHelp1": "Tap **Connect**, type your address and tap **Send confirmation link**.",
+  "r6EmailHelp2": "Open that email and tap **Confirm**. Alerts only start once you do, so nobody gets emails they didn't ask for.",
+  "r6EmailHelp3": "The confirmation may land in **Spam**: open it and mark it **Not spam** so your alerts reach your inbox.",
+  "r6EmailHelp4": "Every alert has a **Stop these email alerts** link, and you can turn them off here anytime.",
+  "r6Appearance": "Appearance",
+  "r6AppearanceLine": "How the app looks on this device",
+  "r6Light": "Light",
+  "r6Dark": "Dark",
+  "r6Help": "Help",
+  "r6HelpLine": "The guide, your feedback and the tips",
+  "r6ShowTips": "Show the tips again",
+  "r6ShowTipsLine": "The tips that appear after training a property and making a guest link",
+  "r6Account": "Account",
+  "r6AccountLine": "Password and sign-in",
+  "r6ChangePassword": "Change password",
+  "r6PasswordRules": "At least 8 characters, with capitals and a number",
+  "r6CurrentPassword": "Current password",
+  "r6NewPassword": "New password",
+  "r6RepeatPassword": "Repeat the new password",
+  "r6PwMissing": "Type your current password.",
+  "r6PwShort": "Use at least 8 characters.",
+  "r6PwWeak": "Use upper- and lower-case letters and at least one number.",
+  "r6PwMismatch": "The new passwords don't match.",
+  "r6PwSame": "The new password must be different from the current one.",
+  "r6PwWrong": "The current password isn't right.",
+  "r6PwFailed": "We couldn't change your password. Check your connection and try again.",
+  "r6PwChanged": "Password changed.",
+  "r6DeleteAccount": "Delete my account",
+  "r6DeleteAccountLine": "Permanently deletes your account and all your property data.",
+  "r6DeleteCannotUndo": "This cannot be undone.",
+  "r6DeleteBullet1": "Your account and login are permanently removed.",
+  "r6DeleteBullet2": "All your properties and their training data are deleted.",
+  "r6DeleteBullet3": "Your profile and photo are deleted.",
+  "r6DeleteWord": "DELETE",
+  "r6DeleteType": "Type {word} to confirm",
+  "@r6DeleteType": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "r6DeleteFailed": "We couldn't delete your account. Try again.",
+  "r2SearchHint": "Search a guest or home",
+  "@r2SearchHint": {
+    "description": "Chats tab: search box hint"
+  },
+  "r2ClearSearch": "Clear search",
+  "@r2ClearSearch": {
+    "description": "Chats tab: clears the search box"
+  },
+  "r2FilterActive": "Active",
+  "@r2FilterActive": {
+    "description": "Chats tab: filter, every active chat"
+  },
+  "r2FilterNeeds": "Need you ({count})",
+  "@r2FilterNeeds": {
+    "description": "Chats tab: filter, the chats that need the host",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "r2FilterPast": "Past",
+  "@r2FilterPast": {
+    "description": "Chats tab: filter, archived chats"
+  },
+  "r2StateEmergency": "Emergency",
+  "@r2StateEmergency": {
+    "description": "Chat row: state, read by screen readers"
+  },
+  "r2StateNeeds": "Needs you",
+  "@r2StateNeeds": {
+    "description": "Chat row: state, read by screen readers"
+  },
+  "r2StateWriting": "Sebastian is active",
+  "@r2StateWriting": {
+    "description": "Chat row: state, read by screen readers"
+  },
+  "r2StateStay": "Staying now",
+  "@r2StateStay": {
+    "description": "Chat row: state, read by screen readers"
+  },
+  "r2StateWrote": "Has written",
+  "@r2StateWrote": {
+    "description": "Chat row: state, read by screen readers"
+  },
+  "r2StateQuiet": "No messages yet",
+  "@r2StateQuiet": {
+    "description": "Chat row: state, read by screen readers"
+  },
+  "r2Writing": "Sebastian is replying",
+  "@r2Writing": {
+    "description": "Chat row: chip while the assistant writes"
+  },
+  "r2Guest": "Guest",
+  "@r2Guest": {
+    "description": "Chat row: a guest without a name"
+  },
+  "r2PastTag": "Past",
+  "@r2PastTag": {
+    "description": "Chat row: chip of an archived chat"
+  },
+  "r2PastStay": "Stay {dates}",
+  "@r2PastStay": {
+    "description": "Past chat row: the line, the stay's dates",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "r2PastArchived": "Chat archived",
+  "@r2PastArchived": {
+    "description": "Past chat row: the line when there are no stay dates"
+  },
+  "r2NoStayDates": "Dates not set",
+  "@r2NoStayDates": {
+    "description": "Chat row of a home's chat list: the line when there are no stay dates"
+  },
+  "r2NoHomes": "You have no homes yet. Add one to see its chats here.",
+  "@r2NoHomes": {
+    "description": "Chats tab: empty, no homes"
+  },
+  "r2NoChats": "No chats yet. They appear when a guest writes.",
+  "@r2NoChats": {
+    "description": "Chats tab: empty, homes but no chats"
+  },
+  "r2Nobody": "Nobody needs you right now. Sebastian has everything under control.",
+  "@r2Nobody": {
+    "description": "Chats tab: empty, filter Need you"
+  },
+  "r2NoMatch": "Nothing matches “{query}”.",
+  "@r2NoMatch": {
+    "description": "Chats tab: empty, the search finds nothing",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "r2NoPast": "No past chats yet.",
+  "@r2NoPast": {
+    "description": "Chats tab: empty, filter Past"
+  },
+  "r2PastError": "We couldn't load the past chats.",
+  "@r2PastError": {
+    "description": "Chats tab and chat history: the load failed"
+  },
+  "r2PastCapped": "Showing the 200 most recent.",
+  "@r2PastCapped": {
+    "description": "Past chats: there are more than the list shows"
+  },
+  "r2PaneEmpty": "Pick a chat to read it here.",
+  "@r2PaneEmpty": {
+    "description": "Chats tab, desktop: the pane while no chat is open"
+  },
+  "r2PaneArchived": "This chat was archived. You'll find it in Past.",
+  "@r2PaneArchived": {
+    "description": "Chats tab, desktop: the open chat was archived somewhere else"
+  },
+  "r2BackToChats": "Back to chats",
+  "@r2BackToChats": {
+    "description": "Chats tab: leaves the open chat (narrow window)"
+  },
+  "r2HostChat": "Host Chat",
+  "@r2HostChat": {
+    "description": "Window title: a home's active chats"
+  },
+  "r2NoPastHome": "No past chats yet. Guest conversations will appear here.",
+  "@r2NoPastHome": {
+    "description": "A home's chat history window: empty"
+  },
+  "r2NoConvHome": "No conversations yet. Generate a guest link to start one.",
+  "@r2NoConvHome": {
+    "description": "A home's host chat window: empty"
+  },
+  "r8Cancel": "Cancel",
+  "r8Back": "Back",
+  "r8GoHome": "Go to home",
+  "r8Background": "Continue in background",
+  "r8Stop": "Stop",
+  "r8Retry": "Retry",
+  "r8Save": "Save",
+  "r8Saving": "Saving…",
+  "r8Remove": "Remove",
+  "r8Continue": "Continue",
+  "r8GoBack": "Go back",
+  "r8AddTitle": "Add your home",
+  "r8AddQuiet": "Sebastian learns your home from your Airbnb listing and your own notes.",
+  "r8NameLabel": "Your name for it (only you see this)",
+  "r8NameHint": "e.g. Beach House Malibu",
+  "r8LinkLabel": "Airbnb link",
+  "r8LinkHint": "https://www.airbnb.com/rooms/...",
+  "r8LinkHelper": "Make sure this is a real, working Airbnb listing link.",
+  "r8NotesTitle": "Your notes",
+  "r8Train": "Train",
+  "r8TrainHintEmpty": "Paste your Airbnb link to start",
+  "r8DropIdle": "Drag and drop, or tap to browse",
+  "r8DropActive": "Drop files here",
+  "r8DropTypes": "PDF · DOCX · Images · Sheets · Audio · Chat exports. Up to 15 MB per file.",
+  "r8DropSemantics": "Upload files: drag and drop, or activate to browse",
+  "r8DropTooBig": "{name}: {mb} MB is over the 15 MB limit per file",
+  "@r8DropTooBig": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "mb": {
+        "type": "String"
+      }
+    }
+  },
+  "r8DropDup": "{name}: already in the list",
+  "@r8DropDup": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r8DropType": "{name}: this file type isn't supported",
+  "@r8DropType": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r8Record": "Record a voice note",
+  "r8RecordStop": "Stop recording",
+  "r8Uploading": "Uploading voice note…",
+  "r8MicDenied": "The microphone is blocked. Allow it in your browser and try again.",
+  "r8RecordFail": "We couldn't prepare that recording. Try again.",
+  "r8FilesTitle": "Files",
+  "r8RemoveFile": "Remove {name}",
+  "@r8RemoveFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r8FileQueued": "Waiting",
+  "r8FileProcessing": "Reading…",
+  "r8FileDone": "Done",
+  "r8FileKnown": "Already learned",
+  "r8FileUpdated": "Updated",
+  "r8FileSkipped": "Skipped",
+  "r8FileError": "Error",
+  "r8FileTimeout": "Timed out, try again",
+  "r8FileUploadFailed": "Upload failed",
+  "r8FileFailed": "Couldn't be processed. Try again.",
+  "r8FileRetrying": "Retrying (attempt {n})…",
+  "@r8FileRetrying": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "r8TipsTitle": "What helps Sebastian most",
+  "r8TipsGold": "Gold for Sebastian",
+  "r8TipsAlso": "Also helps",
+  "r8TipGold1": "Past guest conversations: an Airbnb message export, or just your longest threads",
+  "r8TipGold2": "A voice note for anything hands-on: towels, linens, the washer, how guests get in",
+  "r8TipGold3": "A voice note about a past complaint or escalation: what happened and how you'd want it handled next time",
+  "r8TipGold4": "A video walkthrough of the property (coming soon, not supported yet)",
+  "r8TipAlso1": "Your house manual or welcome book",
+  "r8TipAlso2": "A photo of the WiFi router: name and password",
+  "r8TipAlso3": "How your appliances work: thermostat, washer, coffee machine",
+  "r8TipAlso4": "Check-in and check-out steps, and house rules",
+  "r8TipAlso5": "Parking or building access notes",
+  "r8TipAlso6": "Your automated or saved-reply templates, if you already use them",
+  "r8TipAlso7": "Extra photos of details the public Airbnb photos don't show",
+  "r8TipsClosing": "Whatever's easiest: a photo, a PDF, a document or just a voice note.",
+  "r8WtUrlTitle": "Paste your listing link",
+  "r8WtUrlBody": "Your name for it is optional, but the Airbnb link is what Sebastian reads the listing from: amenities, house rules, photos, all of it, automatically.",
+  "r8WtUploadTitle": "Upload what Sebastian should know",
+  "r8WtTrainTitle": "Train Sebastian",
+  "r8WtTrainBody": "Tap Train and Sebastian reads everything you uploaded, then merges it with the listing automatically. If anything disagrees, he asks you to confirm before he's done.",
+  "r8WtCount": "{n} of {total}",
+  "@r8WtCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "r8WtClose": "Close walkthrough",
+  "r8WtNext": "Next",
+  "r8WtDone": "Done",
+  "r8TrainTitle": "Sebastian is getting to know your home",
+  "r8TrainQuiet": "This can take a couple of minutes for larger homes.",
+  "r8TrainQuietNamed": "{name} · this can take a couple of minutes",
+  "@r8TrainQuietNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r8StepListing": "Reading your listing",
+  "r8StepFiles": "Reading your files",
+  "r8StepFilesN": "Reading your files ({done} of {total})",
+  "@r8StepFilesN": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "r8StepMatch": "Checking that everything matches",
+  "r8StepReady": "Ready",
+  "r8StepAnswers": "A few answers needed",
+  "r8StateDone": "done",
+  "r8StateActive": "in progress",
+  "r8StatePending": "waiting",
+  "r8StateFailed": "failed",
+  "r8LeaveNote": "You can leave. Sebastian keeps working and you'll see the result on Home.",
+  "r8StalledTitle": "Taking longer than usual",
+  "r8StalledBody": "Sebastian is still working on this, but it's been quiet longer than expected. You can resume it now instead of waiting.",
+  "r8Resume": "Resume training",
+  "r8PartialTitle": "{failed, plural, =1{1 of {total} files couldn't be processed} other{{failed} of {total} files couldn't be processed}}",
+  "@r8PartialTitle": {
+    "placeholders": {
+      "failed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "r8PartialBody": "Sebastian retried automatically before giving up on these. You can try again.",
+  "r8Offline": "No connection. Training keeps going; this updates when you're back online.",
+  "r8FailedTitle": "Something went wrong",
+  "r8FailedBody": "Sebastian couldn't finish learning this home. Go to home to check it and fix the link or the files from its card.",
+  "r8DidYouKnow": "Did you know…?",
+  "r8Fact1": "Superhost status rewards fast, reliable guest replies. Sebastian answers in seconds, any time of day, so a quick response never depends on you being awake.",
+  "r8Fact2": "The questions guests ask most are the ones hosts forget to mention: the WiFi password, check-in steps, parking. Sebastian pulls these straight from what you upload.",
+  "r8Fact3": "Sebastian reads photos, not just text. He looks at your listing photos and the ones you upload to describe rooms and amenities more accurately.",
+  "r8Fact4": "When your Airbnb listing and your own documents disagree, Sebastian flags the conflict instead of guessing. You decide which version is right.",
+  "r8Fact5": "Once trained, Sebastian is ready on WhatsApp, Telegram and web chat, with no retraining per channel.",
+  "r8Fact6": "If a guest asks something Sebastian can't answer with confidence, he passes it straight to you instead of making something up.",
+  "r8Fact7": "Voice notes count as training too. A quick note about a quirky lock or a temperamental AC unit becomes part of what Sebastian knows.",
+  "r8Fact8": "The more documents and photos you upload now, the fewer late-night \"how does the AC work?\" messages later.",
+  "r8LeaveTitle": "Leave while training?",
+  "r8LeaveBody": "Sebastian is still learning this home. Leaving won't stop him, but you'll need to check back to see how it went.",
+  "r8LeaveStay": "Stay",
+  "r8LeaveLeave": "Leave",
+  "r8ErrNoReach": "Couldn't reach Larium. Check your connection and try again.",
+  "r8ErrResume": "We couldn't resume training. Try again.",
+  "r8SlowAdd": "This is taking longer than usual. Sebastian is still working: you can resume it from this screen or check back on Home.",
+  "r8SlowEdit": "This is taking longer than usual. Sebastian is still working: you can resume it below or check back later.",
+  "r8DoneTitle": "Sebastian now knows {name}",
+  "@r8DoneTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r8DoneTitleNoName": "Sebastian now knows your home",
+  "r8DoneQuiet": "Training complete",
+  "r8DoneRead": "Sebastian read your listing{files, plural, =0{} =1{ and 1 file} other{ and {files} files}}.",
+  "@r8DoneRead": {
+    "placeholders": {
+      "files": {
+        "type": "int"
+      }
+    }
+  },
+  "r8DoneAnswered": "{n, plural, =1{You answered 1 question.} other{You answered {n} questions.}}",
+  "@r8DoneAnswered": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "r8DoneNext": "Next: send your first guest a link to chat with Sebastian.",
+  "r8DoneBody1": "Sebastian is now trained and ready to take over conversations.",
+  "r8DoneBody2": "He'll answer your guests' messages on his own. You can review or step in anytime from Home.",
+  "r8CreateLink": "Create guest link",
+  "r8GuestsSee": "Guests will see your home as:",
+  "r8NoNameYet": "No name yet",
+  "r8Change": "Change",
+  "r8GuestNameLabel": "Name guests see",
+  "r8ConflictTitle": "A few answers needed",
+  "r8ConflictPill": "{count, plural, =1{1 difference found} other{{count} differences found}}",
+  "@r8ConflictPill": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "r8ConflictBody": "{count, plural, =1{Sebastian learned from your information but found 1 point where your listing and your documents disagree. Choose the version Sebastian should use.} other{Sebastian learned from your information but found {count} points where your listing and your documents disagree. Review each one and choose the version Sebastian should use.}}",
+  "@r8ConflictBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "r8ResolveCta": "Review answers",
+  "r8ConflictsHeading": "Choose the right version",
+  "r8OtherLabel": "Your answer",
+  "r8SubmitAnswers": "Save answers",
+  "r8AnsweredCount": "{done} of {total} answered",
+  "@r8AnsweredCount": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "r8SubmitSlow": "Sebastian took longer than usual. Tap Save answers again.",
+  "r8SubmitFailed": "We couldn't save your answers. Try again.",
+  "r8EditTitle": "Update Sebastian",
+  "r8EditQuiet": "Add files or change what he knows about this home.",
+  "r8EditNameLabel": "Your name for it",
+  "r8EditGuestHelp": "Sebastian uses this name with your guests.",
+  "r8EditGuestHelpFallback": "Sebastian uses this name with your guests. Leave it empty to use “{fallback}”.",
+  "@r8EditGuestHelpFallback": {
+    "placeholders": {
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "r8EditGuestSaved": "Saved. Guests see this name from now on.",
+  "r8EditFilesTitle": "Files Sebastian has read",
+  "r8EditNoFiles": "No files yet.",
+  "r8EditAddFiles": "Add new files",
+  "r8EditRemoveTitle": "Remove file",
+  "r8EditRemoveBody": "Remove “{name}” from this home? What Sebastian already learned from it stays until you update him again.",
+  "@r8EditRemoveBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r8EditRemoved": "Removed",
+  "r8EditRemoveFailed": "We couldn't remove that file. Try again.",
+  "r8EditStale": "What Sebastian learned from removed files is still in his knowledge. Add new files below and update him to keep it current.",
+  "r8EditFailedTitle": "Some files didn't finish",
+  "r8EditFailedBody": "{names} couldn't be processed and won't be included. Continue training with what succeeded, or go back and retry the file first?",
+  "@r8EditFailedBody": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "r8EditUpToDate": "Sebastian is up to date with your latest files.",
+  "r8EditOpenLink": "Open the Airbnb listing",
+  "r8SetupStalledHead": "Taking longer than usual",
+  "r8SetupStalledSub": "Sebastian is still working on this, but it's running longer than expected. You can resume it now instead of waiting.",
+  "r8SetupResume": "Resume training",
+  "r8SetupNewHead": "New files added",
+  "r8SetupNewSub": "Update Sebastian so he learns what you just uploaded.",
+  "r8SetupRetrain": "Retrain",
+  "r8SetupScrapedHead": "Add files to train Sebastian",
+  "r8SetupScrapedSub": "Upload PDFs, photos, voice notes: anything Sebastian should know.",
+  "r8SetupTrain": "Train",
+  "r8SetupProcessingHead": "Processing files…",
+  "r8SetupProcessingSub": "Sebastian is reading your files. This usually takes 30–60 seconds.",
+  "r8SetupTrainingHead": "Training Sebastian…",
+  "r8SetupTrainingSub": "Building his knowledge of your home. This usually takes a moment.",
+  "r8SetupMergingHead": "Putting it all together…",
+  "r8SetupMergingSub": "Merging your data into one profile. This can take a moment.",
+  "r8SetupErrHead": "Some files didn't finish processing",
+  "r8SetupErrSub": "Sebastian hit a snag partway through. Files that already succeeded are saved. Retry to pick up the rest.",
+  "r8SetupConflictHead": "Some details need your review",
+  "r8SetupConflictSub": "A few items disagree between your files. Pick the right answers.",
+  "r8SetupConflictScroll": "A few items disagree between your files. Scroll down to review and resolve them.",
+  "r8SetupResolve": "Resolve",
+  "r8SetupMergedHead": "Train Sebastian to enable AI replies",
+  "r8SetupMergedSub": "Final step: Sebastian learns your home and starts answering guests.",
+  "r8SetupIncompleteHead": "Training incomplete",
+  "r8SetupIncompleteSub": "Training was stopped before it finished. Resume to pick up where you left off, or delete this home to start over.",
+  "r4Wrong": "Something went wrong. Please try again.",
+  "r4UploadFailed": "Upload failed",
+  "r4Gone": "That property no longer exists.",
+  "r4NoConflicts": "Nothing to resolve right now.",
+  "r4TabOverview": "Overview",
+  "r4TabKnowledge": "Knowledge",
+  "r4TabFiles": "Files",
+  "r4TabResolve": "Resolve",
+  "r4KDiscardTitle": "Discard this suggestion?",
+  "r4KDiscardBody": "Sebastian picked this up from a real guest conversation. Discarding it can't be undone — Sebastian won't suggest it again.",
+  "r4KDiscard": "Discard",
+  "r4KDelete": "Delete",
+  "r4KVaultTitle": "Knowledge Vault",
+  "r4KVaultEmpty": "Nothing here yet. Accepted learning entries live here — you can review or remove them anytime.",
+  "r4KRemoving": "Removing…",
+  "r4KUndo": "Undo",
+  "r4KDelEntryTitle": "Delete this entry?",
+  "r4KDelEntryBody": "This permanently removes it from this property's learned knowledge. Sebastian will no longer use it to answer guests.",
+  "r4KHint": "Tell Sebastian something new, e.g. “Parking is behind the green gate”",
+  "r4KAdd": "Add",
+  "r4KAdded": "Added. Sebastian will use it from now on.",
+  "r4KNothing": "Nothing to review",
+  "r4KToReview": "{count} to review",
+  "@r4KToReview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "r4KLearned": "Learned from chats",
+  "r4KNoLearned": "Nothing learned automatically yet. When you answer something Sebastian couldn't, it shows up here.",
+  "r4KCaughtUp": "All caught up — nothing waiting for review. Open the Vault to see what Sebastian has learned.",
+  "r4KOpenVault": "Open Vault",
+  "r4KOpenVaultN": "Open Vault ({count})",
+  "@r4KOpenVaultN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "r4KProblem": "Problem",
+  "r4KSolution": "Solution",
+  "r4KSave": "Save",
+  "r4KSavedVault": "Saved to Vault",
+  "r4KAccept": "Accept",
+  "r4KEdit": "Edit",
+  "r4KAsk": "Ask Sebastian a question",
+  "r4KNotLearned": "Sebastian hasn't learned this place yet.",
+  "r4KAskHint": "e.g. How many guests can stay?",
+  "r4KAskTip": "Ask",
+  "r4KThinking": "Sebastian is thinking…",
+  "r4Wt0Title": "I've learned {name} — here's what's next",
+  "@r4Wt0Title": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r4Wt0Body": "This is where you'll come back anytime: add more detail, see what I picked up on my own, or ask me something to check my work.",
+  "r4Wt1Title": "Add or swap files anytime",
+  "r4Wt1Body": "Tap Add or change files to upload more — a new house manual, an updated WiFi photo, anything. I'll fold it in without starting over.",
+  "r4Wt2Title": "Tell me something directly",
+  "r4Wt2Body": "Type it, or record a voice note — parking rules, a fix for the shower, where the linens are. Come back and add more anytime you remember something new — I'll fold it in without starting over.",
+  "r4Wt3Title": "I flag what I learn on my own",
+  "r4Wt3Body": "Every real guest conversation teaches me something — I'll surface it here for your OK before it sticks.",
+  "r4Wt4Title": "Double-check me anytime",
+  "r4Wt4Body": "Ask me something here, the same way a guest would. It's the fastest way to see exactly what I'd tell them — before they ever ask.",
+  "r4PhotoPrev": "Previous photo",
+  "r4PhotoNext": "Next photo",
+  "r4PhotoBroken": "This photo can't be shown",
+  "r4PhotoCaption": "{room} · {n} of {total}",
+  "@r4PhotoCaption": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "r4PhotoCaptionNoRoom": "{n} of {total}",
+  "@r4PhotoCaptionNoRoom": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "r4MainSet": "Main photo updated.",
+  "r4MainFail": "Couldn't change the main photo. Try again.",
+  "r4MainGone": "That photo is no longer available for this property.",
+  "r4DelTitle": "Delete Property",
+  "r4DelBodyA": "Are you sure you want to delete ",
+  "r4DelBodyB": "?\n\n⚠️ ALL PROPERTY DATA WILL BE LOST.",
+  "r4ChangeLink": "Change Airbnb link",
+  "r4Retrain": "Re-train",
+  "r4DeleteProperty": "Delete property",
+  "r4History": "History",
+  "r4BasicsTitle": "The basics",
+  "r4BasicsMeter": "{filled} of {total} filled in",
+  "@r4BasicsMeter": {
+    "placeholders": {
+      "filled": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "r4Missing": "Missing",
+  "r4Hidden": "Hidden",
+  "r4Show": "Show",
+  "r4Hide": "Hide",
+  "r4TellSebastian": "Tell Sebastian",
+  "r4Yes": "Yes",
+  "r4No": "No",
+  "r4FAddress": "Address",
+  "r4FCheckIn": "Check-in",
+  "r4FCheckOut": "Check-out",
+  "r4FHowIn": "How to get in",
+  "r4FDoorCode": "Door code",
+  "r4FWifiName": "Wi-Fi name",
+  "r4FWifiPassword": "Wi-Fi password",
+  "r4FParking": "Parking",
+  "r4FMaxGuests": "Max guests",
+  "r4FQuietHours": "Quiet hours",
+  "r4FPets": "Pets",
+  "r4FEmergency": "Emergency contact",
+  "r4DetailsTitle": "More about the home",
+  "r4DetailsEmpty": "Nothing else saved yet.",
+  "r4SeeMore": "See more",
+  "r4SeeLess": "See less",
+  "r4GuestName": "How guests see it",
+  "r4Change": "Change",
+  "r4NoKnowledge": "Sebastian hasn't learned this home yet.",
+  "r4WelcomeTitle": "Welcome message",
+  "r4WelcomeEnglish": "+ English welcome",
+  "r4WelcomeTip": "Sebastian greets guests in the property's local language by default. Turn this on to also send the welcome in English.",
+  "r4WelcomeFailed": "Couldn't update the welcome setting. Try again.",
+  "r4FilesTitle": "{count, plural, =0{Files} =1{1 file} other{{count} files}}",
+  "@r4FilesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "r4FilesNone": "No files yet.",
+  "r4FilesManage": "Add or change files",
+  "r4FilesNote": "Sebastian folds anything new in without starting over.",
+  "rfFixLink": "Fix link",
+  "rfTryAgain": "Try again",
+  "rfChangeLink": "Change link",
+  "rfOpenLink": "Open link",
+  "rfSendLink": "Send link",
+  "rfFixTitle": "Fix your Airbnb link",
+  "rfFixLine": "Open it to see that it loads, then paste the right one.",
+  "rfLinkField": "Airbnb link",
+  "rfSendFailed": "Couldn't send it. Your link is still here.",
+  "rfLinkTaken": "Your home “{name}” already uses this link. Paste the link of this home's own listing.",
+  "@rfLinkTaken": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfLinkNotAirbnb": "That's not an Airbnb link. Copy it from your listing on Airbnb.",
+  "rfLinkNotListing": "That Airbnb page isn't a listing. Open your home there and copy its link.",
+  "rfLinkBlockedHead": "Sebastian couldn't open this Airbnb link",
+  "rfLinkBlockedSub": "Airbnb may have been down for a moment. Check the link, or try again.",
+  "rfLinkPartlyHead": "Sebastian couldn't read all of this listing",
+  "rfLinkWorksSub": "Your home keeps working with what Sebastian already knows.",
+  "rfLinkBlockedLine": "Sebastian couldn't open your Airbnb link",
+  "rfLinkPartlyLine": "Sebastian couldn't read all of your listing",
+  "rfUseAsMain": "Use as main photo",
+  "rfMainPhoto": "Main photo",
+  "rfOpen": "Open",
+  "rfFileOpen": "Open {file}",
+  "@rfFileOpen": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "rfFileDownload": "Download {file}",
+  "@rfFileDownload": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "rfFileGone": "This file is no longer there.",
+  "rfFileFailed": "Couldn't open the file. Try again.",
+  "rfFileBlocked": "Your browser blocked the new tab.",
+  "rfStaysNow": "Now",
+  "rfStaysNext": "Coming up",
+  "rfStaysUndated": "No dates yet",
+  "rfStaysEmpty": "No upcoming stays yet.",
+  "rfStaysFailed": "Couldn't load the stays.",
+  "rfShowAll": "Show all {count}",
+  "@rfShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rfGuest": "Guest",
+  "rfAddStay": "Add a stay",
+  "rfPlatformsSoon": "Airbnb, Booking and other platforms: connection coming soon.",
+  "r9AuthOffline": "Check your connection and try again.",
+  "r9AuthSamePassword": "New password should be different from the old password.",
+  "r9ResetTitle": "Set a new password",
+  "r9ResetSubtitle": "Choose a new password for your account",
+  "r9ResetNewPassword": "New password",
+  "r9ResetButton": "Set new password",
+  "r9ResetCancel": "Cancel and sign in",
+  "r9Welcome": "Welcome",
+  "r9WelcomeNamed": "Welcome, {name}",
+  "@r9WelcomeNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r9WelcomeBody": "Sebastian answers your guests for you. Three steps to start:",
+  "r9Step1Title": "Add your home",
+  "r9Step1Body": "Paste your Airbnb link.",
+  "r9Step2Title": "Sebastian learns it",
+  "r9Step2Body": "Add your manual, photos or a voice note, then tap Train.",
+  "r9Step3Title": "Send your guest the link",
+  "r9Step3Body": "Open it yourself too, to try it.",
+  "r9GuestAssistant": "{name} · your assistant",
+  "@r9GuestAssistant": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r9GuestHost": "Your host",
+  "r9GuestEmpty": "Send a message to start the conversation.",
+  "r9GuestHint": "Type a message...",
+  "r9GuestPhoto": "Send a photo",
+  "r9GuestImage": "Photo",
+  "r9GuestRecord": "Record a voice note",
+  "r9GuestSend": "Send",
+  "r9GuestStop": "Stop recording",
+  "r9GuestDelete": "Delete recording",
+  "r9GuestSendVoice": "Send voice note",
+  "r9GuestPlay": "Play",
+  "r9GuestPause": "Pause",
+  "r9GuestVoiceMessage": "Voice message",
+  "r9GuestPreparing": "Preparing voice note…",
+  "r9GuestVoiceReady": "Voice note ready",
+  "r9GuestSecondsLeft": "{seconds}s left",
+  "@r9GuestSecondsLeft": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "r9GuestRecordingMax": "Recording — max {time}",
+  "@r9GuestRecordingMax": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "r9GuestNotSent": "Not sent · Tap to retry",
+  "r9GuestNotSentRate": "Not sent · Wait a moment, then retry",
+  "r9GuestOpening": "Opening your chat",
+  "r9GuestBrokenLink": "This link doesn't work. Ask your host for a new one.",
+  "r9GuestCouldNotOpen": "We couldn't open your chat.",
+  "r9GuestWait": "Wait a few minutes, then try again.",
+  "r9GuestRetry": "Try again",
+  "r9GuestClosedTitle": "This conversation has ended",
+  "r9GuestClosedBody": "This conversation is no longer active. If you still need help, please contact your host directly through the platform where you made your booking.",
+  "r9GuestTextFirst": "Send a text message first to start the conversation.",
+  "r9GuestOffline": "Couldn't connect. Check your connection and try again.",
+  "r9GuestPhotoTooBig": "{file} is {size} MB — the maximum is 10 MB. Please send a smaller image.",
+  "@r9GuestPhotoTooBig": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "r9GuestVoiceTooBig": "That voice note is {size} MB — the maximum is 10 MB. Please record a shorter one.",
+  "@r9GuestVoiceTooBig": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "r9GuestPhotoRejected": "That image is too large — the maximum is 10 MB.",
+  "r9GuestVoiceRejected": "That voice note is too large — the maximum is 10 MB.",
+  "r9GuestPhotoFailed": "Couldn't send that image. Please check your connection and try again.",
+  "r9GuestVoiceFailed": "Couldn't send that voice note. Please check your connection and try again.",
+  "r9GuestNoMic": "No microphone found. Connect one, or check that microphone access is enabled in your system settings, then try again.",
+  "r9GuestMicBlocked": "Microphone blocked. Open the padlock in your browser's address bar, set Microphone to \"Allow\", then reload and try again.",
+  "r9GuestMicBusy": "Your microphone is being used by another app. Close it and try again.",
+  "r9GuestMicFailed": "Could not start recording. Please try again.",
+  "r9GuestInApp": "Or open the link in Safari or Chrome.",
+  "r9GuestPrepareFailed": "Could not prepare that recording. Please try again.",
+  "r9GuestDiscarded": "Recording discarded.",
+  "r9GuestUndo": "Undo",
+  "r4KForget": "You can also ask him to forget something.",
+  "r5LiveChat": "Live chat",
+  "r5Guest": "the guest",
+  "r5CloseChat": "Close chat",
+  "r5BackToDashboard": "Back to dashboard",
+  "r5More": "More",
+  "r5GuestLinks": "Guest links",
+  "r5LinksFor": "{name}’s links",
+  "@r5LinksFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r5CopyBookingId": "Copy booking id",
+  "r5BookingIdCopied": "Booking id copied",
+  "r5Archive": "Archive conversation",
+  "r5ArchiveTitle": "Archive conversation?",
+  "r5ArchiveBody": "The reservation may still be active. If the guest sends a new message, it will move back to Active Conversations.",
+  "r5ArchiveConfirm": "Archive",
+  "r5Archived": "Conversation archived.",
+  "r5ArchiveFailed": "Couldn't archive. Try again.",
+  "r5ArchivedNote": "This chat is archived.",
+  "r5LoadFailed": "Couldn't load this conversation.",
+  "r5LoadFailedHint": "Check your connection and try again.",
+  "r5NoAccess": "You don't have access to this conversation.",
+  "r5NoAccessHint": "Are you signed in as this property's host?",
+  "r5TryAgain": "Try again",
+  "r5Stale": "Not updating.",
+  "r5NoMessages": "No messages yet.",
+  "r5NewMessages": "New messages",
+  "r5Who": "Replies",
+  "r5ModeSebastian": "Automatic",
+  "r5ModeMe": "Manual",
+  "r5SwitchFailed": "Couldn't switch. Try again.",
+  "r5NothingPending": "Nothing pending. Sebastian has it.",
+  "r5NothingPendingYou": "Nothing pending. You're answering.",
+  "r5ReplyHint": "Reply to {name}…",
+  "@r5ReplyHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "r5Send": "Send",
+  "r5Sending": "Sending…",
+  "r5NotSent": "Not sent · Tap to retry",
+  "r5Retry": "Retry",
+  "r5You": "You",
+  "r5SebastianResolved": "Sebastian — resolved",
+  "r5SebastianEmergency": "Sebastian — EMERGENCY 🚨",
+  "r5SebastianAttention": "Sebastian — needs attention",
+  "r5Learned": "Resolved via automated learning",
+  "r5Photo": "Photo",
+  "r5PhotoFailed": "Couldn't load the photo. Tap to retry.",
+  "r5Voice": "Voice message",
+  "r5VoiceFailed": "Couldn't play it. Tap to retry.",
+  "r5Play": "Play",
+  "r5Pause": "Pause",
+  "r5SysIntervene": "You are now speaking with {guest}.",
+  "@r5SysIntervene": {
+    "placeholders": {
+      "guest": {
+        "type": "String"
+      }
+    }
+  },
+  "r5SysResume": "Sebastian has resumed the conversation.",
+  "r5SysResolved": "Issue resolved — Sebastian has resumed the conversation.",
+  "r5OpenIssue": "Open issue",
+  "r5Resolve": "Resolve",
+  "r5Resolving": "Resolving…",
+  "r5Resolved": "Issue resolved. Sebastian answers again.",
+  "r5ResolveFailed": "Couldn't resolve it. Try again.",
+  "r5IssueEmergency": "The guest reported an emergency",
+  "r5IssueFire": "The guest reported a fire",
+  "r5IssueMoney": "The guest asked about money",
+  "r5IssueAc": "Something essential is broken (A/C)",
+  "r5IssueUpset": "The guest sounds upset",
+  "r5IssueOutOfScope": "Sebastian couldn't help with that request",
+  "r5IssueEarlyCheckin": "The guest asked for something that needs your OK (early check-in)",
+  "r5IssueUnknown": "Sebastian didn't know the answer",
+  "r5IssueConflicting": "Sebastian found conflicting information",
+  "r5IssueMedia": "The guest sent something for you to look at",
+  "r5IssueStayEnded": "The guest wrote after their stay ended",
+  "r5IssueGeneric": "Sebastian needs you to look at this chat",
+  "r5Stay": "Stay",
+  "r5Edit": "Edit",
+  "r5EditStay": "Edit stay dates",
+  "r5StayUnavailable": "Stay dates unavailable",
+  "r5DatesNotSet": "Dates not set",
+  "r5StayEnded": "Stay ended",
+  "r5Nights": "{count, plural, =1{1 night} other{{count} nights}}",
+  "@r5Nights": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "r5ChatCloses": "Chat closes {when}",
+  "@r5ChatCloses": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "r5ChatClosed": "Chat closed {when}",
+  "@r5ChatClosed": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "r5ChatClosesEndOf": "Chat closes at the end of {day}",
+  "@r5ChatClosesEndOf": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "r5ChatClosedEndOf": "Chat closed at the end of {day}",
+  "@r5ChatClosedEndOf": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "r5StayEndedTip": "{closes}. Sebastian has stopped answering; you'll get an alert if the guest writes.",
+  "@r5StayEndedTip": {
+    "placeholders": {
+      "closes": {
+        "type": "String"
+      }
+    }
+  },
+  "r5SaveDates": "Save dates",
+  "r5SaveDatesTip": "Applies from the guest's next message.",
+  "r5ListingTimesFailed": "Couldn't load the listing's times.",
+  "r5NoTimezone": "Couldn't work out the time zone for this listing.",
+  "r5Wrong": "Something went wrong. Please try again.",
+  "r5Wt1Title": "Always know who and where",
+  "r5Wt1Body": "This is my live view of that guest's conversation. The header shows who's booked, at which property and for which dates. I answer until 24 hours after check-out, then the chat closes; you still get an alert if the guest writes.",
+  "r5Wt2Title": "Same links, right here too",
+  "r5Wt2Body": "Handy to resend without leaving this view.",
+  "r5Wt3Title": "Right now, I'm answering",
+  "r5Wt3Body": "I'm handling this conversation myself. Watch what happens when a guest asks something I'm not fully confident about →",
+  "r5Wt4Title": "Escalated — I flagged this for you",
+  "r5Wt4Body": "Whenever something needs your OK, or I'm not confident about it, the switch moves to **Manual**: from then on, you answer the guest. You can also **flip it yourself** anytime, escalation or not.",
+  "r5Wt5Title": "Your turn",
+  "r5Wt5Body": "I've drafted a reply below — hit **Send** first. Once it's sent, click **Resolve** so I can resume control — resolving before the guest actually has an answer would leave them hanging.",
+  "r5Wt6Title": "All yours again",
+  "r5Wt6Body": "Nice work — with **Automatic** back on, I've resumed handling this conversation myself. Questions along the way? Check the **FAQ**. Want to run through everything again sometime? The full tutorial's always in the Host Setup Guide. ",
+  "r5Wt7Title": "See it from both sides",
+  "r5Wt7Body": "Now, go use the test links you already generated — use your preferred channel link and talk to me as if you were the guest, and see both sides in action.",
+  "r5WtGuestAsks": "Is early check-in possible tomorrow?",
+  "r5WtSebastianAsks": "I'm not fully confident about early check-in — flagging this for the host to confirm.",
+  "r5WtReason": "Guest asked about early check-in — outside my confidence",
+  "r5WtDraft": "Yes, early check-in is available — I'll make sure it's ready before they arrive.",
+  "apiSlow": "Larium is taking longer than usual. Try again.",
+  "apiOffline": "Can't reach Larium. Check your connection and try again.",
+  "apiTemporary": "Larium had a temporary problem. Try again in a moment.",
+  "apiTooMany": "Too many attempts. Wait a minute and try again.",
+  "apiNoAccess": "You don't have access to this.",
+  "apiNotFound": "This doesn't exist anymore. Reload the page.",
+  "apiClosed": "This conversation is no longer available.",
+  "apiFailed": "That didn't work. Try again in a moment.",
+  "apiStillTraining": "This home is already training. Wait for it to finish.",
+  "apiLinkTaken": "One of your homes already uses this link. Paste the listing link for this home.",
+  "apiNotTrained": "Sebastian hasn't finished learning this home. Create the link when it's ready.",
+  "apiStayTime": "Write times as HH:MM (24 h), for example 15:00.",
+  "apiStayDates": "One of the dates isn't valid. Check them.",
+  "apiStayOrder": "Check-out can't be before check-in.",
+  "apiStayFar": "Check-out is more than a year away. Check the date.",
+  "fileUnsupported": "This type of file isn't supported. Try a PDF, a photo, or a Word, Excel or text file.",
+  "guestNameSaveFailed": "Couldn't save the name. Check your connection and try again.",
+  "writingLabel": "Sebastian is writing",
+  "signedOutIdle": "You were signed out because Larium wasn't used for a while.",
+  "knowQ": "Q: {text}",
+  "@knowQ": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "knowA": "A: {text}",
+  "@knowA": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "wtBack": "Back",
+  "feedbackTitle": "Send feedback",
+  "feedbackIntro": "Found a problem or have an idea? Tell us anything: it goes straight to the team.",
+  "feedbackBug": "Problem",
+  "feedbackIdea": "Idea",
+  "feedbackConfusing": "Confusing",
+  "feedbackOther": "Other",
+  "feedbackHint": "What happened, or what would make this better?",
+  "feedbackSend": "Send",
+  "feedbackThanks": "Thanks, we got it ✨",
+  "feedbackThanksBody": "We read every message and will look into it.",
+  "feedbackFailed": "Couldn't send it. Check your connection and try again.",
+  "msgWarm": "Meet Sebastian, my assistant. He's available any time for anything you need during your stay: check-in, Wi-Fi, local tips… Message him here:",
+  "msgShort": "For anything about your stay, message Sebastian, my assistant, here:",
+  "msgHint": "Just send the message that appears when it opens.",
+  "msgAsk": "Do you like this message?",
+  "msgYours": "Message for your guest",
+  "msgEdit": "Edit message",
+  "msgCopy": "Copy message",
+  "msgCopied": "Message copied",
+  "msgStyleWarm": "Warm",
+  "msgStyleShort": "Short",
+  "msgStyleOwn": "In my own words",
+  "msgOwnHint": "Write your message. The greeting and the link are added for you.",
+  "msgSave": "Use this message",
+  "msgSaveFailed": "Your changes weren't saved, so they only apply to this guest."
+}

@@ -119,11 +119,11 @@ def train(suggestion, save_error=None):
     async def fake_merger(*_a, **_k):
         return dict(result)
 
-    db = FakeDB(save_merge_result=True, set_guest_facing_name_if_unset=save_error)
+    db = FakeDB(save_merge_result=True, get_host_told=[], set_guest_facing_name_if_unset=save_error)
     merge_resolve.supabase_client = db
     merge_resolve.gemini_merge_resolve.run_merger = fake_merger
     out = asyncio.run(merge_resolve.run_merge_and_save("p1", {}, expected_run_id="r1"))
-    return out, db.calls
+    return out, [c for c in db.calls if not c[0].startswith("get_")]  # writes only
 
 
 out, calls = train("Casa Azul")

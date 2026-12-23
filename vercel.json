@@ -2,6 +2,7 @@
   "buildCommand": "bash vercel-build.sh",
   "outputDirectory": "frontend/build/web",
   "rewrites": [
+    { "source": "/g/:id", "destination": "/g.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

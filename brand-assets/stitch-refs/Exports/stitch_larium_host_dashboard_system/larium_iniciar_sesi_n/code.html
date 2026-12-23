@@ -1,0 +1,202 @@
+<!DOCTYPE html><html lang="es-MX" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>larium — Iniciar sesión</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#160C24',
+        'surface': '#25153C',
+        'ink': '#F4EFF8',
+        'ink-muted': '#BCA9D5',
+        'hand': '#F4B64C',
+        'on-hand': '#160C24',
+        'hand-text': '#F4B64C',
+        'brand': '#AB81F2',
+        'on-brand': '#160C24',
+        'brand-text': '#BA96F6',
+        'status': '#90CEA8',
+        'danger': '#DB6D63',
+        'on-danger': '#160C24',
+        'light-canvas': '#F4ECE0',
+        'light-surface': '#FCF8F1',
+        'light-ink': '#1B102C',
+        'light-ink-muted': '#5E4D75',
+        'light-on-hand': '#1B102C',
+        'light-brand': '#6235AF',
+        'light-on-brand': '#FCF8F1',
+        'light-brand-text': '#6235AF',
+        'light-status': '#2E6A4C',
+        'light-danger': '#A6382E',
+        'light-on-danger': '#FCF8F1',
+      },
+      borderRadius: {
+        'sm': '10px',
+        'md': '12px',
+        'lg': '14px',
+        'xl': '16px',
+        'pill': '999px',
+      },
+      spacing: {
+        'xxs': '4px',
+        'xs': '8px',
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        'xxl': '48px',
+      },
+      fontFamily: {
+        'title': ['"Marcellus"', 'sans-serif'],
+        'stat': ['"Marcellus"', 'sans-serif'],
+        'wordmark': ['"Marcellus"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'caption': ['"Manrope"', 'sans-serif'],
+        'button': ['"Manrope"', 'sans-serif'],
+        'eyebrow': ['"Manrope"', 'sans-serif'],
+      },
+      fontSize: {
+        'page-title': ['28px', { lineHeight: '1.15', letterSpacing: '0', fontWeight: '400' }],
+        'window-title': ['19px', { lineHeight: '1.25', letterSpacing: '0', fontWeight: '400' }],
+        'stat-number': ['32px', { lineHeight: '1.0', letterSpacing: '0', fontWeight: '400' }],
+        'wordmark': ['24px', { lineHeight: '1.0', letterSpacing: '0.01em', fontWeight: '400' }],
+        'card-title': ['17px', { lineHeight: '1.3', letterSpacing: '0', fontWeight: '600' }],
+        'body': ['15px', { lineHeight: '1.55', letterSpacing: '0', fontWeight: '500' }],
+        'body-sm': ['14px', { lineHeight: '1.5', letterSpacing: '0', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '1.4', letterSpacing: '0.02em', fontWeight: '600' }],
+        'button': ['14px', { lineHeight: '1.2', letterSpacing: '0', fontWeight: '700' }],
+        'eyebrow': ['12px', { lineHeight: '1.3', letterSpacing: '0.08em', fontWeight: '600' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    .larium-ambient {
+      background-color: #160C24;
+      background-image:
+        radial-gradient(65% 42% at 12% 8%, rgba(171, 129, 242, 0.24) 0%, rgba(171, 129, 242, 0) 70%),
+        radial-gradient(55% 38% at 88% 84%, rgba(244, 182, 76, 0.14) 0%, rgba(244, 182, 76, 0) 70%),
+        radial-gradient(60% 45% at 50% 96%, rgba(98, 53, 175, 0.20) 0%, rgba(98, 53, 175, 0) 75%);
+    }
+
+    .plum-glass {
+      background: linear-gradient(155deg, rgba(244, 239, 248, 0.07) 0%, rgba(37, 21, 60, 0.72) 45%, rgba(244, 239, 248, 0.03) 100%);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: inset 0 1px 0 0 rgba(244, 239, 248, 0.14), inset 0 -1px 0 0 rgba(244, 239, 248, 0.05);
+    }
+  </style>
+</head>
+<body class="bg-canvas text-ink font-body antialiased selection:bg-brand/30 selection:text-ink">
+  <div class="larium-ambient min-h-[884px] w-full" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="max-w-md mx-auto min-h-[884px] px-md py-md flex flex-col justify-between" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+      <!-- Top right: small Español | English switch -->
+      <header class="flex justify-end">
+        <div role="radiogroup" aria-label="Idioma" class="plum-glass rounded-pill border border-ink/15 p-xxs inline-flex items-center gap-xxs">
+          <button type="button" role="radio" aria-checked="true" class="min-h-[36px] px-sm py-xxs rounded-pill bg-surface border border-brand/40 font-caption text-caption text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+            <span data-design-text-token="caption">Español</span>
+          </button>
+          <button type="button" role="radio" aria-checked="false" class="min-h-[36px] px-sm py-xxs rounded-pill font-caption text-caption text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+            <span data-design-text-token="caption">English</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Centred logo + wordmark above glass card -->
+      <main class="flex flex-col items-center gap-lg my-auto py-lg">
+        <div class="flex flex-col items-center gap-sm text-center">
+          <svg width="42" height="46" viewBox="0 0 28 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M5 27V13C5 8.02944 9.02944 4 14 4C18.9706 4 23 8.02944 23 13V27" stroke="#F4EFF8" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M2.5 27H25.5" stroke="#F4EFF8" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M9.5 26V13.5C9.5 11.0147 11.5147 9 14 9C16.4853 9 18.5 11.0147 18.5 13.5V26H9.5Z" fill="#F4B64C"></path>
+          </svg>
+          <h1 class="font-wordmark text-stat-number text-ink tracking-wide" data-design-text-token="stat-number">Larium</h1>
+        </div>
+
+        <section class="w-full plum-glass rounded-xl border border-ink/15 p-lg flex flex-col gap-md">
+          <form id="signin-form" class="flex flex-col gap-md" onsubmit="return window.validateSignIn ? window.validateSignIn() : false;" novalidate>
+            <!-- Correo -->
+            <div class="flex flex-col gap-xs">
+              <label for="signin-email" class="font-caption text-caption text-ink-muted" data-design-text-token="caption">Correo</label>
+              <input id="signin-email" type="email" value="ilse@larium.mx" placeholder="tu@correo.mx" class="w-full min-h-[44px] rounded-md bg-canvas/60 border border-ink/15 px-sm py-xs font-body text-body text-ink placeholder:text-ink-muted focus:border-brand focus:ring-1 focus:ring-brand">
+              <p id="email-error" hidden class="font-caption text-caption text-danger" data-design-text-token="caption">
+                Escribe un correo válido.
+              </p>
+            </div>
+
+            <!-- Contraseña (show/hide eye) -->
+            <div class="flex flex-col gap-xs">
+              <label for="signin-password" class="font-caption text-caption text-ink-muted" data-design-text-token="caption">Contraseña</label>
+              <div class="relative flex items-center">
+                <input id="signin-password" type="password" value="larium-host-2026" placeholder="Tu contraseña" class="w-full min-h-[44px] rounded-md bg-canvas/60 border border-ink/15 pl-sm pr-xl py-xs font-body text-body text-ink placeholder:text-ink-muted focus:border-brand focus:ring-1 focus:ring-brand">
+                <button type="button" aria-label="Mostrar u ocultar contraseña" onclick="var p=document.getElementById(&#39;signin-password&#39;); var i=this.querySelector(&#39;span&#39;); if(p.type===&#39;password&#39;){p.type=&#39;text&#39;; i.textContent=&#39;visibility_off&#39;;}else{p.type=&#39;password&#39;; i.textContent=&#39;visibility&#39;;}" class="absolute right-xxs inline-flex items-center justify-center w-[40px] h-[40px] rounded-pill text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+              <p id="password-error" hidden class="font-caption text-caption text-danger" data-design-text-token="caption">
+                Escribe tu contraseña para entrar.
+              </p>
+            </div>
+
+            <!-- Gold "Entrar" button -->
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center min-h-[44px] px-md py-sm rounded-sm bg-hand text-on-hand font-button text-button transition-transform duration-100 active:scale-[0.98] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand mt-xs">
+              <span data-design-text-token="button">Entrar</span>
+            </button>
+          </form>
+
+          <!-- Lilac links -->
+          <div class="flex items-center justify-between gap-sm pt-xs border-t border-ink/10">
+            <button data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" type="button" class="inline-flex items-center min-h-[44px] font-caption text-caption text-brand-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-sm">
+              <span data-design-text-token="caption">¿Olvidaste tu contraseña?</span>
+            </button>
+            <button data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" type="button" class="inline-flex items-center min-h-[44px] font-button text-button text-brand-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-sm">
+              <span data-design-text-token="button">Crear cuenta</span>
+            </button>
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom spacer for vertical balance -->
+      <div class="h-lg" aria-hidden="true"></div>
+
+    </div>
+  </div>
+
+  <script>
+    window.validateSignIn = function () {
+      var email = document.getElementById('signin-email');
+      var pass = document.getElementById('signin-password');
+      var emailErr = document.getElementById('email-error');
+      var passErr = document.getElementById('password-error');
+      if (emailErr) emailErr.hidden = email && email.value.indexOf('@') !== -1;
+      if (passErr) passErr.hidden = pass && pass.value.trim().length > 0;
+      return false;
+    };
+  </script>
+
+
+</body></html>

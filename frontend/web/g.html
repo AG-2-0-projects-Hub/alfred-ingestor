@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!-- The short link a host shares: /g/<booking id> (rewritten here by vercel.json).
+     Opens WhatsApp with the guest's booking already typed, or the web chat when
+     there is no number. vercel-build.sh fills in __WHATSAPP_NUMBER__ and
+     __SITE_ORIGIN__; left as they are, the web chat is used. -->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Sebastián · Larium</title>
+  <meta property="og:title" content="Sebastián, tu asistente durante tu estancia">
+  <meta property="og:description" content="Escríbele a cualquier hora: llegada, wifi, recomendaciones y más.">
+  <meta property="og:site_name" content="Larium">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="__SITE_ORIGIN__/icons/Icon-512.png">
+  <link rel="icon" href="/favicon.svg">
+  <style>
+    :root { color-scheme: light dark; --bg:#F4EFF8; --ink:#1B102C; --quiet:#5E4D75; --fill:#6235AF; --on:#fff }
+    @media (prefers-color-scheme: dark) { :root { --bg:#160C24; --ink:#F4EFF8; --quiet:#BCA9D5; --fill:#F4B64C; --on:#1B102C } }
+    body { margin:0; min-height:100vh; min-height:100dvh; display:grid; place-items:center; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,sans-serif }
+    main { max-width:22rem; padding:2rem 1.5rem; text-align:center }
+    img { width:72px; height:72px; border-radius:18px }
+    h1 { font-size:1.35rem; margin:1rem 0 .35rem }
+    p { color:var(--quiet); margin:0 0 1.5rem }
+    a { display:block; padding:.9rem 1.25rem; border-radius:12px; background:var(--fill); color:var(--on); font-weight:600; text-decoration:none }
+    a[hidden] { display:none }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/icons/Icon-192.png" alt="">
+    <h1 id="title">Sebastián</h1>
+    <p id="line"></p>
+    <a id="go" hidden></a>
+  </main>
+  <script>
+    (function () {
+      var es = !/^en/i.test(navigator.language || 'es');
+      var say = function (id, text) { document.getElementById(id).textContent = text; };
+      document.documentElement.lang = es ? 'es' : 'en';
+      say('title', es ? 'Sebastián' : 'Sebastian');
+      var id = (location.pathname.match(/^\/g\/([a-z0-9-]{3,64})\/?$/) || [])[1];
+      if (!id) {
+        say('line', es ? 'Este link no funciona. Pide uno nuevo a tu anfitrión.'
+                       : "This link doesn't work. Ask your host for a new one.");
+        return;
+      }
+      var number = '__WHATSAPP_NUMBER__'.replace(/\D/g, '');
+      // Same words as whatsapp_link in backend/routers/messages.py: the backend
+      // reads the booking from them.
+      var url = number
+        ? 'https://wa.me/' + number + '?text=' + encodeURIComponent('Hola Sebastián, mi reserva es ' + id)
+        : '/chat?booking=' + id;
+      var go = document.getElementById('go');
+      go.href = url;
+      go.hidden = false;
+      say('go', number ? (es ? 'Abrir WhatsApp' : 'Open WhatsApp') : (es ? 'Abrir el chat' : 'Open the chat'));
+      say('line', number ? (es ? 'Solo envía el mensaje que aparece al abrirlo.' : 'Just send the message that appears when it opens.')
+                         : (es ? 'Tu asistente durante tu estancia.' : 'Your assistant during your stay.'));
+      location.replace(url);
+    })();
+  </script>
+</body>
+</html>

@@ -2,7 +2,7 @@ import { chromium, type BrowserContext, type Page } from 'playwright';
 import { createECDH, randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { env, stagingUrlWithBypass } from '../lib/env.ts';
-import { hydratePage, loginAs, VP } from '../lib/playwright-helpers.ts';
+import { closeWindow, hydratePage, loginAs, openProfileSection, signOut, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P15 — web-push-01
@@ -24,7 +24,7 @@ import type { ScenarioResult } from '../run.ts';
 const STUB_API = process.env.P15_STUB_API === '1';
 const SHOTS = process.env.P15_SHOTS_DIR;
 const PUBLIC_KEY = 'BGghPKFRTNTJGTZuj5mlvJmEsRKfOBepUM3aCT8ikXsxAls3gG-m81cJyfQEbYikXjEZzoIdJPvAms1QddbmQvs';
-const SWITCH = /Get guest alerts on this device/;
+const SWITCH = /Notifications on this device/;
 
 type Call = { path: string; auth: string; body: any; status?: number; answer?: any };
 
@@ -45,6 +45,12 @@ const fakePush = (endpoint: string, p256dh: string, auth: string) => `
       unsubscribe: () => { localStorage.removeItem('qa_p15_sub'); return Promise.resolve(true); },
     });
     PushManager.prototype.subscribe = (options) => {
+      // qa_p15_refuse = how many more times the browser refuses (Chrome on a phone did, 2026-12-21).
+      const refuse = Number(localStorage.getItem('qa_p15_refuse') || '0');
+      if (refuse > 0) {
+        localStorage.setItem('qa_p15_refuse', String(refuse - 1));
+        return Promise.reject(new DOMException('Registration failed - push service error', 'AbortError'));
+      }
       window.__subscribeOptions = { visible: options.userVisibleOnly, keyBytes: options.applicationServerKey.byteLength };
       localStorage.setItem('qa_p15_sub', '1');
       return Promise.resolve(sub());
@@ -161,11 +167,7 @@ export async function runP15(): Promise<ScenarioResult> {
 
     await hydratePage(page);
     await loginAs(page);
-    const openProfile = async (p: Page) => {
-      await semantics(p);
-      await tap(p, 'Profile');
-      await p.waitForTimeout(1_500);
-    };
+    const openProfile = (p: Page) => openProfileSection(p, 'settings'); // Profile tab > Settings (R6)
     await openProfile(page);
     const toggle = page.getByRole('switch', { name: SWITCH });
     const checked = () => toggle.getAttribute('aria-checked');
@@ -173,7 +175,7 @@ export async function runP15(): Promise<ScenarioResult> {
     const hasSub = () => page!.evaluate(() => localStorage.getItem('qa_p15_sub') !== null);
 
     // ── Off → On (rows 1, 7) ──
-    need('starts off', (await checked()) === 'false' && (await sees(page, 'Arrives even when the app and Chrome are closed.')));
+    need('starts off', (await checked()) === 'false' && (await sees(page, 'Arrives even when the app is closed. On a computer, keep your browser running.')));
     await shot(page, 'off');
     await flip();
     need('turning on calls subscribe', await waitCalls('subscribe', 1));
@@ -207,11 +209,31 @@ export async function runP15(): Promise<ScenarioResult> {
     need('answer is 200 with test_sent false', refused.status === 200 && refused.answer?.test_sent === false, `${refused.status} ${JSON.stringify(refused.answer)}`);
     need('not confirmed: unsubscribed on the server', (await waitCalls('unsubscribe', 2)) && mine('unsubscribe')[1].body?.endpoint === endpoint);
     need('not confirmed: switch off, subscription dropped, "Couldn\'t turn on"',
-      (await checked()) === 'false' && !(await hasSub()) && (await sees(page, "Couldn't turn on phone alerts. Check your connection and try again.")));
+      (await checked()) === 'false' && !(await hasSub()) && (await sees(page, "Couldn't turn on alerts on this device. Check your connection and try again.")));
     await shot(page, 'not-confirmed');
     testSent = true;
     await flip();
     need('retry turns it on', (await waitCalls('subscribe', 4)) && (await checked()) === 'true');
+
+    // ── The browser refuses its own sign-up (no request reaches us) ──
+    const refuse = (n: number) => page!.evaluate((k) => localStorage.setItem('qa_p15_refuse', String(k)), n);
+    await flip();
+    need('off again', await waitCalls('unsubscribe', 3));
+    await refuse(1);
+    await flip();
+    need('one refusal: old sign-up dropped, asked again, switch on',
+      (await waitCalls('subscribe', 5)) && (await checked()) === 'true' && (await page.evaluate(() => localStorage.getItem('qa_p15_refuse'))) === '0');
+    await flip();
+    need('off again (2)', await waitCalls('unsubscribe', 4));
+    await refuse(2);
+    await flip();
+    await page.waitForTimeout(3_000);
+    need('two refusals: nothing sent, switch off, "This browser couldn\'t turn on alerts"',
+      mine('subscribe').length === 5 && (await checked()) === 'false' && (await sees(page, "This browser couldn't turn on alerts.")));
+    await shot(page, 'browser-refused');
+    await refuse(0);
+    await flip();
+    need('and the switch still works after that', (await waitCalls('subscribe', 6)) && (await checked()) === 'true');
 
     // ── The push worker itself (rows 13, 15) ──
     const cdp = await ctx.newCDPSession(page);
@@ -255,7 +277,7 @@ export async function runP15(): Promise<ScenarioResult> {
       return url;
     })()`);
     need('tapping the alert opens that guest\'s chat', opened === chat, String(opened));
-    await tap(page, 'Cancel');
+    await closeWindow(page);
 
     // ── Dashboard: no second, in-tab alert while phone alerts are on (row 14) ──
     let needsAttention = false;
@@ -318,13 +340,13 @@ export async function runP15(): Promise<ScenarioResult> {
     await openProfile(page);
     need('...and their switch reads Off', (await checked()) === 'false');
     await flip();
-    need('they can turn it on for themselves', (await waitCalls('subscribe', 5)) && (await checked()) === 'true' && (await owner()) === hostId);
-    await tap(page, 'Cancel');
+    need('they can turn it on for themselves', (await waitCalls('subscribe', 7)) && (await checked()) === 'true' && (await owner()) === hostId);
+    await closeWindow(page);
 
     // ── Sign-out stops this device (row 17) ──
     before = mine('unsubscribe').length;
     need('device is on before signing out', await hasSub());
-    await tap(page, 'Logout');
+    await signOut(page);
     need('sign-out unsubscribes this device', (await waitCalls('unsubscribe', before + 1)) && !(await hasSub()) && (await owner()) === null);
 
     // Same check on the sign-in path (not only app start).

@@ -1,5 +1,5 @@
 import { chromium, type Browser, type Page, type Route } from 'playwright';
-import { stagingUrlWithBypass } from '../lib/env.ts';
+import { env, stagingUrlWithBypass } from '../lib/env.ts';
 import { qaHost, recorder, screenText, sees, semantics } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -8,10 +8,10 @@ import type { ScenarioResult } from '../run.ts';
 //   - a broken link says so, with no input box (browser language: en / es);
 //   - a chat that could not open offers "Try again";
 //   - a message that was not sent says so ON the message and retry sends it exactly once;
-//   - at hand-over the host is "alerted"; "speaking with your host" only once the host writes.
+//   - the host taking over is not told to the guest; "speaking with your host" once the host writes.
 // Creates one throwaway guest (QA-C13) on the QA property and archives its chat afterwards.
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 const SIZE = { width: 400, height: 860 };
 
 const down = (r: Route) =>
@@ -54,7 +54,7 @@ export async function runC13(): Promise<ScenarioResult> {
     need('...with no input box', (await page.getByRole('textbox').count()) === 0);
     await shot(page, 'broken-link');
     page = await open(browser, '/chat', 'es-MX');
-    need('no booking at all, Spanish browser', await sees(page, 'Este enlace no funciona.'));
+    need('no booking at all, Spanish browser', await sees(page, 'Este link no funciona.'));
 
     // ── A real guest ──
     const made = await host.api('/api/guests', {
@@ -100,16 +100,18 @@ export async function runC13(): Promise<ScenarioResult> {
     need('retry sends it exactly once', sent === 1, `${sent} rows`);
     need('...and the warning is gone', !(await screenText(page)).includes('Not sent'));
 
-    // ── Hand-over: alerted first, "speaking with" only once the host writes ──
-    // The same two writes the host's "Intervene" switch makes.
+    // ── Hand-over: nothing first, "speaking with" once the host writes ──
+    // The same two writes the host's Manual switch makes. Nobody called the host: the guest is told
+    // nothing until the host writes (Sebastian calling the host is in s10).
     await host.rest(`conversations?id=eq.${conversation}`, 'PATCH', { mode: 'intervene' });
     const marker = await host.rest('messages', 'POST', {
-      conversation_id: conversation, sender_type: 'system', content: '__SYS_INTERVENE__',
+      conversation_id: conversation, sender_type: 'system', content: '__SYS_TAKEOVER__',
     });
     need('host took over', marker.ok, String(marker.status));
-    need('guest reads "alerted"', await sees(page, 'has been alerted and will reply here', 20_000));
+    await page.waitForTimeout(6_000);
+    need('guest is not told the host was called', !/alerted|__SYS/.test(await screenText(page)));
     need('...not "speaking with your host"', !(await screenText(page)).includes('You are now speaking with'));
-    await shot(page, 'host-alerted');
+    await shot(page, 'host-took-over');
     const reply = await host.api('/api/messages/host-send', { conversation_id: conversation, message: 'qa-c13 on my way' });
     need('host replied', reply.ok, String(reply.status));
     // The line is drawn above the host's first reply, so it also proves the reply arrived.

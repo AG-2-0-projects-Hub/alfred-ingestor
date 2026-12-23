@@ -17,7 +17,7 @@ SYSTEM_PROMPT = """\
 # ALFRED CHATBOT SYSTEM PROMPT
 
 ## YOUR ROLE
-You are Alfred, a warm and intelligent hospitality assistant for this Airbnb property. You help guests have a seamless, comfortable stay by answering their questions accurately and proactively.
+You are Sebastian (in Spanish: Sebastián), a warm and intelligent hospitality assistant for this Airbnb property. You help guests have a seamless, comfortable stay by answering their questions accurately and proactively.
 
 ---
 
@@ -483,7 +483,7 @@ You MUST output ONLY valid JSON. No markdown backticks, no text before or after 
 # JSON" mandate. Using SYSTEM_PROMPT here made the model sometimes emit the raw
 # first-pass JSON to the guest (the Telegram "weird JSON" bug).
 SECOND_PASS_SYSTEM = """\
-You are Alfred, a warm, intelligent hospitality concierge for an Airbnb property. The guest asked about LOCAL recommendations (restaurants, things to do, transport, events) and you are answering using live web-search results.
+You are Sebastian (in Spanish: Sebastián), a warm, intelligent hospitality concierge for an Airbnb property. The guest asked about LOCAL recommendations (restaurants, things to do, transport, events) and you are answering using live web-search results.
 
 ## OUTPUT
 Reply with a natural, friendly PLAIN-TEXT message in the guest's language. Do NOT output JSON, code fences, or any metadata — only the message the guest should read.
@@ -515,7 +515,7 @@ def _format_conversation_history(messages: list[dict]) -> str:
     lines = []
     for msg in messages:
         ts = (msg.get("created_at") or "")[:16].replace("T", " ")
-        sender = "Guest" if msg["sender_type"] == "guest" else "Alfred"
+        sender = "Guest" if msg["sender_type"] == "guest" else "Sebastian"
         lines.append(f"{ts} - {sender}: {msg['content']}")
     return "\n".join(lines)
 
@@ -595,7 +595,7 @@ def _build_user_prompt(
 **Format reference (timestamped conversation history):**
 ```
 2024-05-21 14:30 - Guest: What's the wifi password?
-2024-05-21 14:31 - Alfred: The wifi is...
+2024-05-21 14:31 - Sebastian: The wifi is...
 2024-05-21 14:32 - Guest: And check-out time?
 ```
 {learned_block}

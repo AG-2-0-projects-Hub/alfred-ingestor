@@ -45,6 +45,13 @@ createServer(async (req, res) => {
       return;
     }
     const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
+    // Same rewrite as vercel.json, and the number vercel-build.sh fills in.
+    if (/^g[/\\][^/\\]+$/.test(rel)) {
+      const number = /^WHATSAPP_NUMBER=(.*)$/m.exec(await readFile(join(ROOT, 'assets/.env'), 'utf8'))?.[1] ?? '';
+      res.writeHead(200, { 'content-type': TYPES['.html'] });
+      res.end((await readFile(join(ROOT, 'g.html'), 'utf8')).replaceAll('__WHATSAPP_NUMBER__', number).replaceAll('__SITE_ORIGIN__', ''));
+      return;
+    }
     let file = join(ROOT, rel || 'index.html');
     if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
     const body = await readFile(file).catch(() => readFile((file = join(ROOT, 'index.html'))));

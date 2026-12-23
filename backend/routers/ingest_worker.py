@@ -214,6 +214,11 @@ async def _scrape_and_save(property_id: str, airbnb_url: str) -> dict:
     thumbnail_url = _pick_hero_url(scraped_markdown, curated_photos)
     if thumbnail_url:
         try:
+            # A cover the host picked on the property page (R4) is theirs: a
+            # re-train must not overwrite it. Read right before the upload so a
+            # pick made while the scrape ran still wins.
+            if await asyncio.to_thread(supabase_client.get_main_photo_url, property_id):
+                return scrape_data
             await asyncio.to_thread(supabase_client.upload_hero_image, property_id, thumbnail_url)
         except Exception as exc:
             print(f"Hero image upload failed (non-fatal): {exc}")
@@ -372,8 +377,10 @@ async def run_process_file(property_id: str, run_id: str, filename: str, retry_c
         )
         succeeded = True
     except Exception as exc:
-        if is_final_attempt:
-            sentry_sdk.capture_exception(exc)
+        unsupported = isinstance(exc, file_processor.UnsupportedFile)
+        if is_final_attempt or unsupported:
+            if not unsupported:
+                sentry_sdk.capture_exception(exc)
             await asyncio.to_thread(
                 supabase_client.record_ingest_file_result,
                 property_id, run_id, filename, "failed", error=str(exc),

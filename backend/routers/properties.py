@@ -3,6 +3,7 @@ import logging
 import os
 
 from fastapi import APIRouter, File, Header, HTTPException, UploadFile
+from pydantic import BaseModel
 from services import supabase_client
 
 log = logging.getLogger(__name__)
@@ -106,6 +107,34 @@ async def soft_delete_property(
     if result == "forbidden":
         raise HTTPException(status_code=403, detail="Not your property")
     return {"status": "deleted"}
+
+
+class MainPhotoRequest(BaseModel):
+    url: str
+
+
+@router.post("/property/{property_id}/main-photo")
+async def set_main_photo(
+    property_id: str,
+    body: MainPhotoRequest,
+    authorization: str | None = Header(default=None),
+):
+    """The host picks one of the home's own scraped photos as its cover. Same
+    ownership check as soft-delete; a soft-deleted home is refused; only a URL
+    already in this home's curated photos is accepted (422 otherwise)."""
+    owner_id = await _require_host_id(authorization)
+    result = await asyncio.to_thread(
+        supabase_client.set_main_photo, property_id, owner_id, body.url
+    )
+    if result in ("not_found", "gone"):
+        raise HTTPException(status_code=404, detail="Property not found")
+    if result == "forbidden":
+        raise HTTPException(status_code=403, detail="Not your property")
+    if result == "not_curated":
+        raise HTTPException(status_code=422, detail="That photo is not one of this property's photos")
+    if result == "download_failed":
+        raise HTTPException(status_code=502, detail="Could not fetch that photo")
+    return {"status": "ok", "main_photo_url": body.url}
 
 
 @router.post("/property/{property_id}/cancel-initial-train")

@@ -6,18 +6,18 @@ import { judgeScreenshot } from '../lib/screenshot-judge.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // T4 — guest-links-01
-// Layer 2 (Playwright + staging backend). The one "Guest Links" block (B3b), in the live chat
-// popup, the live chat page (desktop and phone) and the "Links ready" dialog:
-//   - a header, one line, and a Copy button per channel (web always; WhatsApp and Telegram only
+// Layer 2 (Playwright + staging backend). The one guest links block (B3b, R5), in the live chat
+// popup, the live chat page (desktop: side panel; phone: ⋮ > Guest links); and the new-link sheet's links:
+//   - "{guest}’s links", one line, and a Copy button per channel (web always; WhatsApp and Telegram only
 //     when the app is set up with them); no raw web addresses on screen;
 //   - Copy puts the right link on the clipboard (web link, wa.me link with the booking in its
 //     message, t.me link with ?start=);
 //   - a browser that blocks the clipboard gets the link as selectable text instead of "Copied!";
-//   - "Links ready" has no host-link row and no big "Copy guest link" button; its Copy buttons are
-//     gold (2026-12-10; in the live chat they stay outlined), and "Open Host Chat" stays.
+//   - the sheet's links have no host-link row; "Share on WhatsApp" is the gold button, each Copy is
+//     outlined (R7), and "Open the chat" stays.
 // Throwaway guests QA-T4-… on the QA property, archived afterwards.
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 const PROP_NAME = 'Beautiful House with Cascade Pool';
 
 export async function runT4(): Promise<ScenarioResult> {
@@ -84,8 +84,8 @@ export async function runT4(): Promise<ScenarioResult> {
     const looksRight = async (p: Page, where: string) => {
       await semantics(p);
       const text = await screenText(p);
-      check(`${where}: header and line`, text.includes('Guest Links') && text.includes('Send your guest one of these. Alfred answers on whichever they use.'));
-      check(`${where}: web row`, text.includes('Guest chat web link'));
+      check(`${where}: header and line`, text.includes(`${guestName}’s links`) && text.includes('Send any of these links. Sebastian answers on all.'));
+      check(`${where}: web row`, text.includes('Web chat'));
       check(`${where}: WhatsApp row ${hasWhatsapp ? 'shown' : 'hidden'}`, text.includes('WhatsApp') === hasWhatsapp);
       check(`${where}: Telegram row ${hasTelegram ? 'shown' : 'hidden'}`, text.includes('Telegram') === hasTelegram);
       check(`${where}: no raw web address on screen`, !text.includes('http') && !text.includes('chat?booking='));
@@ -93,7 +93,9 @@ export async function runT4(): Promise<ScenarioResult> {
     };
 
     // ── 1. The live chat popup on the dashboard ──
-    let ctx = await newCtx(false);
+    // Under 1024 px wide: from there the dashboard opens the chat beside the Chats list instead.
+    const WINDOW = { width: 1000, height: 2000 };
+    let ctx = await newCtx(false, WINDOW);
     page = await ctx.newPage();
     await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
     await page.waitForTimeout(8_000);
@@ -106,16 +108,22 @@ export async function runT4(): Promise<ScenarioResult> {
     const copy = async (title: string) => {
       await semantics(page!);
       await page!.getByRole('button', { name: `Copy ${title}`, exact: true }).last().click();
-      await page!.waitForTimeout(800);
+      // "Copied" stays up for 3 s only: look for it right away, before the clipboard is read.
+      const said = await page!.waitForFunction(
+        (t) => [...document.querySelectorAll('flt-semantics')].some((e) => `${e.getAttribute('aria-label') ?? ''} ${e.textContent ?? ''}`.includes(t)),
+        `Copied ${title}`, { timeout: 3_000, polling: 100 },
+      ).then(() => true, () => false);
+      await page!.waitForTimeout(300);
+      return said;
     };
-    await copy('Guest chat web link');
+    const said = await copy('Web chat');
     const web = await clip(page);
     check('popup: Copy puts the web link on the clipboard', /^https?:\/\//.test(web) && web.includes(booking), web.replace(booking, '<booking>').slice(0, 80));
-    check('popup: the button says Copied', (await screenText(page)).includes('Copied Guest chat web link'));
+    check('popup: the button says Copied', said);
     if (hasWhatsapp) {
       await copy('WhatsApp');
       const wa = await clip(page);
-      check('popup: WhatsApp link is wa.me with the booking in its message', wa.includes('wa.me/') && wa.includes(encodeURIComponent(`Hola Alfred, mi reserva es ${booking}`)), wa.replace(booking, '<booking>').slice(0, 90));
+      check('popup: WhatsApp link is wa.me with the booking in its message', wa.includes('wa.me/') && wa.includes(encodeURIComponent(`Hola Sebastián, mi reserva es ${booking}`)), wa.replace(booking, '<booking>').slice(0, 90));
     }
     if (hasTelegram) {
       await copy('Telegram');
@@ -125,7 +133,7 @@ export async function runT4(): Promise<ScenarioResult> {
     await ctx.close();
 
     // ── 2. The clipboard is blocked: the link is shown, selectable ──
-    ctx = await newCtx(true);
+    ctx = await newCtx(true, WINDOW);
     page = await ctx.newPage();
     await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
     await page.waitForTimeout(8_000);
@@ -133,7 +141,7 @@ export async function runT4(): Promise<ScenarioResult> {
     await page.getByRole('button', { name: new RegExp(guestName) }).first().click();
     await page.waitForTimeout(4_000);
     await semantics(page);
-    await page.getByRole('button', { name: 'Copy Guest chat web link', exact: true }).last().click();
+    await page.getByRole('button', { name: 'Copy Web chat', exact: true }).last().click();
     await page.waitForTimeout(1_500);
     await semantics(page);
     const blockedText = await screenText(page);
@@ -143,7 +151,7 @@ export async function runT4(): Promise<ScenarioResult> {
     let verdict = { pass: false, notes: 'judge unavailable' };
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
-        verdict = await judgeScreenshot(png, "A dialog with a Guest Links section. Under the first row (Guest chat web link) there is a small line \"Couldn't copy automatically. Select the link and copy it:\" followed by a web address that contains \"chat?booking=\".");
+        verdict = await judgeScreenshot(png, "A chat window with a side panel holding the guest's links (a heading ending in \"links\"). Under the \"Web chat\" row there is a small line \"Couldn't copy automatically. Select the link and copy it:\" followed by a web address that contains \"chat?booking=\".");
         break;
       } catch (e) {
         verdict = { pass: false, notes: `judge unavailable: ${(e as Error).message.slice(0, 60)}` };
@@ -151,11 +159,11 @@ export async function runT4(): Promise<ScenarioResult> {
       }
     }
     check('blocked: shows the link to select', verdict.pass, verdict.notes.slice(0, 120));
-    check('blocked: never says Copied', !blockedText.includes('Copied Guest chat web link') && !blockedText.includes('Copied!'));
+    check('blocked: never says Copied', !blockedText.includes('Copied Web chat') && !blockedText.includes('Copied!'));
     await shot(page, 'popup-blocked');
     await ctx.close();
 
-    // ── 3. The live chat page: desktop, then phone (the sheet behind the link icon) ──
+    // ── 3. The live chat page: desktop, then phone (⋮ > Guest links) ──
     ctx = await newCtx(false, VP);
     page = await ctx.newPage();
     await page.goto(stagingUrlWithBypass(`/chat-live?booking=${booking}&property=${PROP}`), { waitUntil: 'networkidle', timeout: 60_000 });
@@ -165,7 +173,10 @@ export async function runT4(): Promise<ScenarioResult> {
     await page.setViewportSize({ width: 400, height: 860 });
     await page.waitForTimeout(2_000);
     await semantics(page);
-    await page.getByRole('button', { name: 'Guest links' }).first().click();
+    await page.getByRole('button', { name: 'More', exact: true }).first().click();
+    await page.waitForTimeout(800);
+    await semantics(page);
+    await page.getByRole('menuitem', { name: 'Guest links' }).first().click();
     await page.waitForTimeout(1_500);
     await looksRight(page, 'page phone sheet');
     await shot(page, 'page-phone-sheet');
@@ -177,33 +188,41 @@ export async function runT4(): Promise<ScenarioResult> {
     await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
     await page.waitForTimeout(8_000);
     await semantics(page);
-    await page.getByRole('button', { name: /^New guest link/ }).first().click();
+    await page.getByRole('button', { name: /\+ New link/ }).first().click();
     await page.waitForTimeout(1_000);
-    // One property opens the form straight away; several open a menu first.
-    if (await page.getByText(PROP_NAME, { exact: true }).count() > 1) await page.getByText(PROP_NAME, { exact: true }).last().click();
-    await page.waitForTimeout(2_500);
+    await page.waitForTimeout(1_500);
     await semantics(page);
-    check('ready: the form opened for that property', await sees(page, 'Generate Link', 8_000));
+    // With several ready homes the picker starts empty.
+    if (!(await screenText(page)).includes(PROP_NAME)) {
+      await page.getByRole('button', { name: /Property/ }).last().click();
+      await page.waitForTimeout(1_200);
+      await page.getByRole('menuitem', { name: PROP_NAME }).last().click();
+      await page.waitForTimeout(1_500);
+    }
+    check('ready: the form is on that property', (await screenText(page)).includes(PROP_NAME) && (await sees(page, 'Create link', 8_000)));
+    await page.getByRole('textbox', { name: /Guest name/ }).first().click();
+    await page.waitForTimeout(300);
     await page.keyboard.type(readyName, { delay: 25 });
-    await page.getByRole('button', { name: 'Add later' }).first().click();
-    check('ready: the links are ready', await sees(page, 'Guest Links', 15_000));
+    await page.getByRole('button', { name: 'Add dates later' }).first().click();
+    check('ready: the links are ready', await sees(page, 'Ready for', 15_000));
     await semantics(page);
     const readyText = await screenText(page);
     check('ready: no host-link row', !readyText.includes('Host link') && !readyText.includes('Host Link'));
-    check('ready: Open Host Chat is still there', readyText.includes('Open Host Chat'));
-    check('ready: the three-channel block, no raw address', readyText.includes('Guest chat web link') && !readyText.includes('http'));
+    check('ready: "Open the chat" is there', readyText.includes('Open the chat'));
+    check('ready: the three channels, no raw address', readyText.includes('Web chat') && !/wa\.me|t\.me|booking=/.test(readyText)); // the message shows its own short link
     const rec = ((await (await host.rest(`guests?name=eq.${readyName}&select=booking_id&limit=1`)).json()) as { booking_id: string }[])[0];
     if (rec) bookings.push(rec.booking_id);
     check('ready: the guest was stored', !!rec);
-    // No big button any more; the row's own Copy is the gold one.
+    // The one gold button is Share; the Copy buttons are outlined (R7).
     check('ready: no "Copy guest link" button', (await page.getByRole('button', { name: 'Copy guest link', exact: true }).count()) === 0);
-    const main = page.getByRole('button', { name: 'Copy Guest chat web link', exact: true }).last();
+    const main = page.getByRole('button', { name: 'Copy Web chat', exact: true }).last();
+    const share = await page.getByRole('button', { name: 'Share on WhatsApp', exact: true }).last().boundingBox();
     const mb = await main.boundingBox();
     check('ready: the web link has its Copy button', !!mb);
-    if (mb) {
+    if (mb && share) {
       await page.mouse.move(1, 1);
-      const [fill] = await samplePoints(page, [[mb.x + 8, mb.y + mb.height / 2]]);
-      check('ready: ... and it is gold', near(fill, GOLD, 16), fill.join(','));
+      const [copyFill, shareFill] = await samplePoints(page, [[mb.x + 8, mb.y + mb.height / 2], [share.x + 8, share.y + share.height / 2]]);
+      check('ready: Share is gold, Copy is not', near(shareFill, GOLD, 16) && !near(copyFill, GOLD, 16), `${shareFill.join(',')} / ${copyFill.join(',')}`);
       await main.click();
       await page.waitForTimeout(800);
       const link = await clip(page);

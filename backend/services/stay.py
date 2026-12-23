@@ -23,7 +23,8 @@ MAX_AHEAD = timedelta(days=366)
 
 
 class StayError(ValueError):
-    """Host-facing reason the dates were refused (mapped to HTTP 422)."""
+    """Host-facing reason the dates were refused (mapped to HTTP 422). The app
+    knows these texts and shows them translated (api_client.dart `_reasons`)."""
 
 
 _HHMM = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
@@ -133,19 +134,21 @@ def prompt_block(desc: dict, now: datetime | None = None) -> str:
             f"Check-out: {day(desc['check_out_date'])}{f' by {cout}' if cout else ''}")
 
 
-def short_range(desc: dict) -> str:
+def short_range(desc: dict, months: list[str] | None = None) -> str:
     """describe()'s result as '10–12 Dec' / '30 Dec – 2 Jan', for the host alert.
-    Provisional = "" — those dates are a guess."""
+    Provisional = "" — those dates are a guess. `months` = 12 short month names
+    in the host's language; without it, English."""
     if desc.get("provisional"):
         return ""
     a = date.fromisoformat(desc["check_in_date"])
     b = date.fromisoformat(desc["check_out_date"])
-    end = f"{b.day} {b:%b}"
+    mon = lambda d: months[d.month - 1] if months else f"{d:%b}"  # noqa: E731
+    end = f"{b.day} {mon(b)}"
     if a == b:
         return end
     if (a.year, a.month) == (b.year, b.month):
         return f"{a.day}–{end}"
-    return f"{a.day} {a:%b} – {end}"
+    return f"{a.day} {mon(a)} – {end}"
 
 
 # ── What we already know about the listing ───────────────────────────────────

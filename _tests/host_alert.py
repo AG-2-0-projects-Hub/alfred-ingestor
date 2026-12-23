@@ -86,7 +86,7 @@ check("name and property lead the alert", t[0] == "🔔 <b>Juanito pestanas · B
 check("stay dates, no off-by-one without a check-out time", t[1] == "Stay: 10–12 Dec")
 check("message is quoted, no literal 'Guest:'", "“Help!”" in t and "Guest:" not in SENT["telegram"])
 check("email subject names the guest",
-      SENT["subject"] == "🔔 Alfred needs you — Juanito pestanas · Bungalow")
+      SENT["subject"] == "🔔 Sebastian needs you — Juanito pestanas · Bungalow")
 check("email body names the guest and dates",
       "<b>Juanito pestanas · Bungalow</b>" in SENT["html"] and "Stay: 10–12 Dec" in SENT["html"])
 
@@ -131,7 +131,8 @@ check("follow-up while the host has taken over names the guest",
       handle(guest(), "intervene").startswith("💬 <b>Juanito pestanas · Bungalow</b>"))
 check("message after the stay ended names the guest",
       handle(guest(dates=("2026-01-10", "2026-01-12")), "autopilot")
-      .startswith("🔔 <b>Juanito pestanas · Bungalow</b>\nStay: 10–12 Jan\nReason: stay ended"))
+      .startswith("🔔 <b>Juanito pestanas · Bungalow</b>\nStay: 10–12 Jan\n"
+                  "Your guest wrote after the stay ended."))
 
 print(f"\n{len(failures)} failure(s)")
 sys.exit(1 if failures else 0)

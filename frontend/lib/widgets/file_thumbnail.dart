@@ -1,7 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/app_theme.dart';
+import '../utils/file_kind.dart';
 
+/// Where a home's uploaded file is stored.
+String uploadPath(String propertyId, String fileName) =>
+    '$propertyId/user_uploads/$fileName';
+
+/// Deletes an uploaded file, so the next training no longer reads it. Throws
+/// when it is still there afterwards.
+Future<void> deleteUpload(String propertyId, String fileName) async {
+  final files = Supabase.instance.client.storage.from('Property_assets');
+  final removed = await files.remove([uploadPath(propertyId, fileName)]);
+  // Nothing removed: either it was already gone, or we weren't allowed.
+  if (removed.isEmpty &&
+      (await files.list(
+              path: '$propertyId/user_uploads',
+              searchOptions: SearchOptions(search: fileName)))
+          .any((f) => f.name == fileName)) {
+    throw const StorageException('not removed');
+  }
+}
+
+/// A small picture of a stored photo, an icon for anything else. The photo is
+/// the full file (the storage plan has no resizing), so it is asked for only
+/// once the row is near the screen, and decoded small. Decorative: the file's
+/// name is next to it.
 class FileThumbnail extends StatefulWidget {
   final String propertyId;
   final String fileName;
@@ -19,96 +43,88 @@ class FileThumbnail extends StatefulWidget {
 
 class _FileThumbnailState extends State<FileThumbnail> {
   String? _imageUrl;
-  bool _isImage = false;
+  bool _asked = false;
+  ScrollPosition? _scroll;
+
+  bool get _wanted => !_asked && fileKind(widget.fileName) == FileKind.photo;
 
   @override
-  void initState() {
-    super.initState();
-    _determineKind();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_wanted) return;
+    _scroll?.removeListener(_loadIfNear);
+    _scroll = Scrollable.maybeOf(context)?.position;
+    _scroll?.addListener(_loadIfNear);
   }
 
-  Future<void> _determineKind() async {
-    final ext = widget.fileName.toLowerCase().split('.').last;
-    final imgExts = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'gif'];
-    if (imgExts.contains(ext)) {
-      _isImage = true;
-      try {
-        final url = await Supabase.instance.client.storage
-            .from('Property_assets')
-            .createSignedUrl('${widget.propertyId}/${widget.fileName}', 3600);
-        if (mounted) setState(() => _imageUrl = url);
-      } catch (_) {
-        _isImage = false;
-        if (mounted) setState(() {});
-      }
+  @override
+  void dispose() {
+    _scroll?.removeListener(_loadIfNear);
+    super.dispose();
+  }
+
+  Future<void> _loadIfNear() async {
+    if (_asked || !mounted) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final y = box.localToGlobal(Offset.zero).dy;
+    if (y > MediaQuery.sizeOf(context).height + 200 || y < -200) return;
+    _asked = true;
+    _scroll?.removeListener(_loadIfNear);
+    try {
+      final url = await Supabase.instance.client.storage
+          .from('Property_assets')
+          .createSignedUrl(uploadPath(widget.propertyId, widget.fileName), 3600);
+      if (mounted) setState(() => _imageUrl = url);
+    } catch (_) {
+      // The icon stays.
     }
   }
 
-  ({IconData icon, Color color}) _iconFor(BuildContext context, String ext) {
-    switch (ext) {
-      case 'pdf':
-        return (icon: Icons.picture_as_pdf_rounded, color: context.palette.danger);
-      case 'doc':
-      case 'docx':
-        return (icon: Icons.description_rounded, color: context.palette.primary);
-      case 'csv':
-      case 'xlsx':
-      case 'xls':
-        return (icon: Icons.table_chart_rounded, color: context.palette.success);
-      case 'm4a':
-      case 'mp3':
-      case 'wav':
-      case 'ogg':
-        return (icon: Icons.audiotrack_rounded, color: context.palette.brand);
-      case 'txt':
-      case 'md':
-        return (icon: Icons.notes_rounded, color: context.palette.textSecondary);
-      default:
-        return (icon: Icons.insert_drive_file_rounded, color: context.palette.textSecondary);
-    }
+  Widget _icon(BuildContext context) {
+    final p = context.palette;
+    final (icon, color) =
+        switch (widget.fileName.toLowerCase().split('.').last) {
+      'pdf' => (Icons.picture_as_pdf_rounded, p.danger),
+      'doc' || 'docx' => (Icons.description_rounded, p.primary),
+      'csv' || 'xlsx' || 'xls' => (Icons.table_chart_rounded, p.success),
+      'm4a' || 'mp3' || 'wav' || 'ogg' || 'aac' || 'webm' => (
+          Icons.audiotrack_rounded,
+          p.brand
+        ),
+      'txt' || 'md' || 'json' => (Icons.notes_rounded, p.textSecondary),
+      'jpg' || 'jpeg' || 'png' || 'webp' || 'gif' || 'heic' => (
+          Icons.image_outlined,
+          p.textSecondary
+        ),
+      _ => (Icons.insert_drive_file_rounded, p.textSecondary),
+    };
+    return Icon(icon, size: 20, color: color);
   }
 
   @override
   Widget build(BuildContext context) {
-    final ext = widget.fileName.toLowerCase().split('.').last;
-    return Tooltip(
-      message: widget.fileName,
-      child: Semantics(
-        label: 'File: ${widget.fileName}',
-        image: _isImage,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            width: widget.size,
-            height: widget.size,
-            color: context.palette.surfaceAlt,
-            child: _isImage && _imageUrl != null
-                ? Image.network(
-                    _imageUrl!,
-                    fit: BoxFit.cover,
-                    loadingBuilder: (_, child, progress) {
-                      if (progress == null) return child;
-                      return Center(
-                        child: SizedBox(
-                          width: widget.size * 0.4,
-                          height: widget.size * 0.4,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: context.palette.textMuted,
-                          ),
-                        ),
-                      );
-                    },
-                    errorBuilder: (_, __, ___) {
-                      final ico = _iconFor(context, ext);
-                      return Icon(ico.icon, size: 20, color: ico.color);
-                    },
-                  )
-                : Builder(builder: (ctx) {
-                    final ico = _iconFor(ctx, ext);
-                    return Icon(ico.icon, size: 20, color: ico.color);
-                  }),
-          ),
+    // Checked after every build too: a row built inside a hidden tab is only
+    // near the screen once the tab is opened, which rebuilds it.
+    if (_wanted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadIfNear());
+    }
+    final px = (widget.size * MediaQuery.devicePixelRatioOf(context) * 1.5).round();
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          width: widget.size,
+          height: widget.size,
+          color: context.palette.surfaceAlt,
+          child: _imageUrl == null
+              ? _icon(context)
+              : Image.network(
+                  _imageUrl!,
+                  fit: BoxFit.cover,
+                  cacheWidth: px,
+                  errorBuilder: (ctx, __, ___) => _icon(ctx),
+                ),
         ),
       ),
     );

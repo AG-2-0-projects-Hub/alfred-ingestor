@@ -15,6 +15,18 @@ the founder says "orchestrate this".
 `Verified:`. Frontend changes need a new or changed file under `_tests/runner/scenarios/`; `_scripts/wrap_up.sh`
 checks this.
 
+## One place for decisions (founder, 2026-12-19)
+The founder reads and answers only in the **main session**. With several sessions open, going from one to another is confusing.
+- **Step sessions never ask the founder anything** in their own window, not even at the end of a report. Every question, choice, blocker and
+  finished plan goes to the main session with SendMessage, with a recommendation. Their own window only says "sent to the main session".
+- While waiting, they keep working on whatever does not depend on the answer.
+- If the founder does write something in a step session, it reports that to the main session straight away.
+- **The main session** answers technical questions itself and brings only real product, look or risk decisions to the founder, numbered, with the step's
+  name and a recommendation. With more than one step running, its updates end with an "Open for you" list (or "nothing open").
+- It asks for an idle notice (`notify_when_idle`) on each running step session, so a stopped one is noticed here.
+- Exception: a permission prompt can only be approved in the window that shows it.
+- Every handoff carries these rules.
+
 ## Step sessions: checks before reporting Phase 2
 - **Flutter:** `flutter analyze` (via `wsl bash -lc`; only the 3 old info notes are allowed) and `flutter test`.
 - **Playwright:** `cd _tests/runner && npx tsc --noEmit`. New scenarios go in `scenarios/`, wired into `run.ts`, with a
@@ -22,7 +34,12 @@ checks this.
 - **Before a push, test locally:** a local release build served with `/api` proxied to the staging backend
   (`_tests/runner/lib/local-serve.ts`).
 - **Backend offline checks:** `_tests/*.py` style, using `backend/venv/bin/python`.
-- **Replay:** every scenario whose `touches:` overlaps the changed files. App-wide changes (theme) replay all UI scenarios.
+- **Replay, single step:** every scenario whose `touches:` overlaps the changed files. App-wide changes (theme) replay all UI scenarios.
+- **Replay, parallel rounds (founder, 2026-12-19: lighter testing):** each test set runs once, at the right stage.
+  1. Step session: its own new scenario + the few directly affected ones named in its handoff.
+  2. Main session, on the joined build: every scenario whose `touches:` overlaps the round, once.
+  3. Deployed staging: the automated Critical Path scenarios + the round's new scenarios.
+  A test that fails once and passes on a rerun counts as unexplained, not as passed.
 - **Screenshots:** 2 per changed screen/state: phone (~400) LIGHT + desktop (1280) DARK, after only (a "before"
   shot only when it is the reproduction). The full 1280/400 x dark/light set only for theme or colour changes.
   Read each image once; don't re-open shots already described in the report.

@@ -1,5 +1,6 @@
 import { chromium, type BrowserContext, type Page, type Route } from 'playwright';
-import { hydratePage, loginAs, qaHost, recorder, screenText, sees, semantics } from '../lib/playwright-helpers.ts';
+import { env } from '../lib/env.ts';
+import { hydratePage, loginAs, pressTip, qaHost, recorder, screenText, sees, semantics, tapFirstCardBody } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // B18 — knowledge-tab-minimal-01
@@ -27,7 +28,7 @@ import type { ScenarioResult } from '../run.ts';
 // (The developer account in 6 is the QA host with is_dev switched on in the browser's copy of its
 // profile; nothing is saved.)
 
-const QA_PROPERTY_ID = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f';
+const QA_PROPERTY_ID = env.testPropertyId;
 
 const LEARNED = [
   { category: 'amenities', problem_summary: 'Where are the extra towels?', solution_summary: 'In the hall closet, second shelf.', reviewed: false, resolved_at: '2026-12-08T10:00:00Z' },
@@ -110,8 +111,8 @@ export async function runB18(): Promise<ScenarioResult> {
     return { ctx, p };
   };
   const openKnowledge = async (p: Page) => {
-    await p.getByRole('button', { name: 'Details', exact: true }).first().click({ timeout: 15_000 });
-    await p.waitForTimeout(2_500);
+    await tapFirstCardBody(p);
+    await p.waitForTimeout(1_000);
     await p.getByRole('tab', { name: 'Knowledge', exact: true }).last().click({ timeout: 8_000 });
     await p.waitForTimeout(2_000);
   };
@@ -121,7 +122,7 @@ export async function runB18(): Promise<ScenarioResult> {
     const panel = document.querySelector('flt-semantics[role=tabpanel]');
     return panel ? panel.querySelectorAll('flt-semantics[role=button]').length : -1;
   });
-  const composer = (p: Page) => p.getByRole('textbox', { name: /Tell Alfred something new/ });
+  const composer = (p: Page) => p.getByRole('textbox', { name: /Tell Sebastian something new/ });
 
   try {
     // One login; every context below reuses the session.
@@ -139,10 +140,10 @@ export async function runB18(): Promise<ScenarioResult> {
       await openKnowledge(p);
       const text = await screenText(p);
       need('writing box is the first thing', await composer(p).count() === 1);
-      need('Voice note is there', await p.getByRole('button', { name: 'Record Voice Note' }).count() === 1);
+      need('Voice note is there', await p.getByRole('button', { name: 'Record a voice note' }).count() === 1);
       need('Add is grey while the box is empty', await p.getByRole('button', { name: 'Add', exact: true }).getAttribute('aria-disabled') === 'true');
       need('Learned from chats is one folded row, with its count', await expanded(p, /^Learned from chats, 2 to review/) === 'false');
-      need('Ask Alfred a question is one folded row', await expanded(p, /^Ask Alfred a question/) === 'false');
+      need('Ask Sebastian a question is one folded row', await expanded(p, /^Ask Sebastian a question/) === 'false');
       const buttons = await panelButtons(p);
       need('four controls on the first screen (Voice, Add, two rows)', buttons === 4, `${buttons}`);
       need('no learning entry, Vault, Ask box or Delete on the tab',
@@ -163,6 +164,7 @@ export async function runB18(): Promise<ScenarioResult> {
       await p.getByRole('button', { name: 'Accept', exact: true }).first().click();
       need('Accept shows "Saved to Vault" with Undo', await sees(p, 'Saved to Vault') && await p.getByRole('button', { name: 'Undo' }).count() === 1);
       await p.getByRole('button', { name: 'Undo' }).click();
+      await p.waitForTimeout(700); // the snackbar fades out; the text is gone a moment after the click
       need('Undo brings the entry back', await sees(p, 'Accept') && !(await screenText(p)).includes('Saved to Vault'));
 
       await p.getByRole('button', { name: 'Edit', exact: true }).first().click();
@@ -197,18 +199,20 @@ export async function runB18(): Promise<ScenarioResult> {
       need('the property is still there', alive[0]?.deleted_at === null);
 
       // Ask: opens, answers (real backend, read-only).
-      await row(p, /^Ask Alfred a question/).click();
+      await row(p, /^Ask Sebastian a question/).click();
       await p.waitForTimeout(800);
-      need('Ask row opens', await expanded(p, /^Ask Alfred a question/) === 'true');
+      need('Ask row opens', await expanded(p, /^Ask Sebastian a question/) === 'true');
       const ask = p.getByRole('textbox', { name: /How many guests can stay/ });
       need('the Ask box is there', await ask.count() === 1);
       await ask.click();
+      await p.waitForTimeout(500); // let the text field take focus, or the first keys are dropped
       await p.keyboard.type('How many guests can stay?', { delay: 20 });
       await p.getByRole('button', { name: 'Ask', exact: true }).click();
-      need('the question appears', await sees(p, 'How many guests can stay?', 8_000));
+      // A fast, long answer scrolls the question out of view; then the emptied box shows it was sent.
+      need('the question appears', (await sees(p, 'How many guests can stay?', 8_000)) || (await ask.inputValue()) === '');
       let thinking = true;
-      for (let i = 0; i < 90 && thinking; i++) { await p.waitForTimeout(1_000); thinking = (await screenText(p)).includes('Alfred is thinking'); }
-      need('Alfred answers', !thinking);
+      for (let i = 0; i < 90 && thinking; i++) { await p.waitForTimeout(1_000); thinking = (await screenText(p)).includes('Sebastian is thinking'); }
+      need('Sebastian answers', !thinking);
       need('...with an answer, not an error', !/Something went wrong|No knowledge base|Ingest and merge files first|blocked by B18/.test(await screenText(p)));
       await shot(p, 'ask-answered-desktop');
 
@@ -219,7 +223,7 @@ export async function runB18(): Promise<ScenarioResult> {
       await p.waitForTimeout(500);
       need('Add turns on once there is text', (await p.getByRole('button', { name: 'Add', exact: true }).getAttribute('aria-disabled')) !== 'true');
       await p.getByRole('button', { name: 'Add', exact: true }).click();
-      need('"Added." shows', await sees(p, 'Added. Alfred will use it from now on.', 90_000));
+      need('"Added." shows', await sees(p, 'Added. Sebastian will use it from now on.', 90_000));
       const after = (await (await rest(`properties?id=eq.${QA_PROPERTY_ID}&select=master_json`)).json()) as Array<{ master_json: unknown }>;
       need('the knowledge really changed', JSON.stringify(after[0]?.master_json) !== JSON.stringify(originalMasterJson));
       await shot(p, 'added-desktop');
@@ -231,10 +235,10 @@ export async function runB18(): Promise<ScenarioResult> {
       const { ctx, p } = await newPage(1280, 900, session, { noKnowledge: true });
       page = p;
       await openKnowledge(p);
-      need('Ask is off and says why', await sees(p, "Alfred hasn't learned this place yet."));
-      const label = (await row(p, /^Ask Alfred a question/).textContent()) ?? '';
-      need('...as one row, not a raw error', label.includes("Alfred hasn't learned this place yet."));
-      await row(p, /^Ask Alfred a question/).click({ force: true }).catch(() => undefined);
+      need('Ask is off and says why', await sees(p, "Sebastian hasn't learned this place yet."));
+      const label = (await row(p, /^Ask Sebastian a question/).textContent()) ?? '';
+      need('...as one row, not a raw error', label.includes("Sebastian hasn't learned this place yet."));
+      await row(p, /^Ask Sebastian a question/).click({ force: true }).catch(() => undefined);
       await p.waitForTimeout(800);
       need('tapping it opens nothing', await p.getByRole('textbox', { name: /How many guests can stay/ }).count() === 0);
       await shot(p, 'no-knowledge-desktop');
@@ -245,23 +249,22 @@ export async function runB18(): Promise<ScenarioResult> {
     {
       const { ctx, p } = await newPage(1280, 900, session, { walkthrough: true });
       page = p;
-      await p.getByRole('button', { name: 'Details', exact: true }).first().click({ timeout: 15_000 });
+      await tapFirstCardBody(p);
       need('walkthrough starts when the drawer opens', await sees(p, '1 of 5', 10_000));
-      const next = p.getByRole('button', { name: 'Next', exact: true });
-      await next.click(); await p.waitForTimeout(1_200);
-      await next.click(); await p.waitForTimeout(1_500);
+      await pressTip(p, 'Next'); await p.waitForTimeout(1_200);
+      await pressTip(p, 'Next'); await p.waitForTimeout(1_500);
       need('step 3 sits on the writing box', await sees(p, '3 of 5') && await composer(p).count() === 1);
       await shot(p, 'walkthrough-3-desktop');
-      await next.click(); await p.waitForTimeout(1_500);
+      await pressTip(p, 'Next'); await p.waitForTimeout(1_500);
       need('step 4 opens the Learned row', await sees(p, '4 of 5') && await expanded(p, /^Learned from chats/) === 'true' && await sees(p, 'Where are the extra towels?'));
       await shot(p, 'walkthrough-4-desktop');
-      await next.click(); await p.waitForTimeout(1_500);
-      need('step 5 opens the Ask row', await sees(p, '5 of 5') && await expanded(p, /^Ask Alfred a question/) === 'true'
+      await pressTip(p, 'Next'); await p.waitForTimeout(1_500);
+      need('step 5 opens the Ask row', await sees(p, '5 of 5') && await expanded(p, /^Ask Sebastian a question/) === 'true'
         && await p.getByRole('textbox', { name: /How many guests can stay/ }).count() === 1);
       need('...and folds the Learned row again', await expanded(p, /^Learned from chats/) === 'false');
       await shot(p, 'walkthrough-5-desktop');
-      await p.getByRole('button', { name: 'Done', exact: true }).click(); await p.waitForTimeout(1_200);
-      need('Done ends it and the rows fold', !(await screenText(p)).includes('5 of 5') && await expanded(p, /^Ask Alfred a question/) === 'false');
+      await pressTip(p, 'Done'); await p.waitForTimeout(1_200);
+      need('Done ends it and the rows fold', !(await screenText(p)).includes('5 of 5') && await expanded(p, /^Ask Sebastian a question/) === 'false');
       await ctx.close();
     }
 
@@ -284,8 +287,14 @@ export async function runB18(): Promise<ScenarioResult> {
       const { ctx, p } = await newPage(390, 844, session);
       page = p;
       await openKnowledge(p);
-      need('phone: the same two folded rows', await expanded(p, /^Learned from chats/) === 'false' && await expanded(p, /^Ask Alfred a question/) === 'false');
-      for (const label of [/^Learned from chats/, /^Ask Alfred a question/, /^Add$/, /^More options$/]) {
+      // R4: the header's ⋮ is "More options: <home>" and sits at the top; then scroll to the rows, which are below the fold.
+      const moreBox = await row(p, /^More options: /).first().boundingBox();
+      need('phone: /^More options: / is inside the screen', !!moreBox && moreBox.x >= 0 && moreBox.x + moreBox.width <= 390 && moreBox.width >= 32 && moreBox.height >= 32, JSON.stringify(moreBox));
+      await p.mouse.move(195, 400);
+      await p.mouse.wheel(0, 420);
+      await p.waitForTimeout(900);
+      need('phone: the same two folded rows', await expanded(p, /^Learned from chats/) === 'false' && await expanded(p, /^Ask Sebastian a question/) === 'false');
+      for (const label of [/^Learned from chats/, /^Ask Sebastian a question/, /^Add$/]) {
         const box = await row(p, label).first().boundingBox();
         need(`phone: ${label.source} is inside the screen`, !!box && box.x >= 0 && box.x + box.width <= 390 && box.width >= 32 && box.height >= 32, JSON.stringify(box));
       }

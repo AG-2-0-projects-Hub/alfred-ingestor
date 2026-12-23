@@ -1,0 +1,513 @@
+<!DOCTYPE html><html lang="es-MX" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>larium — Chats (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#160C24',
+        'surface': '#25153C',
+        'ink': '#F4EFF8',
+        'ink-muted': '#BCA9D5',
+        'hand': '#F4B64C',
+        'on-hand': '#160C24',
+        'hand-text': '#F4B64C',
+        'brand': '#AB81F2',
+        'on-brand': '#160C24',
+        'brand-text': '#BA96F6',
+        'status': '#90CEA8',
+        'danger': '#DB6D63',
+        'on-danger': '#160C24',
+        'light-canvas': '#F4ECE0',
+        'light-surface': '#FCF8F1',
+        'light-ink': '#1B102C',
+        'light-ink-muted': '#5E4D75',
+        'light-on-hand': '#1B102C',
+        'light-brand': '#6235AF',
+        'light-on-brand': '#FCF8F1',
+        'light-brand-text': '#6235AF',
+        'light-status': '#2E6A4C',
+        'light-danger': '#A6382E',
+        'light-on-danger': '#FCF8F1',
+      },
+      borderRadius: {
+        'sm': '10px',
+        'md': '12px',
+        'lg': '14px',
+        'xl': '16px',
+        'pill': '999px',
+      },
+      spacing: {
+        'xxs': '4px',
+        'xs': '8px',
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        'xxl': '48px',
+      },
+      fontFamily: {
+        'title': ['"Marcellus"', 'sans-serif'],
+        'stat': ['"Marcellus"', 'sans-serif'],
+        'wordmark': ['"Marcellus"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'caption': ['"Manrope"', 'sans-serif'],
+        'button': ['"Manrope"', 'sans-serif'],
+        'eyebrow': ['"Manrope"', 'sans-serif'],
+      },
+      fontSize: {
+        'page-title': ['28px', { lineHeight: '1.15', letterSpacing: '0', fontWeight: '400' }],
+        'window-title': ['19px', { lineHeight: '1.25', letterSpacing: '0', fontWeight: '400' }],
+        'stat-number': ['32px', { lineHeight: '1.0', letterSpacing: '0', fontWeight: '400' }],
+        'wordmark': ['24px', { lineHeight: '1.0', letterSpacing: '0.01em', fontWeight: '400' }],
+        'card-title': ['17px', { lineHeight: '1.3', letterSpacing: '0', fontWeight: '600' }],
+        'body': ['15px', { lineHeight: '1.55', letterSpacing: '0', fontWeight: '500' }],
+        'body-sm': ['14px', { lineHeight: '1.5', letterSpacing: '0', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '1.4', letterSpacing: '0.02em', fontWeight: '600' }],
+        'button': ['14px', { lineHeight: '1.2', letterSpacing: '0', fontWeight: '700' }],
+        'eyebrow': ['12px', { lineHeight: '1.3', letterSpacing: '0.08em', fontWeight: '600' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    .larium-ambient {
+      background-color: #160C24;
+      background-image:
+        radial-gradient(50% 45% at 14% 12%, rgba(171, 129, 242, 0.24) 0%, rgba(171, 129, 242, 0) 70%),
+        radial-gradient(45% 40% at 86% 84%, rgba(244, 182, 76, 0.14) 0%, rgba(244, 182, 76, 0) 70%),
+        radial-gradient(55% 45% at 50% 96%, rgba(98, 53, 175, 0.20) 0%, rgba(98, 53, 175, 0) 75%);
+    }
+
+    .plum-glass {
+      background: linear-gradient(155deg, rgba(244, 239, 248, 0.07) 0%, rgba(37, 21, 60, 0.72) 45%, rgba(244, 239, 248, 0.03) 100%);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: inset 0 1px 0 0 rgba(244, 239, 248, 0.14), inset 0 -1px 0 0 rgba(244, 239, 248, 0.05);
+    }
+
+    .glow-urgent {
+      box-shadow:
+        0 0 24px rgba(219, 109, 99, 0.22),
+        inset 0 1px 0 0 rgba(219, 109, 99, 0.35);
+    }
+    .glow-needs-you {
+      box-shadow:
+        0 0 24px rgba(244, 182, 76, 0.18),
+        inset 0 1px 0 0 rgba(244, 182, 76, 0.35);
+    }
+    .glow-james {
+      box-shadow:
+        0 0 24px rgba(171, 129, 242, 0.20),
+        inset 0 1px 0 0 rgba(171, 129, 242, 0.32);
+    }
+
+    @keyframes james-typing {
+      0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
+      30% { opacity: 1; transform: translateY(-2px); }
+    }
+    .james-dot-1 { animation: james-typing 1.4s infinite ease-in-out 0ms; }
+    .james-dot-2 { animation: james-typing 1.4s infinite ease-in-out 180ms; }
+    .james-dot-3 { animation: james-typing 1.4s infinite ease-in-out 360ms; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .james-dot-1, .james-dot-2, .james-dot-3 { animation: none; opacity: 0.85; }
+    }
+  </style>
+</head>
+<body class="bg-canvas text-ink font-body antialiased selection:bg-brand/30 selection:text-ink">
+  <div class="larium-ambient min-h-[1024px] w-full flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Slim left sidebar (exact Dashboard shell, Chats active) -->
+    <aside aria-label="Navegación principal" class="plum-glass border-r border-ink/15 w-[240px] shrink-0 min-h-[1024px] p-md flex flex-col gap-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <a href="#inicio" class="inline-flex items-center gap-sm min-h-[44px] px-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-sm">
+        <svg width="26" height="28" viewBox="0 0 28 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="shrink-0">
+          <path d="M5 27V13C5 8.02944 9.02944 4 14 4C18.9706 4 23 8.02944 23 13V27" stroke="#F4EFF8" stroke-width="2" stroke-linecap="round"></path>
+          <path d="M2.5 27H25.5" stroke="#F4EFF8" stroke-width="2" stroke-linecap="round"></path>
+          <path d="M9.5 26V13.5C9.5 11.0147 11.5147 9 14 9C16.4853 9 18.5 11.0147 18.5 13.5V26H9.5Z" fill="#F4B64C"></path>
+        </svg>
+        <span class="font-wordmark text-wordmark text-ink tracking-wide" data-design-text-token="wordmark">Larium</span>
+      </a>
+
+      <button id="sidebar-new-link-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center min-h-[44px] px-md py-sm rounded-sm bg-surface/60 border border-brand-text/40 text-brand-text font-button text-button transition-transform duration-100 active:scale-[0.98] hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+        <span data-design-text-token="button">+ Nuevo link</span>
+      </button>
+
+      <nav aria-label="Secciones" class="flex flex-col gap-xs">
+        <a href="#inicio" class="inline-flex items-center gap-sm min-h-[44px] px-md py-xs rounded-pill text-ink-muted hover:text-ink font-body text-body-sm transition-transform duration-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">home</span>
+          <span data-design-text-token="body-sm">Inicio</span>
+        </a>
+
+        <a href="#chats" aria-current="page" class="inline-flex items-center justify-between gap-sm min-h-[44px] px-md py-xs rounded-pill bg-brand/25 text-ink font-body text-body-sm transition-transform duration-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+          <span class="inline-flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">chat_bubble</span>
+            <span data-design-text-token="body-sm">Chats</span>
+          </span>
+          <span class="min-w-[20px] h-[20px] px-xs rounded-pill bg-hand text-on-hand font-caption text-caption inline-flex items-center justify-center tabular-nums" aria-label="2 chats te necesitan" data-design-text-token="caption">2</span>
+        </a>
+
+        <a href="#propiedades" class="inline-flex items-center gap-sm min-h-[44px] px-md py-xs rounded-pill text-ink-muted hover:text-ink font-body text-body-sm transition-transform duration-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">house</span>
+          <span data-design-text-token="body-sm">Propiedades</span>
+        </a>
+
+        <a href="#perfil" class="inline-flex items-center gap-sm min-h-[44px] px-md py-xs rounded-pill text-ink-muted hover:text-ink font-body text-body-sm transition-transform duration-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+          <span class="inline-flex items-center justify-center w-lg h-lg rounded-pill bg-surface border border-ink/30 text-ink-muted font-caption text-caption" data-design-text-token="caption">I</span>
+          <span data-design-text-token="body-sm">Perfil</span>
+        </a>
+      </nav>
+    </aside>
+
+    <!-- Main desktop content area -->
+    <div class="flex-1 min-w-0 flex flex-col min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+      <!-- Top header row: Title + Bell -->
+      <header class="px-lg py-md border-b border-ink/10 flex items-center justify-between gap-lg">
+        <h1 class="font-title text-page-title text-ink" data-design-text-token="page-title">Chats</h1>
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Alertas: 2 pendientes" class="relative shrink-0 inline-flex items-center justify-center w-[44px] h-[44px] rounded-pill plum-glass border border-ink/15 text-ink-muted hover:text-ink transition-transform duration-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">notifications</span>
+          <span class="absolute top-sm right-sm w-2 h-2 rounded-pill bg-hand" aria-hidden="true"></span>
+        </button>
+      </header>
+
+      <!-- Two-pane inbox: Left list (380px) + Right selected conversation (Screen 2 layout) -->
+      <div class="flex-1 min-w-0 grid grid-cols-[380px_minmax(0,1fr)]">
+
+        <!-- Left pane: 380px conversation list -->
+        <section aria-label="Lista de conversaciones" class="border-r border-ink/10 p-md flex flex-col gap-md">
+          <!-- Search field -->
+          <label class="plum-glass rounded-md border border-ink/15 px-sm min-h-[48px] flex items-center gap-xs focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/40">
+            <span class="material-symbols-outlined text-[20px] text-ink-muted shrink-0" aria-hidden="true">search</span>
+            <input id="chat-search" type="search" placeholder="Busca un huésped o propiedad" aria-label="Busca un huésped o propiedad" class="w-full bg-transparent border-0 p-0 font-body text-body text-ink placeholder:text-ink-muted/75 focus:ring-0 focus:outline-none">
+          </label>
+
+          <!-- Filter chips -->
+          <div class="flex flex-wrap items-center gap-xs" role="tablist" aria-label="Filtrar conversaciones">
+            <button type="button" role="tab" aria-selected="true" data-filter="all" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" class="filter-chip inline-flex items-center justify-center min-h-[36px] px-sm py-xxs rounded-pill bg-ink text-canvas font-caption text-caption transition-transform duration-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+              <span data-design-text-token="caption">Todos</span>
+            </button>
+
+            <button type="button" role="tab" aria-selected="false" data-filter="needs" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" class="filter-chip inline-flex items-center justify-center min-h-[36px] px-sm py-xxs rounded-pill bg-surface/60 border border-hand/75 text-hand-text font-caption text-caption transition-transform duration-100 active:scale-[0.98] hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hand">
+              <span data-design-text-token="caption">Te necesitan (2)</span>
+            </button>
+
+            <button type="button" role="tab" aria-selected="false" data-filter="active" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" class="filter-chip inline-flex items-center justify-center min-h-[36px] px-sm py-xxs rounded-pill bg-surface/60 border border-ink/15 text-ink-muted font-caption text-caption transition-transform duration-100 active:scale-[0.98] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+              <span data-design-text-token="caption">Activos</span>
+            </button>
+
+            <button type="button" role="tab" aria-selected="false" data-filter="past" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" class="filter-chip inline-flex items-center justify-center min-h-[36px] px-sm py-xxs rounded-pill bg-surface/60 border border-ink/15 text-ink-muted font-caption text-caption transition-transform duration-100 active:scale-[0.98] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+              <span data-design-text-token="caption">Pasados</span>
+            </button>
+          </div>
+
+          <!-- Conversation rows -->
+          <div class="flex flex-col gap-sm" id="chat-list">
+            <!-- 1. Urgent: Daniel Ortega · Casa Jacaranda -->
+            <button type="button" data-category="needs active" data-search="daniel ortega casa jacaranda huele a gas cocina" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="chat-row text-left plum-glass glow-urgent rounded-lg border border-danger/70 p-md flex flex-col gap-xs transition-transform duration-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger">
+              <div class="flex items-center justify-between gap-sm w-full">
+                <div class="flex items-center gap-xs min-w-0">
+                  <span class="font-body text-card-title text-ink truncate" data-design-text-token="card-title">Daniel Ortega</span>
+                  <span class="font-caption text-caption text-ink-muted truncate" data-design-text-token="caption">· Casa Jacaranda</span>
+                </div>
+                <span class="font-caption text-caption text-ink-muted tabular-nums shrink-0" data-design-text-token="caption">hace 2 min</span>
+              </div>
+              <div class="flex items-center justify-between gap-sm w-full">
+                <p class="font-body text-body-sm text-ink-muted truncate min-w-0" data-design-text-token="body-sm">
+                  Huele a gas en la cocina
+                </p>
+                <span data-component-id="chip-urgent" data-component-type="chip" data-component-variant="with-icon" class="shrink-0 inline-flex items-center gap-xxs px-sm py-xxs rounded-pill bg-danger text-on-danger font-caption text-caption">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">warning</span>
+                  <span data-design-text-token="caption">Urgente</span>
+                </span>
+              </div>
+            </button>
+
+            <!-- 2. Selected conversation: Marina López · Loft Roma Norte -->
+            <button type="button" aria-current="true" data-category="needs active" data-search="marina lopez lópez loft roma norte check-in 11 am" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="chat-row text-left plum-glass glow-needs-you rounded-lg border-2 border-hand p-md flex flex-col gap-xs transition-transform duration-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hand">
+              <div class="flex items-center justify-between gap-sm w-full">
+                <div class="flex items-center gap-xs min-w-0">
+                  <span class="font-body text-card-title text-ink truncate" data-design-text-token="card-title">Marina López</span>
+                  <span class="font-caption text-caption text-ink-muted truncate" data-design-text-token="caption">· Loft Roma Norte</span>
+                </div>
+                <span class="font-caption text-caption text-ink-muted tabular-nums shrink-0" data-design-text-token="caption">hace 14 min</span>
+              </div>
+              <div class="flex items-center justify-between gap-sm w-full">
+                <p class="font-body text-body-sm text-ink-muted truncate min-w-0" data-design-text-token="body-sm">
+                  ¿Podemos llegar a las 11 am?
+                </p>
+                <span data-component-id="chip-needs-you" data-component-type="chip" data-component-variant="action" class="shrink-0 inline-flex items-center px-sm py-xxs rounded-pill bg-hand text-on-hand font-caption text-caption">
+                  <span data-design-text-token="caption">Te necesita</span>
+                </span>
+              </div>
+            </button>
+
+            <!-- 3. James responde: Emma Ruiz · Casita Costa -->
+            <button type="button" data-category="active" data-search="emma ruiz casita costa control aire" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="chat-row text-left plum-glass glow-james rounded-lg border border-brand/50 p-md flex flex-col gap-xs transition-transform duration-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+              <div class="flex items-center justify-between gap-sm w-full">
+                <div class="flex items-center gap-xs min-w-0">
+                  <span class="font-body text-card-title text-ink truncate" data-design-text-token="card-title">Emma Ruiz</span>
+                  <span class="font-caption text-caption text-ink-muted truncate" data-design-text-token="caption">· Casita Costa</span>
+                </div>
+                <span class="font-caption text-caption text-ink-muted tabular-nums shrink-0" data-design-text-token="caption">hace 28 min</span>
+              </div>
+              <div class="flex items-center justify-between gap-sm w-full">
+                <p class="font-body text-body-sm text-ink-muted truncate min-w-0" data-design-text-token="body-sm">
+                  ¿Dónde está el control del aire?
+                </p>
+                <span class="shrink-0 inline-flex items-center gap-xs font-caption text-caption text-brand-text" data-design-text-token="caption">
+                  <span class="inline-flex items-center gap-xxs" aria-hidden="true">
+                    <span class="w-2 h-2 rounded-pill bg-brand james-dot-1"></span>
+                    <span class="w-2 h-2 rounded-pill bg-brand james-dot-2"></span>
+                    <span class="w-2 h-2 rounded-pill bg-brand james-dot-3"></span>
+                  </span>
+                  <span>James responde</span>
+                </span>
+              </div>
+            </button>
+
+            <!-- 4. Piloto automático: Sofía y Tomás · Departamento Tulum -->
+            <button type="button" data-category="active" data-search="sofia tomas sofía tomás departamento tulum entrar" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="chat-row text-left plum-glass rounded-lg border border-ink/10 p-md flex flex-col gap-xs transition-transform duration-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+              <div class="flex items-center justify-between gap-sm w-full">
+                <div class="flex items-center gap-xs min-w-0">
+                  <span class="font-body text-card-title text-ink truncate" data-design-text-token="card-title">Sofía y Tomás</span>
+                  <span class="font-caption text-caption text-ink-muted truncate" data-design-text-token="caption">· Departamento Tulum</span>
+                </div>
+                <span class="font-caption text-caption text-ink-muted tabular-nums shrink-0" data-design-text-token="caption">10:15</span>
+              </div>
+              <div class="flex items-center justify-between gap-sm w-full">
+                <p class="font-body text-body-sm text-ink-muted truncate min-w-0" data-design-text-token="body-sm">
+                  ¡Gracias! Ya pudimos entrar sin problema
+                </p>
+                <span class="shrink-0 inline-flex items-center gap-xs font-caption text-caption text-status" data-design-text-token="caption">
+                  <span class="w-2 h-2 rounded-pill bg-status" aria-hidden="true"></span>
+                  <span>Piloto automático</span>
+                </span>
+              </div>
+            </button>
+
+            <!-- 5. Past stay (dimmed): Carlos Vega · Casa del Lago -->
+            <button type="button" data-category="past" data-search="carlos vega casa del lago increible increíble" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="chat-row text-left bg-canvas/55 rounded-lg border border-ink/10 p-md flex flex-col gap-xs transition-transform duration-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+              <div class="flex items-center justify-between gap-sm w-full">
+                <div class="flex items-center gap-xs min-w-0">
+                  <span class="font-body text-card-title text-ink-muted truncate" data-design-text-token="card-title">Carlos Vega</span>
+                  <span class="font-caption text-caption text-ink-muted truncate" data-design-text-token="caption">· Casa del Lago</span>
+                </div>
+                <span class="font-caption text-caption text-ink-muted tabular-nums shrink-0" data-design-text-token="caption">9 dic</span>
+              </div>
+              <div class="flex items-center justify-between gap-sm w-full">
+                <p class="font-body text-body-sm text-ink-muted truncate min-w-0" data-design-text-token="body-sm">
+                  Todo estuvo increíble, gracias por todo
+                </p>
+                <span class="shrink-0 font-caption text-caption text-ink-muted" data-design-text-token="caption">Pasado</span>
+              </div>
+            </button>
+          </div>
+
+          <!-- Empty state for "Te necesitan" -->
+          <div id="empty-needs" hidden aria-live="polite" class="plum-glass rounded-lg border border-ink/10 p-lg flex flex-col items-center text-center gap-xs">
+            <span class="w-2 h-2 rounded-pill bg-status" aria-hidden="true"></span>
+            <p class="font-body text-body text-ink text-pretty" data-design-text-token="body">
+              Nadie te necesita ahora. James tiene todo bajo control.
+            </p>
+          </div>
+
+          <!-- Empty state for search -->
+          <div id="empty-search" hidden aria-live="polite" class="plum-glass rounded-lg border border-ink/10 p-lg flex flex-col items-center text-center gap-xs">
+            <p class="font-body text-body text-ink-muted text-pretty" data-design-text-token="body">
+              No encontramos chats con ese nombre o propiedad.
+            </p>
+          </div>
+        </section>
+
+        <!-- Right pane: Selected conversation (Screen 2 layout) -->
+        <main aria-label="Conversación con Marina López" class="min-w-0 flex flex-col justify-between">
+          <div>
+            <!-- 1. Window header (Screen 2 pattern) -->
+            <div class="px-lg py-md border-b border-ink/10 flex items-center justify-between gap-md">
+              <div class="min-w-0 flex flex-col">
+                <h2 class="font-title text-window-title text-ink truncate" data-design-text-token="window-title">Marina López</h2>
+                <button type="button" aria-label="Editar fechas de estancia" class="inline-flex items-center gap-xxs text-left font-caption text-caption text-ink-muted hover:text-ink transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-sm">
+                  <span class="tabular-nums" data-design-text-token="caption">Loft Roma Norte · 12–15 dic</span>
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">edit_calendar</span>
+                </button>
+              </div>
+
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Opciones del chat" class="inline-flex items-center justify-center w-[44px] h-[44px] shrink-0 rounded-pill text-ink-muted hover:text-ink transition-transform duration-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">more_vert</span>
+              </button>
+            </div>
+
+            <!-- 2. Open issue strip + 3. Mode switch -->
+            <div class="px-lg pt-md flex flex-col gap-sm">
+              <div data-component-id="card-action" data-component-type="card" data-component-variant="action" class="plum-glass glow-needs-you rounded-lg border border-hand/60 px-md py-sm flex items-center justify-between gap-md">
+                <div class="flex items-center gap-xs min-w-0">
+                  <span class="material-symbols-outlined text-[20px] text-hand-text shrink-0" aria-hidden="true">notifications_active</span>
+                  <p class="font-body text-body-sm text-ink text-pretty" data-design-text-token="body-sm">
+                    Te necesita: James no sabía si puede llegar temprano
+                  </p>
+                </div>
+                <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center shrink-0 min-h-[40px] px-sm py-xxs rounded-sm bg-surface/60 border border-brand-text/40 text-brand-text font-button text-button transition-transform duration-100 active:scale-[0.98] hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  <span data-design-text-token="button">Resolver</span>
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between gap-md">
+                <span class="font-caption text-caption text-ink-muted" data-design-text-token="caption">Quién contesta</span>
+                <div role="tablist" aria-label="Quién contesta" class="plum-glass rounded-md border border-ink/10 p-xxs grid grid-cols-2 gap-xxs w-[320px]">
+                  <button type="button" role="tab" aria-selected="false" class="min-h-[36px] px-sm py-xxs rounded-sm font-button text-button text-ink-muted hover:text-ink transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                    <span data-design-text-token="button">Responde James</span>
+                  </button>
+                  <button type="button" role="tab" aria-selected="true" class="min-h-[36px] px-sm py-xxs rounded-sm bg-surface border border-hand/40 font-button text-button text-hand-text transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                    <span data-design-text-token="button">Respondo yo</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Messages -->
+            <div class="px-lg py-lg flex flex-col gap-md">
+              <!-- Guest bubble -->
+              <div class="flex flex-col items-start gap-xxs max-w-[70%]">
+                <span class="font-caption text-caption text-ink-muted px-xxs" data-design-text-token="caption">Marina</span>
+                <div class="plum-glass rounded-lg border border-ink/10 px-md py-sm text-ink">
+                  <p class="font-body text-body-sm text-pretty" data-design-text-token="body-sm">
+                    Hola! Llegamos a CDMX a las 9 am, ¿podemos entrar a las 11?
+                  </p>
+                </div>
+                <span class="font-caption text-caption text-ink-muted tabular-nums px-xxs" data-design-text-token="caption">10:40</span>
+              </div>
+
+              <!-- James bubble -->
+              <div class="flex flex-col items-end gap-xxs self-end max-w-[70%]">
+                <span class="font-caption text-caption text-brand-text px-xxs" data-design-text-token="caption">James</span>
+                <div class="rounded-lg bg-brand text-on-brand px-md py-sm">
+                  <p class="font-body text-body-sm text-pretty" data-design-text-token="body-sm">
+                    ¡Hola Marina! Le pregunto a Ilse y te aviso en cuanto me responda.
+                  </p>
+                </div>
+                <span class="font-caption text-caption text-ink-muted tabular-nums px-xxs" data-design-text-token="caption">10:41</span>
+              </div>
+
+              <!-- System line -->
+              <div class="py-xs text-center">
+                <span class="font-caption text-caption text-ink-muted tabular-nums" data-design-text-token="caption">Ilse tomó el chat · 10:42</span>
+              </div>
+
+              <!-- Host bubble -->
+              <div class="flex flex-col items-end gap-xxs self-end max-w-[70%]">
+                <span class="font-caption text-caption text-ink-muted px-xxs" data-design-text-token="caption">Ilse</span>
+                <div class="rounded-lg bg-ink text-canvas px-md py-sm">
+                  <p class="font-body text-body-sm text-pretty" data-design-text-token="body-sm">
+                    Hola Marina, sí, a las 11 está lista. ¡Bienvenidos!
+                  </p>
+                </div>
+                <span class="font-caption text-caption text-ink-muted tabular-nums px-xxs" data-design-text-token="caption">10:43</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. Input bar -->
+          <footer class="border-t border-ink/10 px-lg py-md bg-canvas/85 backdrop-blur-md">
+            <form class="flex items-center gap-xs" onsubmit="return false;">
+              <label for="chat-input" class="sr-only">Escribe a Marina</label>
+              <div class="plum-glass flex-1 min-h-[44px] rounded-pill border border-ink/15 px-md py-xs flex items-center gap-xs">
+                <input id="chat-input" type="text" placeholder="Escribe a Marina…" class="w-full bg-transparent border-0 p-0 font-body text-body text-ink placeholder:text-ink-muted focus:ring-0 focus:outline-none">
+                <button type="button" aria-label="Nota de voz" class="inline-flex items-center justify-center w-[36px] h-[36px] shrink-0 rounded-pill text-ink-muted hover:text-ink transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">mic</span>
+                </button>
+              </div>
+
+              <!-- Single Lantern Gold action on this screen -->
+              <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" aria-label="Enviar mensaje" class="inline-flex items-center justify-center w-[44px] h-[44px] shrink-0 rounded-pill bg-hand text-on-hand transition-transform duration-100 active:scale-[0.98] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">send</span>
+              </button>
+            </form>
+          </footer>
+        </main>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var activeFilter = 'all';
+      var searchInput = document.getElementById('chat-search');
+      var chips = document.querySelectorAll('.filter-chip');
+      var rows = document.querySelectorAll('.chat-row');
+      var emptyNeeds = document.getElementById('empty-needs');
+      var emptySearch = document.getElementById('empty-search');
+
+      function applyFilters() {
+        var query = (searchInput && searchInput.value ? searchInput.value : '').trim().toLowerCase();
+        var visibleCount = 0;
+
+        rows.forEach(function (row) {
+          var cats = (row.getAttribute('data-category') || '').split(' ');
+          var haystack = (row.getAttribute('data-search') || '').toLowerCase();
+          var matchesFilter = activeFilter === 'all' || cats.indexOf(activeFilter) !== -1;
+          var matchesSearch = !query || haystack.indexOf(query) !== -1;
+          var show = matchesFilter && matchesSearch;
+          row.hidden = !show;
+          if (show) visibleCount++;
+        });
+
+        if (emptyNeeds) emptyNeeds.hidden = !(visibleCount === 0 && activeFilter === 'needs' && !query);
+        if (emptySearch) emptySearch.hidden = !(visibleCount === 0 && (activeFilter !== 'needs' || !!query));
+      }
+
+      chips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          activeFilter = chip.getAttribute('data-filter') || 'all';
+          chips.forEach(function (c) {
+            var isSelected = c === chip;
+            c.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+            if (isSelected) {
+              c.classList.remove('bg-surface/60', 'text-ink-muted', 'text-hand-text', 'border', 'border-ink/15', 'border-hand/75');
+              c.classList.add('bg-ink', 'text-canvas');
+            } else {
+              c.classList.remove('bg-ink', 'text-canvas');
+              c.classList.add('bg-surface/60', 'border');
+              if (c.getAttribute('data-filter') === 'needs') {
+                c.classList.add('border-hand/75', 'text-hand-text');
+              } else {
+                c.classList.add('border-ink/15', 'text-ink-muted');
+              }
+            }
+          });
+          applyFilters();
+        });
+      });
+
+      if (searchInput) {
+        searchInput.addEventListener('input', applyFilters);
+      }
+    })();
+  </script>
+
+
+</body></html>

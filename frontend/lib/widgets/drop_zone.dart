@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mime/mime.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 
 const _supportedExtensions = [
@@ -41,6 +42,10 @@ class DropZoneWidget extends StatefulWidget {
   /// Used by the parent screen (Add/Edit Property) to add the file to the unified file list.
   final void Function(String filename) onFileAdded;
 
+  /// Optional: called just before [onFileAdded] with the size in bytes, so the
+  /// parent's file list can show it (restyle R8).
+  final void Function(String filename, int bytes)? onFileSize;
+
   /// Called after the upload attempt completes with success/failure.
   final void Function(String filename, bool success) onFileResult;
 
@@ -56,6 +61,7 @@ class DropZoneWidget extends StatefulWidget {
     required this.onFileAdded,
     required this.onFileResult,
     this.isDuplicate,
+    this.onFileSize,
   });
 
   @override
@@ -80,17 +86,19 @@ class _DropZoneWidgetState extends State<DropZoneWidget> {
     if (bytes.length > _maxFileBytes) {
       final mb = (bytes.length / (1024 * 1024)).toStringAsFixed(1);
       setState(() => _inlineError =
-          '$safeFilename — $mb MB exceeds the 15 MB limit per file');
+          AppLocalizations.of(context).r8DropTooBig(safeFilename, mb));
       return;
     }
 
     // Reject a file already in the queue rather than re-uploading it (which
     // would add a second list entry that never leaves the "processing" state).
     if (widget.isDuplicate?.call(safeFilename) ?? false) {
-      setState(() => _inlineError = '$safeFilename — already in the queue');
+      setState(() => _inlineError =
+          AppLocalizations.of(context).r8DropDup(safeFilename));
       return;
     }
 
+    widget.onFileSize?.call(safeFilename, bytes.length);
     widget.onFileAdded(safeFilename); // notify the parent screen immediately
 
     try {
@@ -141,8 +149,8 @@ class _DropZoneWidgetState extends State<DropZoneWidget> {
               final ext = file.name.split('.').last.toLowerCase();
               if (!_supportedExtensions.contains(ext)) {
                 // REQ-09: reject unsupported types inline, do NOT upload
-                setState(() =>
-                    _inlineError = '${file.name} — unsupported file type');
+                setState(() => _inlineError =
+                    AppLocalizations.of(context).r8DropType(file.name));
                 continue;
               }
               final bytes = await file.readAsBytes();
@@ -152,7 +160,7 @@ class _DropZoneWidgetState extends State<DropZoneWidget> {
           // Was a bare GestureDetector — no screen-reader description and no
           // keyboard reach for what's otherwise a primary Add Property action.
           child: Semantics(
-            label: 'Upload files: drag and drop, or activate to browse',
+            label: AppLocalizations.of(context).r8DropSemantics,
             child: Material(
               type: MaterialType.transparency,
               child: InkWell(
@@ -172,7 +180,7 @@ class _DropZoneWidgetState extends State<DropZoneWidget> {
                     ),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
-                      height: 132,
+                      height: 140,
                       decoration: BoxDecoration(
                         color: _isDragging
                             ? palette.primaryContainer
@@ -196,8 +204,8 @@ class _DropZoneWidgetState extends State<DropZoneWidget> {
                           const SizedBox(height: 8),
                           Text(
                             _isDragging
-                                ? 'Drop files here'
-                                : 'Drag & drop or tap to browse',
+                                ? AppLocalizations.of(context).r8DropActive
+                                : AppLocalizations.of(context).r8DropIdle,
                             style: GoogleFonts.manrope(
                               fontSize: 14,
                               fontWeight: _isDragging
@@ -208,11 +216,16 @@ class _DropZoneWidgetState extends State<DropZoneWidget> {
                             ),
                           ),
                           const SizedBox(height: 3),
-                          Text(
-                            'PDF · DOCX · Images · Sheets · Audio · Chat exports — up to 15 MB per file',
-                            style: GoogleFonts.manrope(
-                              fontSize: 11,
-                              color: palette.textMuted,
+                          Padding(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 16),
+                            child: Text(
+                              AppLocalizations.of(context).r8DropTypes,
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.manrope(
+                                fontSize: 12,
+                                color: palette.textSecondary,
+                              ),
                             ),
                           ),
                         ],
@@ -230,7 +243,7 @@ class _DropZoneWidgetState extends State<DropZoneWidget> {
             child: Text(
               _inlineError!,
               style: GoogleFonts.manrope(
-                fontSize: 12,
+                fontSize: 13,
                 color: palette.danger,
                 fontWeight: FontWeight.w500,
               ),

@@ -1,11 +1,34 @@
 import os
 import secrets
+import uuid
 from datetime import datetime, timedelta, timezone
+
+import httpx
 from supabase import create_client, Client
 
 from services import stay
 
 _client: Client | None = None
+
+
+class _RetryReads(httpx.BaseTransport):
+    """The database closes an idle connection now and then, and the next request on
+    it fails with "Server disconnected" (Sentry ALFRED-BACKEND-D). A read is safe to
+    send again; a write is not, it may already have been saved."""
+
+    def __init__(self, inner: httpx.BaseTransport):
+        self._inner = inner
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        try:
+            return self._inner.handle_request(request)
+        except httpx.RemoteProtocolError:
+            if request.method not in ("GET", "HEAD"):
+                raise
+            return self._inner.handle_request(request)
+
+    def close(self) -> None:
+        self._inner.close()
 
 
 def get_client() -> Client:
@@ -14,7 +37,24 @@ def get_client() -> Client:
         url = os.environ["SUPABASE_URL"]
         key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
         _client = create_client(url, key)
+        # ponytail: a private httpx attribute (httpx is pinned). Handing our own
+        # client to supabase would share it between database and storage.
+        session = _client.postgrest.session
+        session._transport = _RetryReads(session._transport)
     return _client
+
+
+def _is_uuid(value: str) -> bool:
+    try:
+        uuid.UUID(value)
+        return True
+    except (ValueError, AttributeError, TypeError):
+        return False
+
+
+def is_duplicate(exc: Exception) -> bool:
+    """A database refusal because the value is already taken."""
+    return getattr(exc, "code", None) == "23505" or "duplicate key" in str(exc).lower()
 
 
 BUCKET = "Property_assets"
@@ -90,7 +130,7 @@ def get_canonical_property_by_name(name: str, owner_id: str | None = None) -> di
     client = get_client()
     result = (
         client.table("properties")
-        .select("id, status, name, owner_id")
+        .select("id, status, name, owner_id, ingest_heartbeat_at")
         .eq("name", name)
         .eq("owner_id", owner_id)
         .is_("deleted_at", "null")  # B2: never treat a soft-deleted tombstone as
@@ -165,12 +205,22 @@ def get_property_for_scrape_retry(property_id: str) -> dict | None:
     return result.data if result else None
 
 
-def update_airbnb_url(property_id: str, airbnb_url: str) -> None:
+def set_ingest_run_id(property_id: str, run_id: str) -> None:
+    """Give a home a run id without starting a run (status stays as it is)."""
+    get_client().table("properties").update(
+        {"ingest_run_id": run_id, "updated_at": _now()}
+    ).eq("id", property_id).execute()
+
+
+def update_airbnb_url(
+    property_id: str, airbnb_url: str, drop_scraped_text: bool = False
+) -> None:
     """Host-triggered fix for a link the give-up state flagged as unreadable."""
     client = get_client()
-    client.table("properties").update(
-        {"airbnb_url": airbnb_url, "updated_at": _now()}
-    ).eq("id", property_id).execute()
+    patch = {"airbnb_url": airbnb_url, "updated_at": _now()}
+    if drop_scraped_text:
+        patch["scraped_markdown"] = None
+    client.table("properties").update(patch).eq("id", property_id).execute()
 
 
 def append_ingested_markdown(property_id: str, new_markdown: str) -> None:
@@ -783,13 +833,15 @@ def get_host_by_telegram_chat_id(chat_id) -> str | None:
 
 
 def get_host_notification_settings(host_id: str) -> dict:
-    """A host's email-escalation settings, or all-empty defaults if the row
-    doesn't exist yet. Never raises — callers treat a missing row the same as
-    "not configured"."""
+    """A host's email-escalation settings and app language, or all-empty defaults
+    if the row doesn't exist yet. Callers treat a missing row the same as
+    "not configured".
+
+    Selects * on purpose: naming ui_locale would fail the whole read (and with it
+    the email alert) on a database that doesn't have the column yet."""
     result = (
         get_client().table("host_profiles")
-        .select("notification_email, escalation_email_enabled, escalation_email_unsub_token, "
-                "escalation_email_confirm_expires_at")
+        .select("*")
         .eq("id", host_id)
         .maybe_single()
         .execute()
@@ -800,6 +852,7 @@ def get_host_notification_settings(host_id: str) -> dict:
         "escalation_email_enabled": bool(data.get("escalation_email_enabled")),
         "escalation_email_unsub_token": data.get("escalation_email_unsub_token"),
         "escalation_email_confirm_expires_at": data.get("escalation_email_confirm_expires_at"),
+        "ui_locale": data.get("ui_locale"),
     }
 
 
@@ -1382,6 +1435,24 @@ def archive_conversation(conversation_id: str) -> None:
 
 # ── Knowledge injection ───────────────────────────────────────────────────────
 
+def get_host_told(property_id: str) -> list[dict]:
+    """What the host told Sebastian by hand, oldest first (properties.host_told)."""
+    result = (
+        get_client().table("properties").select("host_told")
+        .eq("id", property_id).maybe_single().execute()
+    )
+    return ((result.data if result else None) or {}).get("host_told") or []
+
+
+def append_host_told(property_id: str, texts: list[str]) -> None:
+    """Remember what the host said, so the next training keeps it. Atomic append."""
+    entries = [{"at": _now(), "text": t.strip()} for t in texts if t.strip()]
+    if entries:
+        get_client().rpc(
+            "append_host_told", {"p_property_id": property_id, "p_entries": entries}
+        ).execute()
+
+
 def update_master_json(property_id: str, master_json_dict: dict) -> None:
     """Overwrite master_json only — does not touch status or Conflict_status."""
     client = get_client()
@@ -1485,6 +1556,8 @@ def get_user_id_from_token(access_token: str) -> str | None:
 
 def get_property_owner(property_id: str) -> dict | None:
     """The property's {owner_id} row, or None if no such property exists."""
+    if not _is_uuid(property_id):  # the database answers a malformed id with an error
+        return None
     client = get_client()
     res = (
         client.table("properties")
@@ -1498,6 +1571,8 @@ def get_property_owner(property_id: str) -> dict | None:
 
 def host_owns_property(host_id: str, property_id: str) -> bool:
     """True if the property exists and is owned by this host."""
+    if not _is_uuid(property_id):
+        return False
     client = get_client()
     res = (
         client.table("properties")
@@ -1581,6 +1656,7 @@ def soft_delete_property(property_id: str, owner_id: str) -> str:
         "scraped_markdown": None,
         "file_fingerprints": None,
         "learned_knowledge": [],
+        "host_told": [],  # NOT NULL, like learned_knowledge
         "resolution_history": None,
         "resolution_history_json": None,
         "status": "deleted",
@@ -1596,6 +1672,7 @@ def soft_delete_property(property_id: str, owner_id: str) -> str:
         # NOT NULL too -- same fix as ingest_files above (confirmed live,
         # same 23502 error class, one column at a time).
         "scrape_retry": {},
+        "main_photo_url": None,
     }).eq("id", property_id).execute()
 
     # Anonymize guests — keep the rows (FK + chat linkage) but strip the
@@ -1800,6 +1877,63 @@ def upload_hero_image(property_id: str, image_url: str) -> None:
         resp.content,
         file_options={"content-type": content_type, "upsert": "true"},
     )
+
+
+def get_main_photo_url(property_id: str) -> str | None:
+    """The cover the host picked on the property page, or None (also None if the
+    column is not there yet: the re-train then behaves as it always did)."""
+    try:
+        res = (
+            get_client().table("properties")
+            .select("main_photo_url")
+            .eq("id", property_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception as exc:
+        print(f"get_main_photo_url failed (treated as none): {exc}")
+        return None
+    return ((res.data or {}).get("main_photo_url") or None) if res else None
+
+
+def set_main_photo(property_id: str, owner_id: str, url: str) -> str:
+    """The host picks one of the home's own scraped photos as its cover (R4).
+
+    Returns "not_found" (no such home), "forbidden" (another host's), "gone"
+    (soft-deleted), "not_curated" (url is not one of this home's curated photos:
+    the only URLs we ever download), "download_failed", or "ok".
+
+    Order matters for a retry: the cover file is replaced FIRST, the column is
+    written second, so a failure in between leaves the old cover and the old
+    column, and the same call can simply be repeated.
+    """
+    client = get_client()
+    res = (
+        client.table("properties")
+        .select("owner_id, deleted_at, curated_photos")
+        .eq("id", property_id)
+        .maybe_single()
+        .execute()
+    )
+    row = res.data if res else None
+    if not row:
+        return "not_found"
+    if row.get("owner_id") != owner_id:
+        return "forbidden"
+    if row.get("deleted_at"):
+        return "gone"
+    photos = row.get("curated_photos") or []
+    if not any(isinstance(p, dict) and p.get("url") == url for p in photos):
+        return "not_curated"
+    try:
+        upload_hero_image(property_id, url)
+    except Exception as exc:
+        print(f"set_main_photo: cover upload failed: {exc}")
+        return "download_failed"
+    client.table("properties").update(
+        {"main_photo_url": url, "updated_at": _now()}
+    ).eq("id", property_id).execute()
+    return "ok"
 
 
 # ── Waitlist (Mayordommo landing; routers/waitlist.py) ────────────────────────

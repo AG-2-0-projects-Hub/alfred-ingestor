@@ -350,6 +350,13 @@ into this field as its own distinct value, in addition to leaving the \
 original sentence intact in host.bio.
 - Preserve host bio and the full property description verbatim -- do not \
 paraphrase or summarize those two fields.
+- Safety facts are the most important ones in the listing and must never be \
+dropped. Copy every item of the listing's safety section (e.g. "Safety & \
+property", "Seguridad y propiedad"), every hazard the source states (e.g. a \
+pool or hot tub without a gate or lock) and every present or missing alarm \
+into amenities.safety_security, one entry each, in the source's own words, \
+even when the same item appears elsewhere in the output. The never-guess rule \
+above applies here too: no safety item without source text.
 - additional_categories: if the source contains data that doesn't fit any \
 fixed field/category above, add it here rather than dropping it or forcing it \
 into an unrelated field.

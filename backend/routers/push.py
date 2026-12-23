@@ -10,8 +10,8 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
-from routers.messages import _require_host
-from services import push_client, supabase_client
+from routers.messages import _host_lang, _require_host
+from services import host_texts, push_client, supabase_client
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -82,12 +82,13 @@ async def push_subscribe(request: Request, authorization: str | None = Header(de
         supabase_client.upsert_push_subscription,
         host_id, req.endpoint, req.keys.p256dh, req.keys.auth, req.user_agent,
     )
+    lang = await _host_lang(host_id)
     test_sent = await push_client.send_to_device(
         {"endpoint": req.endpoint, "p256dh": req.keys.p256dh, "auth": req.keys.auth},
         {
             "kind": "test",
-            "title": "Phone alerts are on",
-            "body": "You'll get guest alerts here.",
+            "title": host_texts.t(lang, "push_on_title"),
+            "body": host_texts.t(lang, "push_on_body"),
             "url": push_client.frontend_url(),
             "tag": "test",
         },

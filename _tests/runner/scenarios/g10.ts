@@ -1,6 +1,6 @@
 import { chromium, type Page } from 'playwright';
 import { env, stagingUrlWithBypass } from '../lib/env.ts';
-import { hydratePage, loginAs, qaHost, recorder, sees, semantics, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, qaHost, recorder, sees, semantics, VP, tapFirstCardBody } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // G10 — guest-facing-name-01
@@ -16,7 +16,7 @@ import type { ScenarioResult } from '../run.ts';
 // THEME=light for Daylight; SHOTS_DIR=… also writes the screenshots to disk.
 
 const API = env.stagingBackend.replace(/\/$/, '');
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property
+const PROP = env.testPropertyId; // QA host's trained property
 const SUGGESTED = 'Casa Prueba Azul';
 const CHANGED = 'Casa Cabaña QA';
 const CODE = 'casa-cabana-qa';
@@ -114,7 +114,7 @@ export async function runG10(): Promise<ScenarioResult> {
     await host.waitForTimeout(1_000);
     need('popup shows the new name and the buttons are back', await sees(host, CHANGED)
       && !(await host.getByRole('button', { name: 'Create guest link' }).last().isDisabled()));
-    await host.getByRole('button', { name: 'Back to Dashboard' }).last().click();
+    await host.getByRole('button', { name: 'Go to home' }).last().click();
     await host.waitForTimeout(1_500);
 
     // ── Guest link, welcome, web chat, Alfred ──
@@ -144,13 +144,16 @@ export async function runG10(): Promise<ScenarioResult> {
       await sleep(3_000);
       reply = String((await thread(booking)).slice(before).find((m) => m.sender_type === 'ai')?.content ?? '');
     }
-    need('Alfred calls the home by it', reply.includes(CHANGED), reply.replace(/\s+/g, ' ').slice(0, 160));
+    need('Sebastian calls the home by it', reply.includes(CHANGED), reply.replace(/\s+/g, ' ').slice(0, 160));
 
     // ── Edit Property ──
     await semantics(host);
-    await host.getByRole('button', { name: 'Details' }).first().click();
-    await host.waitForTimeout(2_000);
-    await host.getByRole('button', { name: 'Manage' }).first().click(); // the files card -> Edit Property
+    await tapFirstCardBody(host);
+    await host.waitForTimeout(500);
+    // R4: the property page's Files tab -> Edit Property
+    await host.getByRole('tab', { name: /^Files/ }).last().click();
+    await host.waitForTimeout(800);
+    await host.getByRole('button', { name: 'Add or change files' }).first().click();
     await host.waitForTimeout(3_000);
     need('Edit Property shows the field and its help',
       await sees(host, 'Leave it empty to use', 15_000));

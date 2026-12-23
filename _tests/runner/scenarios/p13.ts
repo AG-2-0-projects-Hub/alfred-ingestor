@@ -1,35 +1,30 @@
 import { chromium, type Browser, type Page } from 'playwright';
 import { env, stagingUrlWithBypass } from '../lib/env.ts';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, saveScreenshot, VP, tapFirstCardGuest, tapFirstCardBody } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, saveScreenshot, VP, openFirstHomeCard } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // P13 — guest-stay-dates-ui-01 (Stay moved from the side panel into the header line 2026-12-04, see P14)
 // Layer 2 (Playwright UI + REST ground truth). Item C UI (2026-11-12): the host types the stay in
-//   1. the New Guest Link dialog: check-in/out DATES (empty at first, picked in the calendar) + TIMES (pre-filled
-//      from the listing, editable); no time zone field (it is the listing's); "Add later" makes a link
-//      without dates; a check-out before check-in shows an error and keeps Generate off; the very first
-//      link's walkthrough opens with the dates filled so its tip ("hit Generate Link") still works
+//   1. the new guest link sheet (R7): check-in/out DATES (empty at first, picked in the calendar) + TIMES (pre-filled
+//      from the listing, editable); no time zone field (it is the listing's); "Add dates later" makes a link
+//      without dates; a check-out before check-in shows an error and keeps Create off; the very first
+//      link's walkthrough opens with the dates filled so its tip ("hit Create link") still works
 //   2. the live-chat screen's stay words (the alert link /chat-live) and the dashboard's live-chat
 //      dialog: quiet dates, "Dates not set" (tap it) -> editor -> Save, and "Stay ended" (B3c, 2026-12-09)
 // Ground truth is the guests row read back over REST (exact UTC instants, zone, provisional end), not the
 // pixels. Needs a backend that has the stay-defaults / stay endpoints (local or deployed staging).
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (Mexico City, 15:00 / 11:00)
+const PROP = env.testPropertyId; // QA host's trained property (Mexico City, 15:00 / 11:00)
 const API = env.stagingBackend.replace(/\/$/, '');
 const MX_OFFSET_H = 6; // Mexico City is UTC-6 all year since 2022
 
 // Coordinates measured on a real 1440x900 screenshot (2026-11-12).
-// The popup's rows shift with the number of conversations, so the dialog is opened with the card's
-// "+ Guest" button instead; the first conversation row's y is computed from the active-chat count
-// (measured: 1 chat -> 440, each extra row moves it up 30).
+// The popup's rows shift with the number of conversations, so the first conversation row's y is computed
+// from the active-chat count (measured: 1 chat -> 440, each extra row moves it up 30).
 const firstRowY = (activeChats: number) => 440 - 30 * (activeChats - 1);
-const DLG = {
-  name: { x: 720, y: 396 },
-  inDate: { x: 650, y: 452 }, inTime: { x: 835, y: 452 },
-  outDate: { x: 650, y: 504 }, outTime: { x: 835, y: 504 },
-  addLater: { x: 574, y: 556 }, generate: { x: 833, y: 556 },
-};
+// The new-link sheet (R7) is driven by its names; "PROP" is picked when several homes are ready.
+const PROP_NAME = 'Beautiful House with Cascade Pool';
 // The stay lives in the live-chat header since 2026-12-04 (quiet words after the property since B3c);
 // tapping them opens a small centred "Stay" dialog (fields measured on a real 1440x900 screenshot). Buttons are tapped through
 // Flutter's semantics tree (enabled after each page load).
@@ -73,6 +68,30 @@ const pickRange = async (page: Page, field: { x: number; y: number }, a: Date, b
   await pickDay(page, a);
   await pickDay(page, b);
   await tap(page, 'Done');
+};
+// The sheet's tiles are buttons named "Check-in date: …" / "Check-out time: …".
+const pickTiles = async (page: Page, a: Date, b: Date) => {
+  await page.getByRole('button', { name: /^Check-in date:/ }).first().click();
+  await page.waitForTimeout(1_500);
+  await semantics(page);
+  await pickDay(page, a);
+  await pickDay(page, b);
+  await tap(page, 'Done');
+};
+// The time picker's type-in mode.
+const setTime = async (page: Page, tile: RegExp, hh: string, mm: string) => {
+  await page.getByRole('button', { name: tile }).first().click();
+  await page.waitForTimeout(1_200);
+  await semantics(page);
+  await tap(page, 'Switch to text input mode');
+  for (const [field, value] of [['Hour', hh], ['Minute', mm]] as const) {
+    // By name: the name field's hidden typing input can stay in the page behind the picker.
+    await page.getByRole('textbox', { name: field }).click();
+    await page.waitForTimeout(250);
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type(value, { delay: 40 });
+  }
+  await tap(page, 'OK');
 };
 const mxInstant = (date: string, hhmm: string) => Date.parse(`${date}T${hhmm}:00Z`) + MX_OFFSET_H * 3_600_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -125,11 +144,22 @@ export async function runP13(): Promise<ScenarioResult> {
     const page = await ctx.newPage();
     await hydratePage(page);
     await loginAs(page);
-    await tapFirstCardGuest(page); // "+ Guest"
+    await semantics(page);
+    await page.getByRole('button', { name: /\+ New link/ }).first().click(); // the gold button
+    await page.waitForTimeout(1_500);
+    await semantics(page);
+    // With several ready homes the picker starts empty.
+    if ((await page.getByRole('button', { name: PROP_NAME }).count()) === 0) {
+      await page.getByRole('button', { name: /Property/ }).last().click();
+      await page.waitForTimeout(1_200);
+      await page.getByRole('menuitem', { name: PROP_NAME }).last().click();
+      await page.waitForTimeout(2_000);
+    }
+    await semantics(page);
     return page;
   };
-  const type = async (page: Page, at: { x: number; y: number }, text: string) => {
-    await page.mouse.click(at.x, at.y);
+  const typeName = async (page: Page, text: string) => {
+    await page.getByRole('textbox', { name: /Guest name/ }).first().click();
     await page.waitForTimeout(250);
     await page.keyboard.press('Control+A');
     await page.keyboard.type(text, { delay: 25 });
@@ -157,8 +187,8 @@ export async function runP13(): Promise<ScenarioResult> {
     // ── A. The very first link (walkthrough): dates pre-filled, Generate works ──
     let page = await openDialog(false);
     await judge(page, 'walkthrough-dialog',
-      'A "New Guest Link" dialog with a Guest name field containing "Test walkthrough", then "Check-in" and "Check-out" rows that each have a date filled in (like 2026-11-12) and a Time field (15:00 and 11:00), a faded "Add later" button, and a highlighted gold "Generate Link" button. A small tip panel on the right says "Generate a guest link".');
-    await page.mouse.click(DLG.generate.x, DLG.generate.y);
+      'A "New link for your guest" window with the property name in a picker, a Guest name field containing "Test walkthrough", a "Check-in" and a "Check-out" tile that each show a day and a time (15:00 and 11:00), a faded "Add dates later" link and a highlighted gold "Create link" button. A small tip panel on the right says "Create a guest link".');
+    await tap(page, 'Create link');
     const wt = await guestNamed('Test walkthrough');
     need('walkthrough guest created', !!wt);
     cleanup.push(wt!.booking_id);
@@ -171,21 +201,24 @@ export async function runP13(): Promise<ScenarioResult> {
     // ── B. Picked dates + a customised time, with the error state ──
     page = await openDialog(true);
     await judge(page, 'empty-dialog',
-      'A "New Guest Link" dialog with an empty Guest name field, EMPTY "Check-in" and "Check-out" date fields (just those words as placeholders, each with a small calendar icon), two Time fields showing 15:00 and 11:00 with clock icons, a "Add later" link-style button on the left, a "Cancel" button and a GREYED-OUT / disabled-looking "Generate Link" button. There is NO time zone field.');
-    await page.mouse.move(DLG.inTime.x, DLG.inTime.y);
+      'A "New link for your guest" window with an empty Guest name field, a "Check-in" and a "Check-out" tile that each say "Choose" next to a calendar icon and show a time (15:00 and 11:00), an "Add dates later" link and a GREYED-OUT / disabled-looking "Create link" button. There is NO time zone field.');
+    const inTime = (await page.getByRole('button', { name: /^Check-in time:/ }).first().boundingBox())!;
+    await page.mouse.move(inTime.x + inTime.width / 2, inTime.y + inTime.height / 2);
     await page.waitForTimeout(1_200);
-    await judge(page, 'time-tooltip', 'A small dark tooltip bubble near the check-in Time field that mentions times coming from the listing.');
-    await type(page, DLG.name, 'QA-P13-dates');
+    await judge(page, 'time-tooltip', 'A small dark tooltip bubble near the check-in tile that mentions times coming from the listing.');
+    await typeName(page, 'QA-P13-dates');
     // The calendar can't give a check-out before the check-in any more; the same day with check-out
     // 11:00 after check-in 15:00 still can.
-    await pickRange(page, DLG.inDate, day(10), day(10));
+    await pickTiles(page, day(10), day(10));
     await judge(page, 'order-error',
-      'A "New Guest Link" dialog with a RED error line reading "Check-out is before check-in." under the date rows, and a greyed-out / disabled "Generate Link" button.');
-    await pickRange(page, DLG.outDate, day(10), day(12));
-    await type(page, DLG.outTime, '15:30');
+      'A "New link for your guest" window with a RED error line reading "Check-out is before check-in." under the two date tiles, and a greyed-out / disabled "Create link" button.');
+    await pickTiles(page, day(10), day(12));
+    await setTime(page, /^Check-out time:/, '15', '30');
+    await page.mouse.move(5, 5); // off the tile, or its tooltip is in the picture
+    await page.waitForTimeout(600);
     await judge(page, 'valid-dialog',
-      'A "New Guest Link" dialog with Guest name "QA-P13-dates", both a Check-in and a Check-out date filled in, a Time next to each, NO red error text anywhere, and an enabled (solid gold) "Generate Link" button.');
-    await page.mouse.click(DLG.generate.x, DLG.generate.y);
+      'A "New link for your guest" window with Guest name "QA-P13-dates", a Check-in and a Check-out tile that both show a day and a time (15:00 and 15:30), NO red error text anywhere, and an enabled (solid gold) "Create link" button.');
+    await tap(page, 'Create link');
     const typed = await guestNamed('QA-P13-dates');
     need('typed guest created', !!typed);
     cleanup.push(typed!.booking_id);
@@ -197,8 +230,8 @@ export async function runP13(): Promise<ScenarioResult> {
 
     // ── C. "Add later" ──
     page = await openDialog(true);
-    await type(page, DLG.name, 'QA-P13-later');
-    await page.mouse.click(DLG.addLater.x, DLG.addLater.y);
+    await typeName(page, 'QA-P13-later');
+    await tap(page, 'Add dates later');
     const later = await guestNamed('QA-P13-later');
     need('add-later guest created', !!later);
     cleanup.push(later!.booking_id);
@@ -208,7 +241,11 @@ export async function runP13(): Promise<ScenarioResult> {
 
     // ── D. Live-chat screen (alert link): "dates not set" -> Set dates -> Save ──
     const ctx = await browser.newContext({ viewport: VP });
-    await ctx.addInitScript(() => localStorage.setItem('flutter.guest_link_walkthrough_seen', 'true'));
+    // Both tips seen: while the first tip shows, "Open" on Home leads to the details, not the chats.
+    await ctx.addInitScript(() => {
+      localStorage.setItem('flutter.guest_link_walkthrough_seen', 'true');
+      localStorage.setItem('flutter.post_training_walkthrough_seen', 'true');
+    });
     page = await ctx.newPage();
     await hydratePage(page);
     await loginAs(page);
@@ -219,7 +256,7 @@ export async function runP13(): Promise<ScenarioResult> {
     };
     await live(later!.booking_id);
     await judge(page, 'panel-not-set',
-      'A live chat screen whose header, under the guest name, shows the property name, a dot and the AMBER/yellow words "Dates not set" (no "Chat closes" line, no "Set dates" link).');
+      'A live chat screen whose header, under the guest name, shows the property name, a dot and the AMBER/yellow words "Dates not set" (no "Chat closes" line and no "Set dates" link; a "Stay" box with "Edit" in the right-hand panel is correct).');
     await tap(page, 'Dates not set');
     await pickRange(page, STAY_DLG.inDate, day(20), day(22));
     await judge(page, 'panel-editing',
@@ -232,17 +269,17 @@ export async function runP13(): Promise<ScenarioResult> {
       && new Date(saved!.check_out).getTime() === mxInstant(localDay(22), '11:00')
       && saved!.stay_timezone === 'America/Mexico_City', `${saved!.check_in} / ${saved!.check_out} / ${saved!.stay_timezone}`);
     await judge(page, 'panel-set',
-      'A live chat screen, no dialog open. Under the guest name, after the property name and a dot, quiet muted (not yellow, not red) dates like "12–14 Dec" or "30 Nov–2 Dec" (no calendar icon, no arrow, no times, no "Chat closes", no "Edit" link).');
+      'A live chat screen, no dialog open. The top bar shows the guest name and, on the small grey line under it, the property name, a dot, the stay dates and a small calendar icon. Any day range is correct, with or without a year. The dates are the same small grey as the property name, which is correct (they are only wrong if yellow or red). The top bar has no arrow, no times, no "Chat closes" and no "Edit" link; a "Stay" box with "Edit" in the right-hand panel is correct.');
 
     // ── F. The dashboard's live-chat dialog shows the same block ──
     await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
     await page.waitForTimeout(6_000);
-    await tapFirstCardBody(page);
+    await openFirstHomeCard(page);
     const active = (await rest(`conversations?property_id=eq.${PROP}&archived_at=is.null&select=id`)).length;
     await page.mouse.click(720, firstRowY(active));
     await page.waitForTimeout(3_500);
     await judge(page, 'dialog-panel',
-      'A large live-chat dialog: the header has the guest name and, under it, the property name, a dot and the stay (quiet dates like "12–14 Dec", or "Dates not set", any colour; no calendar icon, no "Edit" link); the conversation on the left and a right-hand panel containing "Guest Links".');
+      'A large live-chat dialog: the header has the guest name and, under it, the property name, a dot and the stay (quiet dates like "12–14 Dec", or "Dates not set", any colour; a small calendar icon after them is correct); the conversation on the left and a right-hand panel containing the guest\'s links.');
 
     // ── E. Stay ended: the host sees it ──
     const past = await post(`/api/guests/${later!.booking_id}/stay`, {
@@ -251,7 +288,7 @@ export async function runP13(): Promise<ScenarioResult> {
     need('move the stay into the past (API)', past.ok, String(past.status));
     await live(later!.booking_id);
     await judge(page, 'panel-ended',
-      'A live chat screen whose header line under the guest name shows the property name, a dot and the RED words "Stay ended" (no "Chat closed" line, no "Edit" link).');
+      'A live chat screen whose header line under the guest name shows the property name, a dot and the RED words "Stay ended" (no "Chat closed" line and no "Edit" link in the header; a "Stay" box with "Edit" in the right-hand panel is correct).');
     await page.context().close();
 
     status = 'pass';

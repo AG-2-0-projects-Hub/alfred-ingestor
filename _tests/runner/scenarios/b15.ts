@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP, APPBAR } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, VP, APPBAR, openProperties } from '../lib/playwright-helpers.ts';
 import { env } from '../lib/env.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -15,7 +15,7 @@ import type { ScenarioResult } from '../run.ts';
 //
 // This scenario drives the exact round-trip (dedicated, isolated QA
 // property -- never the founder's real data): dashboard -> open the drawer
-// via the card's "Resolve conflicts" banner -> click the drawer's own
+// via the row's "Review" button -> click the drawer's own
 // "Resolve" action -> Edit Property screen -> in-app back arrow -> assert
 // the dashboard shows plainly, with no drawer/side-panel visible.
 //
@@ -25,9 +25,8 @@ import type { ScenarioResult } from '../run.ts';
 // by other scenarios (B12, B13). State is captured before the test and
 // restored in `finally` no matter the outcome.
 
-const QA_PROPERTY_ID = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f';
-const CARD_RESOLVE_BANNER = { x: 0.074, y: 0.609 };
-const DRAWER_RESOLVE_BUTTON = { x: 0.9514, y: 0.2078 };
+const QA_PROPERTY_ID = env.testPropertyId;
+
 
 type PropertySnapshot = {
   status: string | null;
@@ -104,20 +103,22 @@ export async function runB15(): Promise<ScenarioResult> {
     notes.push('logged in');
 
     const vp = page.viewportSize() ?? VP;
-    await page.mouse.click(vp.width * CARD_RESOLVE_BANNER.x, vp.height * CARD_RESOLVE_BANNER.y);
+    await openProperties(page);
+    await page.getByRole('button', { name: /^Review: / }).first().click(); // the row's button (R3)
     await page.waitForTimeout(3000);
-    notes.push('clicked card Resolve-conflicts banner');
+    notes.push("clicked the row's Review button");
 
-    await page.mouse.click(vp.width * DRAWER_RESOLVE_BUTTON.x, vp.height * DRAWER_RESOLVE_BUTTON.y);
+    // R4: the drawer is now the property page; its setup banner's Resolve button opens Edit Property.
+    await page.getByRole('button', { name: /^Resolve$/ }).first().click();
     await page.waitForTimeout(3000);
-    notes.push('clicked drawer Resolve action');
+    notes.push("clicked the page's Resolve action");
 
     const editSS = await page.screenshot({ fullPage: true });
     const editVerdict = await judgeScreenshot(
       editSS,
       'An "Edit Property" screen with a back arrow top-left, a property name field, ' +
       'and a list of ingested files. Must NOT show the dashboard\'s grid of property cards or a ' +
-      'right-aligned side panel. (A "Back to Dashboard" button on this screen is expected and fine.)',
+      'right-aligned side panel. (A "Go to home" link on this screen is expected and fine.)',
     );
     artifacts.editVerdict = editVerdict.raw;
     notes.push(`edit-property judge: ${editVerdict.pass ? 'PASS' : 'FAIL'} — ${editVerdict.notes}`);
@@ -130,9 +131,12 @@ export async function runB15(): Promise<ScenarioResult> {
     artifacts.backScreenshot = backSS.toString('base64');
     const backVerdict = await judgeScreenshot(
       backSS,
-      'The plain dashboard with property cards, filling the full width. Must NOT show ' +
+      'A property page (R4) filling the full width: a photo header with the property name, a back arrow, ' +
+      'tabs and the basics. It may sit in the Properties area of the app. Must NOT show ' +
       'a right-aligned drawer/side-panel overlay (a panel occupying roughly the right ' +
-      'third of the screen with its own header, tabs, and close button).',
+      'third of the screen with its own header, tabs, and close button) and must NOT be the Edit Property screen. ' +
+      'The slim navigation sidebar on the far left (logo, "+ New link", Home, Chats, Properties, Profile) is part of ' +
+      'the app frame and is expected; it is not a drawer.',
     );
     artifacts.backVerdict = backVerdict.raw;
     notes.push(`post-back judge: ${backVerdict.pass ? 'PASS' : 'FAIL'} — ${backVerdict.notes}`);

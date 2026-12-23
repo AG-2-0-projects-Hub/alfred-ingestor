@@ -10,13 +10,13 @@ import type { ScenarioResult } from '../run.ts';
 //   1. phone with the keyboard open: the buttons never cover a field (the form scrolls);
 //   2. tapping a date FIELD opens the range calendar; a date cannot be typed; same in the Stay editor;
 //   3. the calendar has rounded corners like the other pop-ups (pixel check on desktop);
-//   4. "Links ready" has no big "Copy guest link" button; the Copy buttons are gold and copy the
-//      right links; in the live chat they stay outlined.
+//   4. the links view's one gold button is Share; the Copy buttons are outlined and copy the right
+//      links; in the live chat they stay outlined.
 // The keyboard is mimicked by shrinking the viewport of a touch context with an Android user agent.
 // Not a real keyboard: a real phone is still the founder's check.
 // T6_THEME=dark runs it in dark; SHOTS_DIR=… also writes the screenshots there.
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 const PROP_NAME = 'Beautiful House with Cascade Pool';
 const PHONE = { width: 390, height: 844 };
 const DESK = { width: 1280, height: 800 };
@@ -32,7 +32,7 @@ const ymd = (d: Date) =>
 export async function runT6(): Promise<ScenarioResult> {
   const start = Date.now();
   const id = 'guest-link-dialog-01';
-  const name = 'T6: New Guest Link on a phone keyboard, tap-to-open calendar, gold Copy buttons only';
+  const name = 'T6: New guest link on a phone keyboard, tap-to-open calendar, one gold button';
   console.log(`[${id}] starting...`);
   const { notes, artifacts, need, shot } = recorder();
   const theme = process.env.T6_THEME === 'dark' ? 'dark' : 'light';
@@ -97,30 +97,36 @@ export async function runT6(): Promise<ScenarioResult> {
     await p.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
     await p.waitForTimeout(9_000);
     await semantics(p);
-    await button(p, /New guest link/).first().click();
+    await button(p, /\+ New link/).first().click();
     await p.waitForTimeout(1_500);
-    // One property opens the form straight away; several open a menu first.
-    if (await p.getByText(PROP_NAME, { exact: true }).count() > 1) await p.getByText(PROP_NAME, { exact: true }).last().click();
-    await p.waitForTimeout(2_500);
     await semantics(p);
-    need('the New Guest Link form opened', await sees(p, 'Generate Link', 8_000));
+    // With several ready homes the picker starts empty.
+    if (!(await screenText(p)).includes(PROP_NAME)) {
+      await button(p, /Property/).last().click();
+      await p.waitForTimeout(1_200);
+      await p.getByRole('menuitem', { name: PROP_NAME }).last().click();
+      await p.waitForTimeout(2_000);
+    }
+    need('the new link sheet opened on the QA property', (await screenText(p)).includes(PROP_NAME) && (await sees(p, 'Create link', 8_000)));
   };
 
-  // After a link is made: no big button, one gold Copy per channel, each copies its own link.
+  // After a link is made: one gold Share, an outlined Copy per channel, each copies its own link.
   const linksReady = async (p: Page, where: string, made: Record<string, string | null>) => {
-    need(`${where}: the links are ready`, await sees(p, 'Guest Links', 15_000));
+    need(`${where}: the links are ready`, await sees(p, 'Ready for', 15_000));
     await semantics(p);
     check(`${where}: no "Copy guest link" button`, (await button(p, 'Copy guest link').count()) === 0);
-    check(`${where}: Done and Open Host Chat are there`, (await button(p, 'Done').count()) > 0 && (await button(p, 'Open Host Chat').count()) > 0);
+    check(`${where}: Close and Open the chat are there`, (await button(p, 'Close').count()) > 0 && (await button(p, 'Open the chat').count()) > 0);
     await shot(p, `${where}-ready-${theme}`);
-    const rows: [string, string | null][] = [['Guest chat web link', made.guest_chat_url], ['WhatsApp', made.whatsapp_link], ['Telegram', made.telegram_link]];
+    const share = await isGold(p, 'Share on WhatsApp');
+    check(`${where}: Share is gold`, share.gold, share.rgb);
+    const rows: [string, string | null][] = [['Web chat', made.guest_chat_url], ['WhatsApp', made.whatsapp_link], ['Telegram', made.telegram_link]];
     for (const [title, url] of rows) {
       if (!url) {
         check(`${where}: ${title} not configured, no row`, (await button(p, `Copy ${title}`).count()) === 0);
         continue;
       }
       const g = await isGold(p, `Copy ${title}`);
-      check(`${where}: Copy ${title} is gold`, g.gold, g.rgb);
+      check(`${where}: Copy ${title} is not gold`, !g.gold, g.rgb);
       await press(p, `Copy ${title}`);
       check(`${where}: Copy ${title} copies that link`, (await p.evaluate(() => navigator.clipboard.readText())) === url);
     }
@@ -144,7 +150,7 @@ export async function runT6(): Promise<ScenarioResult> {
       return ctx;
     };
     // Generates and returns the links the backend made (and remembers the guest for cleanup).
-    const generate = async (p: Page, label: 'Generate Link' | 'Add later') => {
+    const generate = async (p: Page, label: 'Create link' | 'Add dates later') => {
       const answer = p.waitForResponse((r) => r.url().endsWith('/api/guests') && r.request().method() === 'POST', { timeout: 30_000 });
       await button(p, label).first().click();
       const r = await answer;
@@ -160,43 +166,50 @@ export async function runT6(): Promise<ScenarioResult> {
     await openForm(page);
     await shot(page, `phone-form-${theme}`);
 
+    // The whole sheet scrolls under its header: nothing is painted over the fields, and both buttons
+    // can be reached.
     for (const h of [508, 420]) {
       await page.setViewportSize({ width: PHONE.width, height: h });
       await page.waitForTimeout(2_000);
       await semantics(page);
-      const f = await fields(page);
-      const gen = await button(page, 'Generate Link').first().boundingBox();
-      check(`keyboard ${h}: all five fields are there`, f.length === 5, String(f.length));
-      const lowest = Math.max(...f.map((x) => x.bottom));
-      check(`keyboard ${h}: Generate Link covers no field`, !!gen && lowest <= gen.y, `fields end ${Math.round(lowest)}, button starts ${gen ? Math.round(gen.y) : '-'}`);
-      for (const n of ['Cancel', 'Add later']) {
-        const b = await button(page, n).first().boundingBox();
-        check(`keyboard ${h}: ${n} is on screen`, !!b && b.y + b.height <= h);
-      }
       await shot(page, `phone-form-keyboard${h}-${theme}`);
+      await page.mouse.move(PHONE.width / 2, h - 80);
+      await page.mouse.wheel(0, 2_000);
+      await page.waitForTimeout(1_200);
+      await semantics(page);
+      const tile = await button(page, /^Check-out time:/).first().boundingBox();
+      const gen = await button(page, 'Create link').first().boundingBox();
+      check(`keyboard ${h}: Create link sits below the fields`, !!tile && !!gen && tile.y + tile.height <= gen.y, `tile ends ${tile ? Math.round(tile.y + tile.height) : '-'}, button starts ${gen ? Math.round(gen.y) : '-'}`);
+      for (const n of ['Create link', 'Add dates later']) {
+        const b = await button(page, n).first().boundingBox();
+        check(`keyboard ${h}: ${n} can be scrolled to`, !!b && b.y >= 0 && b.y + b.height <= h);
+      }
+      await shot(page, `phone-form-keyboard${h}-end-${theme}`);
+      await page.mouse.wheel(0, -2_000);
+      await page.waitForTimeout(800);
     }
     await page.setViewportSize(PHONE);
     await page.waitForTimeout(2_000);
     await semantics(page);
 
-    await tapField(page, 'Check-in');
-    check('phone: tapping the check-in field opens the calendar', await calendarOpen(page));
+    // The dates are buttons, not text fields: nothing can be typed into them.
+    check('phone: the only text field is the guest name', (await fields(page)).length === 1, String((await fields(page)).length));
+    await button(page, /^Check-in date:/).first().click();
+    await page.waitForTimeout(1_500);
+    check('phone: tapping the check-in date opens the calendar', await calendarOpen(page));
     await shot(page, `phone-calendar-${theme}`);
     await closeCalendar(page);
-    check('phone: one Escape closes it (only one calendar was opened)', !(await calendarOpen(page)));
-    // The calendar hands focus back to the field it was opened from: type there, into both dates.
-    await page.keyboard.type('2031-01-01', { delay: 20 });
-    await tapField(page, 'Check-out');
-    check('phone: tapping the check-out field opens the calendar', await calendarOpen(page));
+    check('phone: one Escape closes the calendar, not the sheet', !(await calendarOpen(page)) && (await screenText(page)).includes('Create link'));
+    await button(page, /^Check-out date:/).first().click();
+    await page.waitForTimeout(1_500);
+    check('phone: tapping the check-out date opens the calendar', await calendarOpen(page));
     await closeCalendar(page);
-    await page.keyboard.type('2031-01-05', { delay: 20 });
-    await page.waitForTimeout(600);
     await semantics(page);
-    check('phone: dates cannot be typed (Generate stays off)', await button(page, 'Generate Link').first().isDisabled());
-    await shot(page, `phone-form-typed-${theme}`);
+    check('phone: without dates Create link stays off', await button(page, 'Create link').first().isDisabled());
 
     const [inDay, outDay] = [day(1), day(3)];
-    await tapField(page, 'Check-in');
+    await button(page, /^Check-in date:/).first().click();
+    await page.waitForTimeout(1_500);
     for (const d of [inDay, outDay]) {
       await button(page, dayLabel(d)).click();
       await page.waitForTimeout(500);
@@ -206,7 +219,7 @@ export async function runT6(): Promise<ScenarioResult> {
     await tapField(page, 'Guest name');
     await page.keyboard.type(`QA-T6-${stamp}`, { delay: 25 });
     await page.waitForTimeout(500);
-    const made = await generate(page, 'Generate Link');
+    const made = await generate(page, 'Create link');
     // What was stored is the proof of what was picked (listing times 15:00 / 11:00, Mexico City = UTC-6).
     const [row] = (await (await host.rest(`guests?booking_id=eq.${made.booking_id}&select=check_in,check_out`)).json()) as { check_in: string; check_out: string }[];
     check('phone: the picked range is what was stored',
@@ -220,8 +233,9 @@ export async function runT6(): Promise<ScenarioResult> {
     page = await ctx.newPage();
     await openForm(page);
     await shot(page, `desktop-form-${theme}`);
-    await tapField(page, 'Check-in');
-    check('desktop: tapping the check-in field opens the calendar', await calendarOpen(page));
+    await button(page, /^Check-in date:/).first().click();
+    await page.waitForTimeout(1_500);
+    check('desktop: tapping the check-in date opens the calendar', await calendarOpen(page));
     await shot(page, `desktop-calendar-${theme}`);
     // The calendar is 420x600 in the middle of the screen. Rounded: its very corner shows what is
     // behind, so it differs from the calendar's own surface 40 px along the same row.
@@ -229,7 +243,7 @@ export async function runT6(): Promise<ScenarioResult> {
     const [corner, along] = await samplePoints(page, [[left + 2, top + 2], [left + 40, top + 2]]);
     check('desktop: the calendar corner is rounded', !near(corner, along, 8), `corner ${corner.join(',')} vs ${along.join(',')}`);
     await closeCalendar(page);
-    const later = await generate(page, 'Add later');
+    const later = await generate(page, 'Add dates later');
     await linksReady(page, 'desktop', later);
     await ctx.close();
 
@@ -242,7 +256,7 @@ export async function runT6(): Promise<ScenarioResult> {
       await page.waitForTimeout(8_000);
       await semantics(page);
       if (!phone) {
-        const g = await isGold(page, 'Copy Guest chat web link');
+        const g = await isGold(page, 'Copy Web chat');
         check('desktop chat: Copy is NOT gold', !g.gold, g.rgb);
         await shot(page, `desktop-chat-${theme}`);
       }

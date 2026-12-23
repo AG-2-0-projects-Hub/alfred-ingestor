@@ -46,6 +46,10 @@ router = APIRouter()
 
 _STALE_HEARTBEAT_S = ingest_worker.STALE_HEARTBEAT_S
 
+# `link_taken` is what the app looks for; it says it in the host's language.
+def _link_taken() -> HTTPException:
+    return HTTPException(status_code=409, detail="link_taken")
+
 
 class IngestRequest(BaseModel):
     property_id: str
@@ -106,14 +110,18 @@ async def ingest(req: IngestRequest, authorization: str | None = Header(default=
     # realtime subscription; actual file/scrape processing happens entirely
     # in background Cloud Tasks workers from here on (routers/ingest_worker.py).
     try:
+        # The row first: it is refused when another home already uses the link, and
+        # the files must not have landed in this home's folder by then.
+        await asyncio.to_thread(
+            supabase_client.insert_property, property_id, req.property_name, airbnb_url, owner_id
+        )
         if property_id != temp_id:
             await asyncio.to_thread(
                 supabase_client.move_files_in_storage, temp_id, property_id
             )
-        await asyncio.to_thread(
-            supabase_client.insert_property, property_id, req.property_name, airbnb_url, owner_id
-        )
     except Exception as exc:
+        if supabase_client.is_duplicate(exc):
+            raise _link_taken() from None
         return JSONResponse(
             status_code=500,
             content={"detail": f"Could not start ingestion: {type(exc).__name__}: {exc}"},
@@ -196,15 +204,31 @@ async def retry_scrape(
 
     new_url = req.airbnb_url.strip()
     if new_url:
-        await asyncio.to_thread(supabase_client.update_airbnb_url, property_id, new_url)
+        try:
+            await asyncio.to_thread(
+                supabase_client.update_airbnb_url,
+                property_id,
+                new_url,
+                # A not-ready home re-runs the whole training, which skips the scrape
+                # when there is listing text: the old link's text must not stand in
+                # for the new link. A trained home keeps it until the new read works.
+                prop.get("status") not in _ALREADY_TRAINED
+                and new_url != (prop.get("airbnb_url") or "").strip(),
+            )
+        except Exception as exc:
+            if supabase_client.is_duplicate(exc):
+                raise _link_taken() from None
+            raise
 
     if prop.get("status") not in _ALREADY_TRAINED:
         await ingest_worker.resume_run(property_id)
         return {"status": "retrying", "mode": "resume"}
 
+    # Homes trained before runs existed have no id (the worker needs one to match).
     run_id = prop.get("ingest_run_id")
     if not run_id:
-        raise HTTPException(status_code=409, detail="No ingest run on record for this property.")
+        run_id = str(uuid.uuid4())
+        await asyncio.to_thread(supabase_client.set_ingest_run_id, property_id, run_id)
 
     # Status doesn't change during a scrape-only retry (unlike the resume_run
     # branch above, which already flips to "Ingesting" and gets the existing
@@ -266,11 +290,20 @@ async def add_knowledge(req: AddKnowledgeRequest, authorization: str | None = He
     if not row:
         return JSONResponse(status_code=404, content={"detail": "Property not found."})
 
-    master_json = row.get("master_json") or {}
-
-    # Run Gemini Knowledge Injector
-    result = await gemini_merge_resolve.run_knowledge_injection(master_json, knowledge_text)
-    updated_json = result.get("master_json", master_json)
+    # Run Gemini Knowledge Injector. The injection takes seconds: if a training or another
+    # note changed the knowledge meanwhile, redo it on the new one instead of overwriting it.
+    remembered = False
+    for _ in range(3):
+        master_json = row.get("master_json") or {}
+        result = await gemini_merge_resolve.run_knowledge_injection(master_json, knowledge_text)
+        updated_json = result.get("master_json", master_json)
+        if not remembered:  # kept for every later training, which rebuilds master_json
+            await asyncio.to_thread(
+                supabase_client.append_host_told, req.property_id, [knowledge_text])
+            remembered = True
+        row = await asyncio.to_thread(supabase_client.get_property_for_merge, req.property_id) or row
+        if (row.get("master_json") or {}) == master_json:
+            break
 
     # Persist
     await asyncio.to_thread(supabase_client.update_master_json, req.property_id, updated_json)

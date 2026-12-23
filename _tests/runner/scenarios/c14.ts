@@ -1,5 +1,5 @@
 import { chromium, type Page, type Route } from 'playwright';
-import { stagingUrlWithBypass } from '../lib/env.ts';
+import { env, stagingUrlWithBypass } from '../lib/env.ts';
 import { hydratePage, loginAs, qaHost, recorder, screenText, sees, semantics, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
@@ -11,7 +11,7 @@ import type { ScenarioResult } from '../run.ts';
 //     is what screen readers read, in the guest chat and both host chats.
 // Creates one throwaway guest (QA-C14-…) on the QA property and archives its chat afterwards.
 
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (staging)
+const PROP = env.testPropertyId; // QA host's trained property (staging)
 const PHONE = { width: 400, height: 860 };
 const RETRY = 'Not sent · Tap to retry';
 
@@ -136,6 +136,9 @@ export async function runC14(): Promise<ScenarioResult> {
     await failThenRetry(page, 'page', fromPage);
 
     // ── The dashboard pop-up ──
+    // Under 1024 px wide: from there the dashboard opens the chat beside the Chats list, whose rows
+    // repeat the last message.
+    await page.setViewportSize({ width: 1000, height: 900 });
     await page.goto(stagingUrlWithBypass(''), { waitUntil: 'networkidle', timeout: 60_000 });
     await page.waitForTimeout(8_000);
     await semantics(page);

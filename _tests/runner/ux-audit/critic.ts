@@ -14,7 +14,7 @@ const RESULTS = `${DIR}/critic_results.json`;
 const CAP_USD = 2.5; // the audit's hard cap is $3
 
 const RUBRIC = `You are a strict UX reviewer of ONE screenshot of a web app used by vacation-rental hosts (and, on
-the guest chat, by their guests). The AI butler is called Alfred. Judge only what is visible in the image.
+the guest chat, by their guests). The AI butler is called Sebastian. Judge only what is visible in the image.
 
 The founder's rule, "the next step is always obvious":
 1. One primary action per view, and it is the next step. Everything else is visibly secondary.

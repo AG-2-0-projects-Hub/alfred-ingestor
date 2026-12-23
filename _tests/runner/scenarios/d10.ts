@@ -1,10 +1,10 @@
 import { chromium, type Page, type Route } from 'playwright';
-import { hydratePage, loginAs, recorder, screenText, sees, semantics, VP } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, recorder, screenText, sees, semantics, VP, openProperties } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // D10 — dash-needs-you-01
 // Layer 2 (Playwright). Two dashboard guarantees:
-//   - the guest who needs the host is always a visible, tappable button on the property card
+//   - the guest who needs the host is always a visible, tappable button on the property row
 //     (phone and desktop widths, one or several such chats, a property that is not Ready,
 //     arriving and resolving while the page is open);
 //   - a failed load says so with "Try again" and never reads as "you have no properties".
@@ -27,7 +27,7 @@ const json = (route: Route, body: unknown, status = 200) =>
 export async function runD10(): Promise<ScenarioResult> {
   const start = Date.now();
   const id = 'dash-needs-you-01';
-  const name = 'D10: The guest who needs the host is tappable on the card; a failed load never reads as empty';
+  const name = 'D10: The guest who needs the host is tappable on the row; a failed load never reads as empty';
   console.log(`[${id}] starting...`);
   const { notes, artifacts, need, shot } = recorder();
 
@@ -81,7 +81,7 @@ export async function runD10(): Promise<ScenarioResult> {
       await page!.waitForTimeout(8_000);
       await semantics(page!);
     };
-    const button = (label: string) => page!.getByRole('button', { name: label });
+    const button = (label: string | RegExp) => page!.getByRole('button', { name: label });
     const gone = async (text: string) => {
       for (let i = 0; i < 40 && (await screenText(page!)).includes(text); i++) await page!.waitForTimeout(500);
       return !(await screenText(page!)).includes(text);
@@ -93,44 +93,51 @@ export async function runD10(): Promise<ScenarioResult> {
     await load();
     need('failed load says so', await sees(page, ERROR));
     const failed = await screenText(page);
-    need('...and never shows the welcome / empty screen', !failed.includes('Welcome to Alfred') && !failed.includes('Maybe later'));
+    need('...and never shows the welcome / empty screen', !failed.includes('Add Your First Property'));
     await shot(page, 'load-error');
     fake.fail = false;
     await button('Try again').click();
     need('"Try again" loads the properties', await sees(page, 'QA D10 Casa'));
+    // The rows are on the Properties tab (Home has its own cards since R1).
+    await openProperties(page);
+    const emergency = /^View the chat with Ana QA: QA D10 Casa/;
+    const reply = /^Reply to Ben QA: QA D10 Casa/;
 
     // ── Needs you: desktop and phone ──
-    need('desktop: emergency guest is a button', await sees(page, 'Emergency · Ana QA'));
-    need('desktop: the second one is listed under it', await sees(page, 'Ben QA'));
+    need('desktop: the emergency guest has a button on the row', (await button(emergency).count()) === 1);
+    need('desktop: the row says who and why', await sees(page, /Ana QA needs you now/));
     await shot(page, 'needs-you-desktop');
     await page.setViewportSize({ width: 400, height: 860 });
     await page.waitForTimeout(2_000);
-    const box = await button('Emergency · Ana QA').boundingBox();
-    need('phone: full-width button at least 44 px tall', !!box && box.height >= 44 && box.width > 250, JSON.stringify(box));
-    need('phone: the others are counted', await sees(page, '+1 more needs you · +1 more active'));
+    const box = await button(emergency).boundingBox();
+    need('phone: the button is at least 44 px tall and wide', !!box && box.height >= 44 && box.width >= 44, JSON.stringify(box));
     await shot(page, 'needs-you-phone');
-    await button('Emergency · Ana QA').click();
+    await button(emergency).click();
     await page.waitForTimeout(4_000);
-    // The dashboard behind the dialog only shows "… · Ana QA"; the chat header names them.
-    need('tapping it opens that guest\'s chat', await sees(page, /Autopilot|Intervene/));
+    // The row behind the dialog names the guest; the chat has the "who answers" switch.
+    need('tapping it opens that guest\'s chat', await sees(page, /Manual/));
     await shot(page, 'needs-you-opened');
 
-    // ── A property that is not Ready still shows it ──
+    // ── A home that is not Ready still shows it ──
     fake.status = 'Merge_Error';
     fake.convs = [ben];
     await load();
-    need('error property: "Needs you" button still there', await sees(page, 'Needs you · Ben QA'));
+    await openProperties(page);
+    need('error home: Reply is still there', (await button(reply).count()) === 1);
+    need('...next to its own Retry', (await button('Retry: QA D10 Casa').count()) === 1);
     await shot(page, 'needs-you-error-property');
 
     // ── Arrives and is resolved while the page is open (10 s refresh) ──
     fake.status = 'Trained';
     fake.convs = [cam];
     await load();
-    need('calm: no button', !(await screenText(page)).includes('Needs you ·'));
+    await openProperties(page);
+    need('calm: no button', (await button(reply).count()) === 0);
     fake.convs = [ben, cam];
-    need('appears without a reload', await sees(page, 'Needs you · Ben QA', 20_000));
+    need('appears without a reload', await sees(page, 'Ben QA is waiting for your reply', 20_000));
+    need('...with its button', (await button(reply).count()) === 1);
     fake.convs = [cam];
-    need('goes once resolved', await gone('Needs you · Ben QA'));
+    need('goes once resolved', await gone('Ben QA is waiting'));
 
     // ── A later failure keeps the cards ──
     fake.fail = true;
@@ -148,7 +155,7 @@ export async function runD10(): Promise<ScenarioResult> {
     // ── A host with really no properties still gets the welcome ──
     fake.empty = true;
     await load();
-    need('empty account still welcomed', await sees(page, 'Welcome to Alfred'));
+    need('empty account still welcomed', await sees(page, 'Add Your First Property'));
 
     status = 'pass';
     details = notes.join(' | ');

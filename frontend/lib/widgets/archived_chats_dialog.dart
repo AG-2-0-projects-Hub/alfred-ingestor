@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
+import 'app_window.dart';
 import 'chat_live_dialog.dart';
+import 'chats/chat_filters.dart';
+import 'chats/past_chat_row.dart';
+import 'chats/past_chats.dart';
 
-/// Lists a property's conversations and opens the tapped one in
-/// [ChatLiveDialog]. Doubles as both "Chat History" (showArchived: true, the
-/// original use) and the in-app "Host Chat" entry point (showArchived:
-/// false). Reusing this widget rather than building a second one keeps both
-/// lists visually and behaviorally identical.
+/// Lists one home's conversations and opens the tapped one in
+/// [ChatLiveDialog]. Doubles as "Chat history" (showArchived: true, the home's
+/// past chats; the Chats tab's "Pasados" lists them for every home) and the
+/// in-app "Host Chat" entry point (showArchived: false, its active chats).
+/// Same rows as the Chats tab, in the app's window frame (restyle R2).
 class ArchivedChatsDialog extends StatefulWidget {
   final String propertyId;
   final String propertyName;
@@ -26,57 +30,27 @@ class ArchivedChatsDialog extends StatefulWidget {
 }
 
 class _ArchivedChatsDialogState extends State<ArchivedChatsDialog> {
-  List<Map<String, dynamic>> _guests = [];
-  bool _loading = true;
+  late final PastChats _chats = PastChats([widget.propertyId],
+      archived: widget.showArchived)
+    ..addListener(_onChange)
+    ..load();
+
+  void _onChange() {
+    if (mounted) setState(() {});
+  }
 
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void dispose() {
+    _chats.removeListener(_onChange);
+    _chats.dispose();
+    super.dispose();
   }
 
-  Future<void> _load() async {
-    try {
-      // Chat History = archived conversations (auto-archived once the
-      // reservation ended, or manually archived by the host). Host Chat =
-      // active (not-yet-archived) ones. Joined to the guest for name +
-      // booking display; the timestamp column differs per list (when it was
-      // archived vs. when it was last active).
-      final data = widget.showArchived
-          ? await Supabase.instance.client
-              .from('conversations')
-              .select('booking_id, archived_at, guests(name, created_at)')
-              .eq('property_id', widget.propertyId)
-              .not('archived_at', 'is', null)
-              .order('archived_at', ascending: false)
-          : await Supabase.instance.client
-              .from('conversations')
-              .select('booking_id, last_message_at, guests(name, created_at)')
-              .eq('property_id', widget.propertyId)
-              .filter('archived_at', 'is', null)
-              .order('last_message_at', ascending: false);
-      final guests = [
-        for (final c in data)
-          {
-            'booking_id': c['booking_id'],
-            'name': (c['guests'] as Map?)?['name'] ?? 'Guest',
-            'created_at':
-                widget.showArchived ? c['archived_at'] : c['last_message_at'],
-          }
-      ];
-      if (mounted) {
-        setState(() => _guests = List<Map<String, dynamic>>.from(guests));
-      }
-    } catch (_) {}
-    if (mounted) setState(() => _loading = false);
-  }
-
-  void _openChat(Map<String, dynamic> guest) {
-    final bookingId = guest['booking_id'] as String? ?? '';
+  void _openChat(Map<String, dynamic> row) {
+    final bookingId = row['booking_id'] as String? ?? '';
     if (bookingId.isEmpty) return;
-    // Open the tapped past conversation in the same consolidated (and
-    // mobile-responsive) ChatLiveDialog every other entry point uses, stacked
-    // on top of this history list so closing it returns here.
+    // Open the tapped conversation in the same chat window every other entry
+    // point uses, stacked on top of this list so closing it returns here.
     ChatLiveDialog.show(
       context,
       bookingId: bookingId,
@@ -87,182 +61,56 @@ class _ArchivedChatsDialogState extends State<ArchivedChatsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final screenW = MediaQuery.of(context).size.width;
-    final isMobile = screenW < 600;
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      backgroundColor: context.palette.surface,
-      insetPadding: isMobile
-          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 24)
-          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 600),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 12, 18),
-              child: Row(
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final Widget body;
+    switch (_chats.state) {
+      case PastState.idle:
+      case PastState.loading:
+        body = const Padding(
+          padding: EdgeInsets.all(40),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      case PastState.failed:
+        body = ChatsEmpty(
+            icon: Icons.cloud_off_rounded,
+            text: l10n.r2PastError,
+            actionLabel: l10n.dashTryAgain,
+            onAction: _chats.load);
+      case PastState.ready:
+        body = _chats.rows.isEmpty
+            ? ChatsEmpty(
+                icon: Icons.chat_bubble_outline_rounded,
+                text: widget.showArchived
+                    ? l10n.r2NoPastHome
+                    : l10n.r2NoConvHome)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: context.palette.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
+                  for (final r in _chats.rows)
+                    PastChatRow(
+                      key: ValueKey('hist-${r['id']}'),
+                      row: r,
+                      home: widget.propertyName,
+                      archived: widget.showArchived,
+                      onTap: () => _openChat(r),
                     ),
-                    child: Icon(
-                        widget.showArchived
-                            ? Icons.history_rounded
-                            : Icons.chat_bubble_outline_rounded,
-                        color: context.palette.primary, size: 18),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.showArchived ? 'Chat History' : 'Host Chat',
+                  if (_chats.capped)
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(l10n.r2PastCapped,
+                          textAlign: TextAlign.center,
                           style: GoogleFonts.manrope(
-                            fontWeight: FontWeight.w500,
-                            fontSize: 16,
-                            color: context.palette.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          widget.propertyName,
-                          style: GoogleFonts.manrope(
-                            fontSize: 12,
-                            color: context.palette.textSecondary,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+                              fontSize: 12, color: p.textSecondary)),
                     ),
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.close_rounded,
-                        size: 20, color: context.palette.textMuted),
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
                 ],
-              ),
-            ),
-            const Divider(height: 1),
-            // Content
-            Flexible(
-              child: _loading
-                  ? const Padding(
-                      padding: EdgeInsets.all(40),
-                      child: CircularProgressIndicator(),
-                    )
-                  : _guests.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.all(48),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 64,
-                                height: 64,
-                                decoration: BoxDecoration(
-                                  color: context.palette.surfaceAlt,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                    Icons.chat_bubble_outline_rounded,
-                                    size: 28,
-                                    color: context.palette.textMuted),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                widget.showArchived
-                                    ? 'No past chats yet.'
-                                    : 'No conversations yet.',
-                                style: GoogleFonts.manrope(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 14,
-                                  color: context.palette.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                widget.showArchived
-                                    ? 'Guest conversations will appear here.'
-                                    : 'Generate a guest link to start one.',
-                                style: GoogleFonts.manrope(
-                                    fontSize: 12,
-                                    color: context.palette.textSecondary),
-                              ),
-                            ],
-                          ),
-                        )
-                      : ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: _guests.length,
-                          separatorBuilder: (_, __) =>
-                              const Divider(height: 1),
-                          itemBuilder: (context, i) {
-                            final g = _guests[i];
-                            final name = g['name'] as String? ?? 'Guest';
-                            final bookingId =
-                                g['booking_id'] as String? ?? '';
-                            final date = _formatDate(
-                                g['created_at'] as String? ?? '');
-                            return ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 20, vertical: 6),
-                              leading: CircleAvatar(
-                                radius: 20,
-                                backgroundColor: context.palette.primaryContainer,
-                                child: Text(
-                                  name.isNotEmpty
-                                      ? name[0].toUpperCase()
-                                      : '?',
-                                  style: GoogleFonts.manrope(
-                                    color: context.palette.primary,
-                                    fontWeight: FontWeight.w500,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ),
-                              title: Text(
-                                name,
-                                style: GoogleFonts.manrope(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
-                                    color: context.palette.textPrimary),
-                              ),
-                              subtitle: Text(
-                                '$bookingId · $date',
-                                style: GoogleFonts.manrope(
-                                    fontSize: 11,
-                                    color: context.palette.textSecondary),
-                              ),
-                              trailing: Icon(
-                                Icons.arrow_forward_ios_rounded,
-                                size: 13,
-                                color: context.palette.textMuted,
-                              ),
-                              onTap: () => _openChat(g),
-                            );
-                          },
-                        ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _formatDate(String iso) {
-    try {
-      final dt = DateTime.parse(iso).toLocal();
-      return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
-    } catch (_) {
-      return iso;
+              );
     }
+    return AppWindow(
+      title: widget.showArchived ? l10n.r3ChatHistory : l10n.r2HostChat,
+      quietLine: widget.propertyName,
+      closeOnOutsideTap: true,
+      child: body,
+    );
   }
 }

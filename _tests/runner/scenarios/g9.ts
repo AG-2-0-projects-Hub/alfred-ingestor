@@ -14,14 +14,14 @@ import type { ScenarioResult } from '../run.ts';
 // Replies are checked as strings (time + day number), not by a judge.
 
 const API = env.stagingBackend.replace(/\/$/, '');
-const PROP = 'aebab5c1-4cf4-4e1d-a3d1-f7c4bc11ff2f'; // QA host's trained property (Mexico City, 15:00 / 11:00)
+const PROP = env.testPropertyId; // QA host's trained property (Mexico City, 15:00 / 11:00)
 const MX = 'America/Mexico_City';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function runG9(): Promise<ScenarioResult> {
   const start = Date.now();
   const id = 'guest-stay-brain-01';
-  const name = 'G9: Alfred answers check-in/out from the guest\'s own booking';
+  const name = 'G9: Sebastian answers check-in/out from the guest\'s own booking';
   console.log(`[${id}] starting...`);
 
   const notes: string[] = [];

@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { judgeScreenshot } from '../lib/screenshot-judge.ts';
-import { hydratePage, loginAs, VP, DASHBOARD } from '../lib/playwright-helpers.ts';
+import { hydratePage, loginAs, signOut, VP } from '../lib/playwright-helpers.ts';
 import type { ScenarioResult } from '../run.ts';
 
 // A4 — auth-logout-01
@@ -44,9 +44,8 @@ export async function runA4(): Promise<ScenarioResult> {
       return finish();
     }
 
-    // Click the Logout button (top-right AppBar, TextButton.icon)
-    const vp = page.viewportSize() ?? VP;
-    await page.mouse.click(vp.width * DASHBOARD.logoutX, vp.height * DASHBOARD.logoutY);
+    // Logout is a row of the Profile tab (R0 shell)
+    await signOut(page);
     notes.push('clicked logout');
     await page.waitForTimeout(3_000);
 

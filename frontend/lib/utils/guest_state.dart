@@ -112,3 +112,19 @@ Map<String, dynamic> withStay(
       'stay_check_out': guest?['check_out'],
       'stay_timezone': guest?['stay_timezone'],
     };
+
+/// The active chats of every home in the one conversation order, optionally
+/// only those that need the host ([requires_attention]). Archived chats never
+/// count. The Chats tab lists all of them; the Reply button uses the other.
+List<Map<String, dynamic>> activeChats(
+    Iterable<Map<String, dynamic>> convs, DateTime now,
+    {bool needsHostOnly = false}) {
+  final rows = [
+    for (final c in convs)
+      if (c['archived_at'] == null &&
+          (!needsHostOnly || c['requires_attention'] == true))
+        c,
+  ];
+  rows.sort((a, b) => compareConversations(a, b, now));
+  return rows;
+}

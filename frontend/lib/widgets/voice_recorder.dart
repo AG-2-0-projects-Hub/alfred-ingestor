@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:web/web.dart' as web;
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 
 class VoiceRecorderWidget extends StatefulWidget {
@@ -12,6 +13,10 @@ class VoiceRecorderWidget extends StatefulWidget {
   /// before the upload completes. Adds the file to the "Files to Ingest" list (REQ-13).
   final void Function(String filename) onFileAdded;
 
+  /// Optional: called just before [onFileAdded] with the size in bytes, so the
+  /// parent's file list can show it (restyle R8).
+  final void Function(String filename, int bytes)? onFileSize;
+
   /// Called after the upload attempt completes with success/failure.
   final void Function(String filename, bool success) onRecordingResult;
 
@@ -20,6 +25,7 @@ class VoiceRecorderWidget extends StatefulWidget {
     required this.propertyId,
     required this.onFileAdded,
     required this.onRecordingResult,
+    this.onFileSize,
   });
 
   @override
@@ -40,6 +46,8 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
   final List<web.Blob> _recordChunks = [];
   bool _isRecording = false;
   bool _isUploading = false;
+  // Inline note under the button (replaces the old SnackBars) — null = none.
+  String? _note;
 
   String _sanitizeFilename(String filename) =>
       filename.replaceAll(RegExp(r'[^\w.\- ]'), '_');
@@ -83,13 +91,14 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
       _mediaRecorder = rec;
       rec.start(); // one blob delivered at stop()
 
-      setState(() => _isRecording = true);
+      setState(() {
+        _isRecording = true;
+        _note = null;
+      });
     } catch (e) {
       if (!mounted) return;
       _stopMic();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Microphone permission denied.')),
-      );
+      setState(() => _note = AppLocalizations.of(context).r8MicDenied);
     }
   }
 
@@ -128,11 +137,7 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
     } catch (e) {
       _mediaRecorder = null;
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content:
-                Text('Could not prepare that recording. Please try again.')),
-      );
+      setState(() => _note = AppLocalizations.of(context).r8RecordFail);
       return;
     }
     _mediaRecorder = null;
@@ -144,6 +149,7 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
 
     // Notify the parent screen immediately so the file appears in the
     // unified file list, then upload.
+    widget.onFileSize?.call(filename, wav.length);
     widget.onFileAdded(filename);
     setState(() => _isUploading = true);
     try {
@@ -227,37 +233,54 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final l10n = AppLocalizations.of(context);
+    final palette = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_isUploading)
-          const Row(
-            children: [
-              SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2)),
-              SizedBox(width: 10),
-              Text('Uploading voice note...'),
+        Row(
+          children: [
+            if (_isUploading)
+              Row(
+                children: [
+                  const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2)),
+                  const SizedBox(width: 10),
+                  Text(l10n.r8Uploading),
+                ],
+              )
+            else
+              // Secondary: Train is the one gold button on this view.
+              OutlinedButton.icon(
+                style: _isRecording
+                    ? OutlinedButton.styleFrom(
+                        backgroundColor: palette.danger,
+                        foregroundColor: palette.onFill,
+                      )
+                    : null,
+                onPressed: _isRecording ? _stop : _start,
+                icon: Icon(_isRecording ? Icons.stop : Icons.mic),
+                label: Text(_isRecording ? l10n.r8RecordStop : l10n.r8Record),
+              ),
+            if (_isRecording) ...[
+              const SizedBox(width: 12),
+              const _BlinkingDot(),
             ],
-          )
-        else
-          // Secondary: Train now is the one gold button on this view.
-          OutlinedButton.icon(
-            style: _isRecording
-                ? OutlinedButton.styleFrom(
-                    backgroundColor: context.palette.danger,
-                    foregroundColor: context.palette.onFill,
-                  )
-                : null,
-            onPressed: _isRecording ? _stop : _start,
-            icon: Icon(_isRecording ? Icons.stop : Icons.mic),
-            label:
-                Text(_isRecording ? 'Stop Recording' : 'Record Voice Note'),
+          ],
+        ),
+        if (_note != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                _note!,
+                style: TextStyle(fontSize: 13, color: palette.danger),
+              ),
+            ),
           ),
-        if (_isRecording) ...[
-          const SizedBox(width: 12),
-          const _BlinkingDot(),
-        ],
       ],
     );
   }
