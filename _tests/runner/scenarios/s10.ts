@@ -84,6 +84,16 @@ export async function runS10(): Promise<ScenarioResult> {
     need(`${where}: "${text}" at least 4.5:1`, value >= 4.5, value.toFixed(2));
   };
   const button = (p: Page, n: string | RegExp) => p.getByRole('button', { name: n, exact: typeof n === 'string' });
+  // Every password field has its own eye, and any of them shows all the fields.
+  const eyes = async (p: Page, where: string) => {
+    need(`${where}: both password fields have the eye`, (await button(p, /^Show password/).count()) === 2);
+    await button(p, /^Show password/).last().click();
+    await p.waitForTimeout(600);
+    need(`${where}: the second eye shows them`, (await button(p, /^Hide password/).count()) === 2);
+    await button(p, /^Hide password/).last().click();
+    await p.waitForTimeout(600);
+    need(`${where}: ...and hides them`, (await button(p, /^Show password/).count()) === 2);
+  };
   const tap = async (p: Page, n: string | RegExp) => {
     await button(p, n).last().click();
     await p.waitForTimeout(1_200);
@@ -101,6 +111,7 @@ export async function runS10(): Promise<ScenarioResult> {
       await contrast(page, `sign-in ${label}`, "Don't have an account?");
       await tap(page, 'Sign up');
       need(`sign-up ${label}: heading`, await sees(page, 'Create your account'));
+      await eyes(page, `sign-up ${label}`);
       await shot(page, `signup-${label}`);
       await contrast(page, `sign-up ${label}`, 'At least 8 characters');
       await tap(page, 'Sign in');
@@ -169,6 +180,7 @@ export async function runS10(): Promise<ScenarioResult> {
     await semantics(page);
     need('recovery link with a session: set-a-password screen', await sees(page, 'Set a new password'));
     await shot(page, 'reset-phone-light');
+    await eyes(page, 'reset');
     await contrast(page, 'reset', 'Choose a new password for your account');
     // The password is never really changed: the PUT is answered here.
     let puts = 0;
@@ -344,6 +356,12 @@ export async function runS10(): Promise<ScenarioResult> {
       await shot(page, `guest-${label}`);
       const last = await page.getByText('qa-s10 on my way').first().boundingBox({ timeout: 5_000 }).catch(() => null);
       need(`${label}: opens at the newest message`, !!last && last.y + last.height < o.vp.height - 50, JSON.stringify(last));
+      // The host's message has the same soft grey the host sees (light), pearl on dark; never near-black.
+      const light = 'theme' in o && o.theme === 'light';
+      const want = light ? [225, 219, 220] : [244, 239, 248];
+      const px = await pixels(page, { x: Math.round(last!.x), y: Math.round(last!.y), width: 150, height: Math.round(last!.height) });
+      const hits = px.filter((c) => want.every((v, i) => Math.abs(v - c[i]) <= 5)).length;
+      need(`${label}: the host's message is ${light ? 'soft grey' : 'pearl'}`, hits > 2_000, `${hits}/${px.length}`);
       if (label === 'thread-phone-light') {
         await contrast(page, 'guest light', '· your assistant');
         await contrast(page, 'guest light', 'You are now speaking with your host');

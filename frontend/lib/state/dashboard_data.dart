@@ -893,9 +893,11 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
   /// A chat the Chats tab should show beside its list (booking, home).
   final chatRequest = ValueNotifier<(String, String)?>(null);
 
-  void openChatLive(String bookingId, String propertyId) {
+  /// [here]: always over the page the host is on (Home), also on a desktop.
+  void openChatLive(String bookingId, String propertyId, {bool here = false}) {
     // On a wide desktop the chat opens beside the Chats list, not over the page.
-    if (showTab != null &&
+    if (!here &&
+        showTab != null &&
         MediaQuery.sizeOf(context).width >= twoPanesFrom) {
       Navigator.of(context, rootNavigator: true)
           .popUntil((route) => route is! PopupRoute);

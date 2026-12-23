@@ -13,8 +13,7 @@ import type { ScenarioResult } from '../run.ts';
 //     alone on a phone; the dashboard popup has none (it has its own close button);
 //   - on a phone the Open issue box is ONE row (the "Replies" caption stays) and the messages keep
 //     room; on desktop it is the tall one in the side panel;
-//   - (R5) on a wide desktop the dashboard's guest button opens the chat beside the Chats list, so the
-//     popup window is checked at 1000 px;
+//   - on a wide desktop too, a chat opened on Home opens over Home; closing it is back on Home;
 //   - light theme: the host's own bubble is a soft tint with a visible hairline, never solid ink;
 //     dark keeps the solid pearl bubble;
 //   - light theme: the popup is frosted glass, and muted text on it still reads at 4.5:1.
@@ -24,7 +23,7 @@ import type { ScenarioResult } from '../run.ts';
 const PROP = env.testPropertyId; // QA host's trained property (staging)
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const HOST_WORDS = 'I will check and come back to you';
-const WINDOW = { width: 1000, height: 900 }; // from 1024 px up the chat opens in the Chats tab instead
+const WINDOW = { width: 1000, height: 900 }; // narrower than the two-pane Chats tab
 
 // The same words the header shows: "5–7 Dec", "30 Nov–2 Dec", and the year when it is not this one.
 const range = (a: string, b: string) => {
@@ -132,7 +131,8 @@ export async function runB19(): Promise<ScenarioResult> {
     const edge = Math.min(luminance(row[first - 1]), luminance(row[first - 2]));
     const inside = luminance(want);
     if (theme === 'light') {
-      check(`${where}: the bubble has a visible hairline (darker than both the fill and the glass)`, edge < inside - 0.03 && edge < outside - 0.03, `edge ${edge.toFixed(3)}, fill ${inside.toFixed(3)}, outside ${outside.toFixed(3)}`);
+      // Over a photo behind the glass the glass itself can be as dark as the line: then the fill must stand out.
+      check(`${where}: the bubble has a visible hairline (darker than the fill, and the glass or a clearly lighter fill)`, edge < inside - 0.03 && (edge < outside - 0.03 || inside > outside + 0.1), `edge ${edge.toFixed(3)}, fill ${inside.toFixed(3)}, outside ${outside.toFixed(3)}`);
     } else {
       check(`${where}: no hairline on the solid bubble`, edge > inside - 0.03 || Math.abs(edge - outside) < 0.03, `edge ${edge.toFixed(3)}`);
     }
@@ -283,13 +283,16 @@ export async function runB19(): Promise<ScenarioResult> {
     await popup(page, WINDOW);
     await header(page, 'popup desktop dark', { logo: false, phone: false });
     await shot(page, 'popup-desktop-dark');
-    // A wide desktop: the same button opens the chat beside the Chats list, not over the page.
+    // A wide desktop: from Home the chat opens over Home too, not on the Chats tab.
     await popup(page, VP);
     await semantics(page);
-    check('wide desktop: the chat is beside the list, with no window logo',
-      (await screenText(page)).includes('Replies') && !(await rectOf(page, ['Back to dashboard']))
-      && (await page.getByRole('button', { name: new RegExp(`^${guestName}, `) }).count()) > 0);
-    await shot(page, 'wide-desktop-pane-dark');
+    check('wide desktop: the chat is over Home, with no window logo',
+      (await screenText(page)).includes('Replies') && !(await rectOf(page, ['Back to dashboard'])));
+    await shot(page, 'wide-desktop-over-home-dark');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(1_500);
+    await semantics(page);
+    check('wide desktop: closing it is back on Home', await sees(page, 'Your properties') && !(await screenText(page)).includes('Replies'));
     await dark.close();
 
     need('every check passed', bad.length === 0, bad.join('; '));

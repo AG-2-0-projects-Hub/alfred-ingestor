@@ -499,7 +499,13 @@ class _AuthScreenState extends State<AuthScreen> {
                 if (_fieldError != null) setState(() => _fieldError = null);
               },
               decoration: InputDecoration(
-                  labelText: l10n.authConfirmPasswordLabel),
+                labelText: l10n.authConfirmPasswordLabel,
+                suffixIcon: PasswordEye(
+                  shown: _showPassword,
+                  onPressed: () =>
+                      setState(() => _showPassword = !_showPassword),
+                ),
+              ),
               obscureText: !_showPassword,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _isLoading ? null : _submit(),

@@ -151,7 +151,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color emergencyFill;
   final Color needsYouFill;
 
-  /// The host's own message bubble in a live chat, its words, and its edge
+  /// The host's message bubble (their live chat and the guest's), its words, and its edge
   /// (transparent where the fill already stands out). Midnight: solid pearl.
   /// Daylight: a soft tint with a hairline, so "you" stays quiet next to
   /// Alfred's purple.

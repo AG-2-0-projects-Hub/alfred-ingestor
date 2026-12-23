@@ -61,6 +61,7 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
   String _madeDates = '';
   // The row that just copied / could not copy.
   String? _copied;
+  static const _wholeMessage = 'message';
   String? _failed;
   // How the message is worded; null until the host has seen it once.
   GuestMessage? _message = GuestMessage.fromMetadata(
@@ -322,6 +323,11 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
   }
 
   /// Used at once; kept in the account for the next guest.
+  // Sent as it was: that is the answer to "do you like it?".
+  void _keepAsIs() {
+    if (_message == null && !_wtActive) _saveMessage(const GuestMessage());
+  }
+
   Future<void> _saveMessage(GuestMessage message) async {
     // Shared as it was: if that isn't kept, the question comes back, no more.
     final edited = _editingMessage;
@@ -551,6 +557,12 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Above the rows: it says what "Copy" copies.
+        Text(
+          l10n.r7Answers,
+          style: GoogleFonts.manrope(fontSize: 13, color: p.textSecondary),
+        ),
+        const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
             border: Border.all(color: p.border),
@@ -564,11 +576,6 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
               ],
             ],
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          l10n.r7Answers,
-          style: GoogleFonts.manrope(fontSize: 13, color: p.textSecondary),
         ),
         const SizedBox(height: 16),
         // What will be sent, always in view. Not in the walkthrough: its tip
@@ -590,13 +597,27 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
             // Opened straight from the tap, so no pop-up blocker steps in.
             onPressed: () {
               web.window.open(whatsappShareUrl(message), '_blank', 'noopener');
-              // Sent as it was: that is the answer to "do you like it?".
-              if (_message == null && !_wtActive) {
-                _saveMessage(const GuestMessage());
-              }
+              _keepAsIs();
             },
             child: Text(l10n.r7Share),
           ),
+        // For Airbnb, e-mail or anywhere else.
+        if (message != null && !_editingMessage && !_wtActive) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              foregroundColor: _copied == _wholeMessage ? p.success : null,
+            ),
+            onPressed: () {
+              _copy(_wholeMessage, message);
+              _keepAsIs();
+            },
+            child: Text(
+                _copied == _wholeMessage ? l10n.msgCopied : l10n.msgCopy),
+          ),
+          if (_failed == _wholeMessage) ManualCopy(message),
+        ],
         const SizedBox(height: 4),
         Center(
           child: _wtRing(

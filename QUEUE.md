@@ -14,16 +14,23 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
-- [x] ~~"Already in progress" lock never works for a home with the same name~~ — BUILT 2026-12-23, staging next: the heartbeat is read, a running training refuses a second one. `_tests/backend_refusals.py`.
-- [x] ~~Lost live connection logged as an app error~~ — BUILT 2026-12-23, staging next: every live stream has an `onError`; the 8 s poll keeps going.
+- [ ] 🟡 **Bitwarden (browser extension) cannot fill the sign-in on a PC** (founder, 2026-12-23, staging; PROD has the
+      same boxes). Known open Flutter bug, flutter/flutter#174773 (details in #194425): when the extension takes the
+      focus the boxes shrink to 0x0 and stop listening. Browser autofill works. Checked: with the focus gone both
+      boxes measure 0x0 on staging and PROD. Possible workaround on our side: CSS minimum size for the inputs in
+      `flt-text-editing-host` form, plus a listener on the sign-in screen that copies filled values into the app.
+      Only the founder can confirm it with a real vault. After the merge.
+      touches: `frontend/lib/screens/auth_screen.dart`, `frontend/web/index.html`
+- [x] ~~"Already in progress" lock never works for a home with the same name~~ — DONE 2026-12-23 on staging (`8170518`): the heartbeat is read, a running training refuses a second one. `_tests/backend_refusals.py`.
+- [x] ~~Lost live connection logged as an app error~~ — DONE 2026-12-23 on staging (`8170518`): every live stream has an `onError`; the 8 s poll keeps going.
 
-- [x] ~~A dropped database connection fails one host action~~ — BUILT 2026-12-23, staging next: reads are retried once (`_RetryReads`); `_tests/retry_link.py`.
+- [x] ~~A dropped database connection fails one host action~~ — DONE 2026-12-23 on staging (`8170518`): reads are retried once (`_RetryReads`); `_tests/retry_link.py`.
 
-- [x] ~~Files in the wrong home's folder after a refused link~~ — BUILT 2026-12-23, staging next: the row is saved first, files move after.
+- [x] ~~Files in the wrong home's folder after a refused link~~ — DONE 2026-12-23 on staging (`8170518`): the row is saved first, files move after.
 
 - [x] ~~Re-training wipes what the host told Sebastian~~ — CLOSED 2026-12-23: fixed 2026-12-22 (`4047bab`, `properties.host_told`), `_tests/retrain_keeps_told.py`.
-- [x] ~~Guest link: new share message, short link, host picks the message~~ — BUILT 2026-12-23, staging next: warm / short / own words, kept per host; `/g/{booking}` opens WhatsApp with the booking typed. Ids unchanged. Scenario r7 (A, M, S). After the merge check the link preview on PROD and that both Vercel projects have `WHATSAPP_NUMBER`.
-- [x] ~~"Ask Sebastian" answers too long and offers what it can't do~~ — BUILT 2026-12-23, staging next: new prompt, 1-3 plain sentences, points to the box that saves.
+- [x] ~~Guest link: new share message, short link, host picks the message~~ — DONE 2026-12-23 on staging (`8170518`): warm / short / own words, kept per host; `/g/{booking}` opens WhatsApp with the booking typed. Ids unchanged. Scenario r7 (A, M, S). After the merge check the link preview on PROD and that both Vercel projects have `WHATSAPP_NUMBER`.
+- [x] ~~"Ask Sebastian" answers too long and offers what it can't do~~ — DONE 2026-12-23 on staging (`8170518`): new prompt, 1-3 plain sentences, points to the box that saves.
 - [ ] 🟢 **Screen reader + Esc in the Profile windows** (found in restyle round 1, 2026-12-20): when a focused button
       disappears after use, focus drops to the page body and Esc no longer closes the window. R7's sheet already moves
       focus to the next button; do the same where a Profile row swaps its button.
@@ -40,7 +47,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       Telegram/email/push show “” as the guest's message. Fix: show "[N images]" (as the media path ~L433 does).
       touches: `backend/routers/messages.py`
 - [x] ~~Pin the Flutter version in the Vercel build~~ — CLOSED 2026-12-23: locked to 3.50.4 (`500eeeb`).
-- [x] ~~Manage files: three fixes before/after a retrain~~ — BUILT 2026-12-23, staging next: Retrain under the list too, no "up to date" while a file waits, ✕ on waiting and failed files. Scenario r11.
+- [x] ~~Manage files: three fixes before/after a retrain~~ — DONE 2026-12-23 on staging (`8170518`): Retrain under the list too, no "up to date" while a file waits, ✕ on waiting and failed files. Scenario r11.
 - [x] ~~🟠 **Password managers don't offer to save the login**~~ — **shipped 2026-12-10** (`70796da`, merged to
       prod in PR #13 `a7628ca`; A10 passing on staging). Founder still to confirm the real save prompt on Android
       and a PC. (founder, 2026-12-10, Android + PC): confirmed cause:
@@ -164,8 +171,8 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       "12-14 Dec", but the screen shows the live stay dates, so the automatic judge can fail a correct screen. Build the
       text from the DB home name and the dates the test sets, as P11 now does for the name. Test-only, app is fine.
       touches: `_tests/runner/scenarios/p14.ts`
-- [x] ~~Dashboard reads at most 1000 guests per host~~ — BUILT 2026-12-23, staging next: newest first, so only the oldest past guests fall out. Read fewer rows if a host ever gets near it.
-- [x] ~~A guest can exist without a chat~~ — BUILT 2026-12-23, staging next: the links come back even if the chat step fails (reported to Sentry); `_tests/backend_refusals.py`.
+- [x] ~~Dashboard reads at most 1000 guests per host~~ — DONE 2026-12-23 on staging (`8170518`): newest first, so only the oldest past guests fall out. Read fewer rows if a host ever gets near it.
+- [x] ~~A guest can exist without a chat~~ — DONE 2026-12-23 on staging (`8170518`): the links come back even if the chat step fails (reported to Sentry); `_tests/backend_refusals.py`.
 - [ ] 🟡 **Rotate the Vercel staging bypass token** (2026-12-04): it was printed once, unmasked, in a
       Claude tool output during P14 development (not in chat or any file). Rotate in Vercel, then update
       the runner's env. **Exposed again 2026-12-09** (Knowledge tab session): a failed `page.goto` error
@@ -297,7 +304,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       Must use FIX_VERIFY. **2026-11-09: founder asked for it in the next session, with them present —
       show them the visual checks (each new screenshot + highlight placement) for approval BEFORE
       modifying the page.** touches: `frontend/web/guide.html`
-- [x] ~~Feedback dialog: text under the buttons, chips unreadable in dark~~ — BUILT 2026-12-23, staging next: rebuilt look checked in r11, now translated.
+- [x] ~~Feedback dialog: text under the buttons, chips unreadable in dark~~ — DONE 2026-12-23 on staging (`8170518`): rebuilt look checked in r11, now translated.
 - [ ] 🟡 Scraper residue after the dead-upsert removal (2026-10-01): `scraper/requirements.txt`
       still lists `supabase` and the scraper Cloud Run services still carry
       `INGESTOR_SUPABASE_URL`/`INGESTOR_SUPABASE_SERVICE_KEY`, both unused now. Drop them in a
@@ -307,7 +314,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       E2E run): the task retried and the run completed, so it is the known dynamic-shared-quota
       transient, not a new bug — watch whether it recurs under real beta load (ROADMAP Track 1's
       "Vertex-transport watch"). touches: `backend/routers/ingest_worker.py`
-- [x] ~~Server-side file-type filter for ingest~~ — BUILT 2026-12-23, staging next: allow-list plus a content check, says which types work, no pointless retries. `_tests/backend_refusals.py`.
+- [x] ~~Server-side file-type filter for ingest~~ — DONE 2026-12-23 on staging (`8170518`): allow-list plus a content check, says which types work, no pointless retries. `_tests/backend_refusals.py`.
 - [x] ~~🟡 Auth gaps on property endpoints~~ — **fixed 2026-10-15 (FIX_VERIFY, two commits `b2a02bc` frontend + `5817553` backend, staging only until the founder's merge).**
       All 7 routes now need the owning host; anonymous `/ingest` dropped; two extra holes closed (files of another host's
       property could be moved in via `/ingest`; `add-knowledge` `storage_path` could read another property's file).
@@ -537,7 +544,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       (a wrongly-flagged real document), and whether it blocks training or just warns.
 - [ ] Anonymized guest-conversation training database (mini-project, queued 2026-09-19) — separate store of past guest conversation logs (beyond per-property knowledge) for eventual model fine-tuning. Needs its own design pass before scoping: a disclaimer shown to the host before upload explaining conversations will be anonymized, a full anonymization pass on names, and explicit detection + removal/flagging of payment and contact info (card numbers, phone, email) before anything lands in the training store. Retention policy and storage location undecided.
 
-- [x] ~~Guest photo or voice note: no answer if sending fails~~ — BUILT 2026-12-23, staging next: "Not sent, tap to retry" like typed messages. Scenario s10.
+- [x] ~~Guest photo or voice note: no answer if sending fails~~ — DONE 2026-12-23 on staging (`8170518`): "Not sent, tap to retry" like typed messages. Scenario s10.
 
 - [ ] 🔵 **Small leftovers from the restyle** (R9 + RF, 2026-12-22): (1) opening a home that no longer exists is reported
       as an error instead of "not found" (`.single()` with no row); (2) `host_profiles.welcome_modal_seen` is no longer
@@ -550,7 +557,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       database, the window expects one row (staging has no duplicates).
       touches: `frontend/lib/widgets/chat/host_chat_view.dart`, `backend/routers/messages.py`
 
-- [x] ~~Two staging errors that need a clean answer~~ — BUILT 2026-12-23, staging next: 409 "already uses this link" and 404. `_tests/backend_refusals.py`.
+- [x] ~~Two staging errors that need a clean answer~~ — DONE 2026-12-23 on staging (`8170518`): 409 "already uses this link" and 404. `_tests/backend_refusals.py`.
 
 - [ ] 🟡 **Model test: Claude vs Gemini vs OpenRouter models, one winner per task** (founder, 2026-12-22; after the first
       merge). Every AI call uses one model today (`gemini-3.6-flash`). Test each task on its own: guest chat, photos

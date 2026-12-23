@@ -187,6 +187,19 @@ export async function runR1(): Promise<ScenarioResult> {
       await ctx.close();
     }
 
+    // On a desktop too, a chat opened on Home opens over Home, not on the Chats tab.
+    for (const [label, name] of [['the guest chip', 'Open the chat with Marta'], ['an Attention row', 'Reply to Luis']] as const) {
+      const { ctx, p } = await open(busy(), { vp: { width: 1440, height: 900 } });
+      await btn(p, name).click();
+      need(`1440: ${label} opens the chat`, await chatOpen(p));
+      await shot(p, `r1-1440-home-chat-${name.split(' ')[0].toLowerCase()}`);
+      await p.keyboard.press('Escape');
+      await p.waitForTimeout(1_000);
+      await semantics(p);
+      need(`1440: ${label}: closing it is back on Home`, (await sees(p, 'Attention')) && (await has(p, name)));
+      await ctx.close();
+    }
+
     // ── The bell: every group, Archive failing then working ──
     {
       const d = busy();

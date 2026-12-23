@@ -167,8 +167,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               focusNode: _confirmFocus,
               autofillHints: const [AutofillHints.newPassword],
               onChanged: clearError,
-              decoration:
-                  InputDecoration(labelText: l10n.authConfirmPasswordLabel),
+              decoration: InputDecoration(
+                labelText: l10n.authConfirmPasswordLabel,
+                suffixIcon: PasswordEye(
+                  shown: _showPassword,
+                  onPressed: () =>
+                      setState(() => _showPassword = !_showPassword),
+                ),
+              ),
               obscureText: !_showPassword,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _isLoading ? null : _submit(),

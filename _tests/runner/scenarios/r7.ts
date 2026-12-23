@@ -252,7 +252,7 @@ export async function runR7(): Promise<ScenarioResult> {
         JSON.stringify(body));
 
       const links = await screenText(p);
-      check('A title, home and the closing line', links.includes('Ready for Sofia') && links.includes(B.name) && links.includes('Send any of these. Sebastian answers on all.'), links.slice(0, 400));
+      check('A title, home and the closing line', links.includes('Ready for Sofia') && links.includes(B.name) && links.includes('Send any of these links. Sebastian answers on all.'), links.slice(0, 400));
       check('A no long address on screen, only the short link in the message', !/wa\.me|t\.me|booking=/.test(links));
       check('A the first link shows the message and asks if they like it', links.includes('Do you like this message?') && links.replace(/\s+/g, ' ').includes(MESSAGE('Sofia', WARM).replace(/\s+/g, ' ')));
       check('A the one gold button is Share', (await isGold(p, 'Share on WhatsApp')) && !(await isGold(p, 'Copy WhatsApp')));
@@ -315,6 +315,8 @@ export async function runR7(): Promise<ScenarioResult> {
       check('M own words are kept', s.saved?.guest_message_own === 'Ask Sebastian anything, day or night:' && s.saved?.guest_message_style === 'own', JSON.stringify(s.saved));
       const own = await shared();
       check('M own words are what is shared, with greeting and link', own === MESSAGE('', 'Ask Sebastian anything, day or night:'), own);
+      await press(p, 'Copy message', 600);
+      check('M Copy message copies the whole message and says so', (await p.evaluate(() => navigator.clipboard.readText())) === own && (await button(p, 'Message copied').count()) === 1);
       await press(p, 'Close');
       await makeLink();
       check('M the next guest: no question, their words again', !(await screenText(p)).includes('Do you like this message?')
@@ -579,7 +581,7 @@ export async function runR7(): Promise<ScenarioResult> {
       await press(p, 'Agregar fechas después', 2_000);
       await semantics(p);
       const links = await screenText(p);
-      check('G links in Spanish', links.includes('Listo para Sofia') && links.includes('Sin fechas todavía') && links.includes('Manda cualquiera. Sebastián contesta en todos.'), links.slice(0, 300));
+      check('G links in Spanish', links.includes('Listo para Sofia') && links.includes('Sin fechas todavía') && links.includes('Manda cualquiera de estos links. Sebastián contesta en todos.'), links.slice(0, 300));
       await shot(p, 'r7-390-dark-es-links');
       const popup = p.context().waitForEvent('page', { timeout: 8_000 });
       await press(p, 'Compartir por WhatsApp', 500);

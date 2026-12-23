@@ -73,7 +73,7 @@ class _HomeBody extends StatelessWidget {
                 Padding(
                   key: ValueKey(c['id']),
                   padding: const EdgeInsets.only(top: 12),
-                  child: AttentionRow(data: data, conv: c),
+                  child: AttentionRow(data: data, conv: c, here: true),
                 ),
             ],
             const SizedBox(height: 24),

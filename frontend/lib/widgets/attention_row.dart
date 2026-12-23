@@ -78,8 +78,15 @@ class AttentionRow extends StatelessWidget {
   final DashboardData data;
   final Map<String, dynamic> conv;
   final VoidCallback? onBeforeOpen;
+
+  /// Opens the chat over this page (Home) instead of on the Chats tab.
+  final bool here;
   const AttentionRow(
-      {super.key, required this.data, required this.conv, this.onBeforeOpen});
+      {super.key,
+      required this.data,
+      required this.conv,
+      this.onBeforeOpen,
+      this.here = false});
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +102,7 @@ class AttentionRow extends StatelessWidget {
 
     void open() {
       onBeforeOpen?.call();
-      data.openChatLive(conv['booking_id'] as String? ?? '', pid);
+      data.openChatLive(conv['booking_id'] as String? ?? '', pid, here: here);
     }
 
     final tag =

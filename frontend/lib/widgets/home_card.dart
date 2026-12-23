@@ -440,5 +440,6 @@ class _GuestChip extends StatelessWidget {
 
   void _open() => data.openChatLive(
       conv['booking_id'] as String? ?? '',
-      conv['property_id'] as String? ?? '');
+      conv['property_id'] as String? ?? '',
+      here: true);
 }

@@ -1147,7 +1147,7 @@
   "@r7Share": {
     "description": "New guest link sheet (R7)"
   },
-  "r7Answers": "Send any of these. Sebastian answers on all.",
+  "r7Answers": "Send any of these links. Sebastian answers on all.",
   "@r7Answers": {
     "description": "New guest link sheet (R7)"
   },
@@ -2332,6 +2332,8 @@
   "msgAsk": "Do you like this message?",
   "msgYours": "Message for your guest",
   "msgEdit": "Edit message",
+  "msgCopy": "Copy message",
+  "msgCopied": "Message copied",
   "msgStyleWarm": "Warm",
   "msgStyleShort": "Short",
   "msgStyleOwn": "In my own words",

@@ -84,7 +84,7 @@ export async function runT4(): Promise<ScenarioResult> {
     const looksRight = async (p: Page, where: string) => {
       await semantics(p);
       const text = await screenText(p);
-      check(`${where}: header and line`, text.includes(`${guestName}’s links`) && text.includes('Send any of these. Sebastian answers on all.'));
+      check(`${where}: header and line`, text.includes(`${guestName}’s links`) && text.includes('Send any of these links. Sebastian answers on all.'));
       check(`${where}: web row`, text.includes('Web chat'));
       check(`${where}: WhatsApp row ${hasWhatsapp ? 'shown' : 'hidden'}`, text.includes('WhatsApp') === hasWhatsapp);
       check(`${where}: Telegram row ${hasTelegram ? 'shown' : 'hidden'}`, text.includes('Telegram') === hasTelegram);

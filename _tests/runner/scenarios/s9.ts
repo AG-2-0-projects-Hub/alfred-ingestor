@@ -354,13 +354,14 @@ export async function runS9(): Promise<ScenarioResult> {
       }
     }
 
-    // ── Desktop: Home opens the chat beside the list; the words survive a resize ──
+    // ── Desktop: the Chats tab opens the chat beside the list; the words survive a resize ──
     {
       const { ctx, p } = await open({ vp: VP });
       await settle(p, 2_000);
-      await p.getByRole('button', { name: /Marina López/ }).first().click();
+      await openTab(p, 'chats');
+      await row(p, 'Marina López').click();
       await settle(p, 3_000);
-      need('1440: from Home the Chats tab opens with the chat beside the list', (await row(p, 'Emma Ruiz').count()) > 0 && (await btn(p, 'Send').count()) === 1 && (await btn(p, 'Close').count()) === 1);
+      need('1440: in the Chats tab the chat opens beside the list', (await row(p, 'Emma Ruiz').count()) > 0 && (await btn(p, 'Send').count()) === 1 && (await btn(p, 'Close').count()) === 1);
       await type(p, DRAFT);
       await shot(p, 's9-1440-dark-pane');
       await p.setViewportSize({ width: 960, height: 800 });
@@ -384,7 +385,7 @@ export async function runS9(): Promise<ScenarioResult> {
         const { ctx, p } = await open({ vp });
         await live(p, 'b2', 'p2');
         const text = await screenText(p);
-        need(`es ${vp.width}: the switch and the issue row are Spanish`, (await btn(p, 'Automático').count()) > 0 && (await btn(p, 'Manual').count()) > 0 && text.includes('Pendiente') && (await btn(p, 'Resolver').count()) > 0);
+        need(`es ${vp.width}: the switch and the issue row are Spanish`, (await btn(p, 'Automático').count()) > 0 && (await btn(p, 'Manual').count()) > 0 && text.includes('Pendiente') && (await btn(p, 'Resuelto').count()) > 0);
         need(`es ${vp.width}: no English left`, !/Automatic|Open issue|Resolve\b|Guest links|Reply to|New messages|Replies|Nothing pending/.test(text), text.slice(0, 300));
         await shot(p, `s9-${vp.width}-es`);
         await ctx.close();

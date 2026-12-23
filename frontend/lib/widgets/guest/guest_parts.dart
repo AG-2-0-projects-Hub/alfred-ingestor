@@ -150,7 +150,7 @@ class GuestBubble extends StatelessWidget {
     final mine = from == GuestSender.guest;
     final (bg, fg) = switch (from) {
       GuestSender.guest => (p.surface, p.textPrimary),
-      GuestSender.host => (p.textPrimary, p.background),
+      GuestSender.host => (p.hostBubble, p.onHostBubble),
       GuestSender.assistant => (p.brand, p.onFill),
     };
     return Container(
@@ -167,7 +167,9 @@ class GuestBubble extends StatelessWidget {
             ? Border.all(color: p.danger, width: 1.5)
             : mine
                 ? Border.all(color: p.borderStrong)
-                : null,
+                : from == GuestSender.host && p.hostBubbleEdge.a > 0
+                    ? Border.all(color: p.hostBubbleEdge)
+                    : null,
       ),
       child: MessageText(
         text,
