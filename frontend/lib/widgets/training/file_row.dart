@@ -5,15 +5,23 @@ import '../../theme/app_theme.dart';
 import '../glass_panel.dart';
 import 'training_steps.dart';
 
+/// Why the training could not read a file, in the host's language. [error] is
+/// the server's own text, which is for logs.
+String fileFailure(AppLocalizations l10n, String? error) =>
+    error == 'unsupported_file' ? l10n.fileUnsupported : l10n.r8FileFailed;
+
 /// The files of a run as one card of rows: status icon, one-line name (the
 /// full name on hover), size and status, and a remove ✕ while that is allowed
 /// (restyle R8). Rows are the same maps both screens already keep:
 /// `file`, `status`, `message` and, once known, `size` (bytes as text).
-/// Messages that come from the server stay as they are (R10).
 class QueuedFileList extends StatelessWidget {
   final List<Map<String, String>> files;
   final void Function(int index)? onRemove;
-  const QueuedFileList({super.key, required this.files, this.onRemove});
+
+  /// Which rows get the ✕ (all of them when null).
+  final bool Function(Map<String, String> file)? canRemove;
+  const QueuedFileList(
+      {super.key, required this.files, this.onRemove, this.canRemove});
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +33,10 @@ class QueuedFileList extends StatelessWidget {
             _FileRow(
               file: files[i],
               last: i == files.length - 1,
-              onRemove: onRemove == null ? null : () => onRemove!(i),
+              onRemove:
+                  onRemove == null || !(canRemove?.call(files[i]) ?? true)
+                      ? null
+                      : () => onRemove!(i),
             ),
         ],
       ),

@@ -58,6 +58,7 @@ import { runR2 } from './scenarios/r2.ts';
 import { runR3 } from './scenarios/r3.ts';
 import { runR4 } from './scenarios/r4.ts';
 import { runR7 } from './scenarios/r7.ts';
+import { runR11 } from './scenarios/r11.ts';
 import { runR6 } from './scenarios/r6.ts';
 import { runR8 } from './scenarios/r8.ts';
 import { runS12 } from './scenarios/s12.ts';
@@ -234,6 +235,8 @@ function pickScenarios(mode: string): Array<() => Promise<ScenarioResult>> {
     runR4,
     // Layer 2 — new guest link sheet (R7): home picker, one create, share, failures, resize, Spanish
     runR7,
+    // Layer 2 — files (R11): remove a queued or unreadable file for real, Retrain under the list, Spanish errors and feedback
+    runR11,
     // Layer 2 — Perfil tab (R6): load and save failures, typed text kept, numbers toggle, alert switches, password and delete windows, logout
     runR6,
     // Layer 2 — add a home and train (R8): form, wait window, steps, stalled/partial/failed/offline, Stop, leave, done and questions windows, Spanish

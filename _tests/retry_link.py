@@ -29,6 +29,7 @@ def check(label, ok):
         failures.append(label)
 
 
+HOME = "11111111-1111-4111-8111-111111111111"
 OLD, NEW = "https://www.airbnb.com/rooms/1", "https://www.airbnb.com/rooms/2"
 
 
@@ -74,7 +75,7 @@ class FakeDB:
 def run(url="", **kw):
     """Call the endpoint, then run the task it queued. Returns what happened."""
     row = {
-        "id": "p1", "owner_id": "host-1", "name": "Casa", "deleted_at": None,
+        "id": HOME, "owner_id": "host-1", "name": "Casa", "deleted_at": None,
         "status": "Merged", "airbnb_url": OLD, "ingest_run_id": None,
         "scraped_markdown": "old text", "ingested_markdown": "", "master_json": {"a": 1},
         "scrape_retry": {"attempts": 2, "next_retry_at": None, "reason": "low_completeness"},
@@ -105,7 +106,7 @@ def run(url="", **kw):
     code = 200
     try:
         asyncio.run(ingest.retry_scrape(
-            "p1", ingest.RetryScrapeRequest(airbnb_url=url), authorization="Bearer x"))
+            HOME, ingest.RetryScrapeRequest(airbnb_url=url), authorization="Bearer x"))
     except ingest.HTTPException as e:
         code = e.status_code
     status_after_tap = row["status"]

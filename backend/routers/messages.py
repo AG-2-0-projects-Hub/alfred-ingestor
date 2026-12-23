@@ -11,6 +11,8 @@ import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
+
+import sentry_sdk
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
@@ -1012,7 +1014,7 @@ async def _guest_turn(
         await _notify_host_escalation(
             guest, conversation["id"], owner_id,
             property_name or (property_data or {}).get("name"),
-            message, reply, host_chat_url, escalation_reason,
+            message or (media_kind, image_count), reply, host_chat_url, escalation_reason,
             "🚨" if (escalation_reason or "").startswith("emergency") else "🔔",
             [("mark_resolved", f"resolved_{booking_id}")],
         )
@@ -1858,16 +1860,21 @@ async def create_guest(req: CreateGuestRequest, authorization: str | None = Head
             # Create the conversation + store the welcome now, so the new link
             # shows on the dashboard immediately as "Awaiting reply" (pending),
             # before the guest ever opens it. Idempotent on later /open.
-            property_name, _ = _resolve_identity(prop)
-            welcome_text = welcome.build_welcome(
-                property_name or prop.get("name"),
-                prop.get("master_json"),
-                also_english=bool(prop.get("welcome_also_english")),
-            )
-            await asyncio.to_thread(
-                supabase_client.ensure_conversation_with_welcome,
-                booking_id, req.property_id, welcome_text,
-            )
+            # The guest exists by now: if this step fails the host still gets the
+            # links (an error would make them create the same guest twice).
+            try:
+                property_name, _ = _resolve_identity(prop)
+                welcome_text = welcome.build_welcome(
+                    property_name or prop.get("name"),
+                    prop.get("master_json"),
+                    also_english=bool(prop.get("welcome_also_english")),
+                )
+                await asyncio.to_thread(
+                    supabase_client.ensure_conversation_with_welcome,
+                    booking_id, req.property_id, welcome_text,
+                )
+            except Exception as exc:
+                sentry_sdk.capture_exception(exc)
             return {
                 "booking_id": booking_id,
                 "guest_chat_url": guest_chat_url,

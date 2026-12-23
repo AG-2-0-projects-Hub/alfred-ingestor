@@ -102,14 +102,14 @@ export async function runI1(): Promise<ScenarioResult> {
     need('empty sign-up shows the Spanish error', await sees(page, 'Escribe tu correo y tu contraseña.'));
     await tap(page, 'Inicia sesión');
     await tap(page, '¿Olvidaste tu contraseña?');
-    need('reset form in Spanish', (await sees(page, 'Restablece tu contraseña')) && (await sees(page, 'Mandar enlace')));
+    need('reset form in Spanish', (await sees(page, 'Restablece tu contraseña')) && (await sees(page, 'Mandar link')));
     await tap(page, 'Volver a iniciar sesión');
     await signIn(page);
     need('first sign-in saves the browser language', (await db.becomes('es')) === 'es');
 
     // ── Profile switch: at once, and Material's own texts with it ──
     await openProfile(page);
-    need('Profile section in Spanish', (await sees(page, 'Idioma de la app')) && (await sees(page, 'Tus alertas también llegan en este idioma.')));
+    need('Profile section in Spanish', (await sees(page, 'Idioma de la app')) && (await sees(page, 'Tus avisos también llegan en este idioma.')));
     await shot(page, 'i1-profile-es');
     await pickInProfile(page, 'English');
     need('the section changes without Save', await sees(page, 'App language'));

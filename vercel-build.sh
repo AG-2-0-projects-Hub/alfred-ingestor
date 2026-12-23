@@ -55,3 +55,11 @@ echo "frontend/.env written with BACKEND_URL=${BACKEND_URL}, ENVIRONMENT=${APP_E
 cd frontend
 flutter pub get
 flutter build web --pwa-strategy=none --release
+
+# The guests' short link (/g/<booking>): the number it opens, and the site's own
+# address, which the link preview's picture needs in full.
+SITE_HOST="${VERCEL_PROJECT_PRODUCTION_URL:-}"
+sed -i \
+  -e "s|__WHATSAPP_NUMBER__|${WHATSAPP_NUMBER:-}|g" \
+  -e "s|__SITE_ORIGIN__|${SITE_HOST:+https://$SITE_HOST}|g" \
+  build/web/g.html

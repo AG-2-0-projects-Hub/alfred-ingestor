@@ -25,6 +25,10 @@ const LINKS = {
   whatsapp_link: 'https://wa.me/520000000000?text=R7FAKE01',
 };
 
+const WARM = "Meet Sebastian, my assistant. He's available any time for anything you need during your stay: check-in, Wi-Fi, local tips… Message him here:";
+const MESSAGE = (guest: string, words: string) =>
+  `Hi${guest && ` ${guest}`}! ${words} ${new URL(stagingUrlWithBypass()).origin}/g/${LINKS.booking_id}\nJust send the message that appears when it opens.`;
+
 const two = (): FakeData => ({ properties: [A, B, { ...C, heartbeat: new Date().toISOString() }] });
 const one = (): FakeData => ({ properties: [A] });
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000);
@@ -58,7 +62,7 @@ async function textBox(page: Page, text: string): Promise<Box | null> {
 }
 
 type Create = 'ok' | 'slow' | 'drop' | 'error500' | 'not-trained';
-type Server = { create: Create; posts: Record<string, string>[]; noTimezone?: boolean; slowDefaultsFor?: string };
+type Server = { create: Create; posts: Record<string, string>[]; saved?: Record<string, string>; saveFails?: boolean; noTimezone?: boolean; slowDefaultsFor?: string };
 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST' };
 const answer = (r: Route, body: unknown, status = 200) =>
@@ -80,9 +84,19 @@ async function fakeBackend(ctx: BrowserContext, s: Server) {
     s.posts.push(r.request().postDataJSON());
     if (s.create === 'drop') return r.abort('connectionfailed');
     if (s.create === 'error500') return answer(r, { detail: 'boom' }, 500);
-    if (s.create === 'not-trained') return answer(r, { detail: 'This property is not trained yet.' }, 422);
+    if (s.create === 'not-trained') return answer(r, { detail: "This property hasn't finished training yet — merge it before creating a guest link." }, 422);
     if (s.create === 'slow') await new Promise((ok) => setTimeout(ok, 1_500));
     return answer(r, LINKS);
+  });
+  // How the message to guests is worded lives in the account: answered here, so the QA host's is never written.
+  await ctx.route('**/auth/v1/user*', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET,PUT' } });
+    if (r.request().method() !== 'PUT') return r.fallback();
+    if (s.saveFails) return answer(r, { msg: 'boom' }, 500);
+    s.saved = r.request().postDataJSON().data;
+    const token = r.request().headers().authorization.split('.')[1];
+    const { sub, email } = JSON.parse(Buffer.from(token, 'base64url').toString());
+    return answer(r, { id: sub, aud: 'authenticated', role: 'authenticated', email, app_metadata: {}, user_metadata: s.saved, created_at: '2026-01-01T00:00:00Z' });
   });
 }
 
@@ -238,8 +252,9 @@ export async function runR7(): Promise<ScenarioResult> {
         JSON.stringify(body));
 
       const links = await screenText(p);
-      check('A title, home and the closing line', links.includes('Ready for Sofia') && links.includes(B.name) && links.includes('Sebastian answers on whichever Sofia uses.'), links.slice(0, 400));
-      check('A no raw address on screen', !links.includes('https://'));
+      check('A title, home and the closing line', links.includes('Ready for Sofia') && links.includes(B.name) && links.includes('Send any of these. Sebastian answers on all.'), links.slice(0, 400));
+      check('A no long address on screen, only the short link in the message', !/wa\.me|t\.me|booking=/.test(links));
+      check('A the first link shows the message and asks if they like it', links.includes('Do you like this message?') && links.replace(/\s+/g, ' ').includes(MESSAGE('Sofia', WARM).replace(/\s+/g, ' ')));
       check('A the one gold button is Share', (await isGold(p, 'Share on WhatsApp')) && !(await isGold(p, 'Copy WhatsApp')));
       await shot(p, 'r7-390-light-links');
       for (const [n, url] of [['WhatsApp', LINKS.whatsapp_link], ['Telegram', LINKS.telegram_link], ['Web chat', LINKS.guest_chat_url]]) {
@@ -252,18 +267,97 @@ export async function runR7(): Promise<ScenarioResult> {
       const wa = await popup;
       const text = new URL(wa.url()).searchParams.get('text') ?? '';
       check('A Share opens WhatsApp with the message and no contact', wa.url().startsWith('https://wa.me/?text=')
-        && text === `Hi Sofia! For anything about your stay, message Sebastian, my assistant, here: ${LINKS.whatsapp_link} (when it opens, just send the message as it is)`, text);
+        && text === MESSAGE('Sofia', WARM), text);
       await wa.close();
+      await semantics(p);
+      check('A shared as it was: kept, and the question is gone', s.saved?.guest_message_style === 'warm'
+        && !(await screenText(p)).includes('Do you like this message?') && (await screenText(p)).includes('Message for your guest') && (await button(p, 'Edit message').count()) === 1, JSON.stringify(s.saved));
       await p.mouse.click(195, 30); // above the sheet
       await p.waitForTimeout(1_200);
       check('A a tap outside closes it', !(await screenText(p)).includes('Ready for Sofia'));
+    }
+
+    // ── M. The message: short, their own words, kept for the next guest, a failed save still shares ──
+    {
+      const s: Server = { create: 'ok', posts: [] };
+      const p = await open(PHONE, one(), s);
+      const makeLink = async () => {
+        await newLink(p);
+        await semantics(p);
+        await press(p, 'Add dates later', 2_000);
+        await semantics(p);
+      };
+      const shared = async () => {
+        const popup = p.context().waitForEvent('page', { timeout: 8_000 });
+        await press(p, 'Share on WhatsApp', 500);
+        const wa = await popup;
+        const text = new URL(wa.url()).searchParams.get('text') ?? '';
+        await wa.close();
+        await semantics(p);
+        return text;
+      };
+      await makeLink();
+      await press(p, 'Edit message', 1_000);
+      await semantics(p);
+      await shot(p, 'r7-390-light-message-choices');
+      await p.getByRole('radio', { name: /In my own words/ }).click();
+      await p.waitForTimeout(800);
+      check('M own words, still empty: cannot be saved', await disabled(button(p, 'Use this message').last()));
+      await p.getByRole('textbox').last().click();
+      await p.waitForTimeout(400);
+      await p.keyboard.type('Ask Sebastian anything, day or night:', { delay: 15 });
+      await p.waitForTimeout(500);
+      await wheelToEnd(p);
+      await semantics(p);
+      await shot(p, 'r7-390-light-message-own');
+      await press(p, 'Use this message', 1_500);
+      await semantics(p);
+      check('M own words are kept', s.saved?.guest_message_own === 'Ask Sebastian anything, day or night:' && s.saved?.guest_message_style === 'own', JSON.stringify(s.saved));
+      const own = await shared();
+      check('M own words are what is shared, with greeting and link', own === MESSAGE('', 'Ask Sebastian anything, day or night:'), own);
+      await press(p, 'Close');
+      await makeLink();
+      check('M the next guest: no question, their words again', !(await screenText(p)).includes('Do you like this message?')
+        && (await shared()) === own);
+      await press(p, 'Edit message', 1_000);
+      await semantics(p);
+      s.saveFails = true;
+      await p.getByRole('radio', { name: /^Short/ }).click();
+      await press(p, 'Use this message', 1_000);
+      check('M a failed save says so', await sees(p, "Your changes weren't saved", 4_000));
+      await shot(p, 'r7-390-light-message-not-kept');
+      check('M and the new wording is shared anyway', (await shared()) === MESSAGE('', 'For anything about your stay, message Sebastian, my assistant, here:'));
+    }
+
+    // ── S. The short link itself: opens WhatsApp with the booking typed; a broken one says so ──
+    for (const lang of ['es-MX', 'en-US']) {
+      const ctx = await browser.newContext({ viewport: PHONE, locale: lang });
+      let asked = '';
+      // Held back, so the page itself can be read.
+      await ctx.route(/wa\.me|\/chat\?booking=/, (r) => { asked = r.request().url(); return r.fulfill({ status: 204 }); });
+      const p = await ctx.newPage();
+      const url = new URL(stagingUrlWithBypass());
+      url.pathname = '/g/casita-costa-ab12cd34ef';
+      await p.goto(url.href, { waitUntil: 'commit' });
+      await p.waitForTimeout(1_500);
+      check(`S ${lang}: goes to WhatsApp (or the web chat) with the booking`,
+        asked.includes('wa.me/') ? new URL(asked).searchParams.get('text') === 'Hola Sebastián, mi reserva es casita-costa-ab12cd34ef' : asked.endsWith('/chat?booking=casita-costa-ab12cd34ef'), asked);
+      const said = await p.locator('main').innerText();
+      check(`S ${lang}: a button in that language if it did not open by itself`, /Abrir/.test(said) === (lang === 'es-MX') && (await p.locator('#go').getAttribute('href')) === asked.replace(new URL(url.href).origin, ''), said);
+      await shot(p, `r7-short-link-${lang}`);
+      asked = '';
+      url.pathname = '/g/%22%3E%3Cscript%3E';
+      await p.goto(url.href, { waitUntil: 'commit' });
+      await p.waitForTimeout(1_500);
+      check(`S ${lang}: a broken link says so and goes nowhere`, asked === '' && /no funciona|doesn't work/.test(await p.locator('main').innerText()) && !(await p.locator('#go').isVisible()));
+      await ctx.close();
     }
 
     // ── B. A lost or bad answer: one create, the form keeps its text, the line says what to do ──
     for (const [mode, want] of [
       ['drop', 'Check Chats before trying again'],
       ['error500', 'Check Chats before trying again'],
-      ['not-trained', 'This property is not trained yet.'],
+      ['not-trained', "Sebastian hasn't finished learning this home."],
     ] as const) {
       const s: Server = { create: mode, posts: [] };
       const p = await open(PHONE, one(), s);
@@ -457,7 +551,7 @@ export async function runR7(): Promise<ScenarioResult> {
       await semantics(p);
       await wheelToEnd(p);
       await semantics(p);
-      await readable(p, `H ${theme} error line`, await textBox(p, 'This property is not trained yet.'));
+      await readable(p, `H ${theme} error line`, await textBox(p, "Sebastian hasn't finished learning this home."));
       await shot(p, `r7-360-${theme}-error-long`);
       s.create = 'ok';
       await create(p).click();
@@ -485,12 +579,12 @@ export async function runR7(): Promise<ScenarioResult> {
       await press(p, 'Agregar fechas después', 2_000);
       await semantics(p);
       const links = await screenText(p);
-      check('G links in Spanish', links.includes('Listo para Sofia') && links.includes('Sin fechas todavía') && links.includes('Sebastián contesta por el que use Sofia.'), links.slice(0, 300));
+      check('G links in Spanish', links.includes('Listo para Sofia') && links.includes('Sin fechas todavía') && links.includes('Manda cualquiera. Sebastián contesta en todos.'), links.slice(0, 300));
       await shot(p, 'r7-390-dark-es-links');
       const popup = p.context().waitForEvent('page', { timeout: 8_000 });
       await press(p, 'Compartir por WhatsApp', 500);
       const wa = await popup;
-      check('G the Spanish message', (new URL(wa.url()).searchParams.get('text') ?? '').startsWith('¡Hola, Sofia! Para cualquier duda de tu estancia, escríbele a Sebastián'));
+      check('G the Spanish message', (new URL(wa.url()).searchParams.get('text') ?? '').startsWith('¡Hola, Sofia! Te presento a Sebastián, mi asistente.'));
     }
 
     need('every check passed', bad.length === 0, bad.join('; '));

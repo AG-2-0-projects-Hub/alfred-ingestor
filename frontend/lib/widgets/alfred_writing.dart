@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 
 /// One conversation's recent activity.
@@ -185,7 +186,7 @@ class _AlfredDotsState extends State<AlfredDots>
   Widget build(BuildContext context) {
     final palette = context.palette;
     return Semantics(
-      label: 'Sebastian is writing',
+      label: AppLocalizations.of(context).writingLabel,
       child: AnimatedBuilder(
         animation: _wave,
         builder: (_, __) => Row(

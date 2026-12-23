@@ -7,6 +7,21 @@ import '../utils/file_kind.dart';
 String uploadPath(String propertyId, String fileName) =>
     '$propertyId/user_uploads/$fileName';
 
+/// Deletes an uploaded file, so the next training no longer reads it. Throws
+/// when it is still there afterwards.
+Future<void> deleteUpload(String propertyId, String fileName) async {
+  final files = Supabase.instance.client.storage.from('Property_assets');
+  final removed = await files.remove([uploadPath(propertyId, fileName)]);
+  // Nothing removed: either it was already gone, or we weren't allowed.
+  if (removed.isEmpty &&
+      (await files.list(
+              path: '$propertyId/user_uploads',
+              searchOptions: SearchOptions(search: fileName)))
+          .any((f) => f.name == fileName)) {
+    throw const StorageException('not removed');
+  }
+}
+
 /// A small picture of a stored photo, an icon for anything else. The photo is
 /// the full file (the storage plan has no resizing), so it is asked for only
 /// once the row is near the screen, and decoded small. Decorative: the file's

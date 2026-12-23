@@ -1147,17 +1147,8 @@
   "@r7Share": {
     "description": "New guest link sheet (R7)"
   },
-  "r7Answers": "Sebastian answers on whichever {name} uses.",
+  "r7Answers": "Send any of these. Sebastian answers on all.",
   "@r7Answers": {
-    "description": "New guest link sheet (R7)",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "r7AnswersNoName": "Sebastian answers on whichever your guest uses.",
-  "@r7AnswersNoName": {
     "description": "New guest link sheet (R7)"
   },
   "r7OpenChat": "Open the chat",
@@ -1175,19 +1166,6 @@
   },
   "r7ShareHiNoName": "Hi!",
   "@r7ShareHiNoName": {
-    "description": "New guest link sheet (R7)"
-  },
-  "r7ShareBody": "For anything about your stay, message Sebastian, my assistant, here: {link}",
-  "@r7ShareBody": {
-    "description": "New guest link sheet (R7)",
-    "placeholders": {
-      "link": {
-        "type": "String"
-      }
-    }
-  },
-  "r7ShareWaHint": "(when it opens, just send the message as it is)",
-  "@r7ShareWaHint": {
     "description": "New guest link sheet (R7)"
   },
   "r7ErrorNoTimezone": "Couldn't work out this listing's time zone. Use “Add dates later”, then set the dates in the chat.",
@@ -1839,7 +1817,7 @@
     }
   },
   "r4KLearned": "Learned from chats",
-  "r4KNoLearned": "No automated learning entries yet. Resolve an escalation to generate one.",
+  "r4KNoLearned": "Nothing learned automatically yet. When you answer something Sebastian couldn't, it shows up here.",
   "r4KCaughtUp": "All caught up — nothing waiting for review. Open the Vault to see what Sebastian has learned.",
   "r4KOpenVault": "Open Vault",
   "r4KOpenVaultN": "Open Vault ({count})",
@@ -2300,5 +2278,64 @@
   "r5WtGuestAsks": "Is early check-in possible tomorrow?",
   "r5WtSebastianAsks": "I'm not fully confident about early check-in — flagging this for the host to confirm.",
   "r5WtReason": "Guest asked about early check-in — outside my confidence",
-  "r5WtDraft": "Yes, early check-in is available — I'll make sure it's ready before they arrive."
+  "r5WtDraft": "Yes, early check-in is available — I'll make sure it's ready before they arrive.",
+  "apiSlow": "Larium is taking longer than usual. Try again.",
+  "apiOffline": "Can't reach Larium. Check your connection and try again.",
+  "apiTemporary": "Larium had a temporary problem. Try again in a moment.",
+  "apiTooMany": "Too many attempts. Wait a minute and try again.",
+  "apiNoAccess": "You don't have access to this.",
+  "apiNotFound": "This doesn't exist anymore. Reload the page.",
+  "apiClosed": "This conversation is no longer available.",
+  "apiFailed": "That didn't work. Try again in a moment.",
+  "apiStillTraining": "This home is already training. Wait for it to finish.",
+  "apiLinkTaken": "One of your homes already uses this link. Paste the listing link for this home.",
+  "apiNotTrained": "Sebastian hasn't finished learning this home. Create the link when it's ready.",
+  "apiStayTime": "Write times as HH:MM (24 h), for example 15:00.",
+  "apiStayDates": "One of the dates isn't valid. Check them.",
+  "apiStayOrder": "Check-out can't be before check-in.",
+  "apiStayFar": "Check-out is more than a year away. Check the date.",
+  "fileUnsupported": "This type of file isn't supported. Try a PDF, a photo, or a Word, Excel or text file.",
+  "guestNameSaveFailed": "Couldn't save the name. Check your connection and try again.",
+  "writingLabel": "Sebastian is writing",
+  "signedOutIdle": "You were signed out because Larium wasn't used for a while.",
+  "knowQ": "Q: {text}",
+  "@knowQ": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "knowA": "A: {text}",
+  "@knowA": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "wtBack": "Back",
+  "feedbackTitle": "Send feedback",
+  "feedbackIntro": "Found a problem or have an idea? Tell us anything: it goes straight to the team.",
+  "feedbackBug": "Problem",
+  "feedbackIdea": "Idea",
+  "feedbackConfusing": "Confusing",
+  "feedbackOther": "Other",
+  "feedbackHint": "What happened, or what would make this better?",
+  "feedbackSend": "Send",
+  "feedbackThanks": "Thanks, we got it ✨",
+  "feedbackThanksBody": "We read every message and will look into it.",
+  "feedbackFailed": "Couldn't send it. Check your connection and try again.",
+  "msgWarm": "Meet Sebastian, my assistant. He's available any time for anything you need during your stay: check-in, Wi-Fi, local tips… Message him here:",
+  "msgShort": "For anything about your stay, message Sebastian, my assistant, here:",
+  "msgHint": "Just send the message that appears when it opens.",
+  "msgAsk": "Do you like this message?",
+  "msgYours": "Message for your guest",
+  "msgEdit": "Edit message",
+  "msgStyleWarm": "Warm",
+  "msgStyleShort": "Short",
+  "msgStyleOwn": "In my own words",
+  "msgOwnHint": "Write your message. The greeting and the link are added for you.",
+  "msgSave": "Use this message",
+  "msgSaveFailed": "Your changes weren't saved, so they only apply to this guest."
 }

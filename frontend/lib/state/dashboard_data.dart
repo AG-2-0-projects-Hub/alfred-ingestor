@@ -233,6 +233,8 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
             .select(
                 'property_id, booking_id, name, check_in, check_out, stay_timezone')
             .inFilter('property_id', ids)
+            // At most 1000 rows come back: keep the newest.
+            .order('created_at', ascending: false)
             .timeout(_loadTimeout);
         for (final g in guests) {
           final bid = g['booking_id'] as String?;
@@ -607,12 +609,14 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
               .where((p) => p['deleted_at'] == null)
               .toList();
           setState(() => _properties = updated);
-        });
+          // Lost for a moment: the 10 s poll covers all three.
+        }, onError: (Object _) {});
 
     _convStreamSub = Supabase.instance.client
         .from('conversations')
         .stream(primaryKey: ['id'])
         .inFilter('property_id', ids)
+        .order('created_at')
         .listen((rows) {
           if (!mounted) return;
           final Map<String, List<Map<String, dynamic>>> previews = {};
@@ -624,12 +628,14 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
             _loadLastGuestMessages();
           }
           _loadArchivedBookings();
-        });
+        }, onError: (Object _) {});
 
     _guestStreamSub = Supabase.instance.client
         .from('guests')
         .stream(primaryKey: ['id'])
         .inFilter('property_id', ids)
+        // At most 1000 rows come back: keep the newest.
+        .order('created_at')
         .listen((rows) {
           if (!mounted) return;
           final byBooking = <String, Map<String, dynamic>>{};
@@ -640,7 +646,7 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
           setState(() {
             _guestsByBooking = byBooking;
           });
-        });
+        }, onError: (Object _) {});
   }
 
   static DateTime _thisMonth() {
@@ -974,7 +980,7 @@ class DashboardData extends ChangeNotifier with WidgetsBindingObserver {
       );
     } catch (e) {
       if (mounted) {
-        final msg = e is ApiException ? e.userMessage : '$e';
+        final msg = e is ApiException ? e.userMessage : l10n.apiFailed;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(l10n.dashDeleteFailed(msg),

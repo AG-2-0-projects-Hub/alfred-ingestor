@@ -6,6 +6,7 @@ import 'package:web/web.dart' as web;
 import 'app_window.dart';
 import 'chat_live_dialog.dart';
 import 'guest_links.dart';
+import 'guest_message_editor.dart';
 import 'guest_stay_fields.dart';
 import 'walkthrough_highlight.dart';
 import 'walkthrough_tip_panel.dart';
@@ -61,6 +62,11 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
   // The row that just copied / could not copy.
   String? _copied;
   String? _failed;
+  // How the message is worded; null until the host has seen it once.
+  GuestMessage? _message = GuestMessage.fromMetadata(
+      Supabase.instance.client.auth.currentUser?.userMetadata);
+  bool _editingMessage = false;
+  bool _messageNotKept = false;
   // The links take the focus Create had: with a screen reader on, the button
   // leaving would drop the focus and Esc with it.
   final _shareFocus = FocusNode();
@@ -315,6 +321,25 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
     return sent ? l10n.r7ErrorMaybeMade : l10n.r7ErrorNotSent;
   }
 
+  /// Used at once; kept in the account for the next guest.
+  Future<void> _saveMessage(GuestMessage message) async {
+    // Shared as it was: if that isn't kept, the question comes back, no more.
+    final edited = _editingMessage;
+    setState(() {
+      _message = message;
+      _editingMessage = false;
+      _messageNotKept = false;
+    });
+    try {
+      await Supabase.instance.client.auth
+          .updateUser(UserAttributes(data: message.toMetadata()))
+          .timeout(const Duration(seconds: 15));
+    } catch (_) {
+      // In the sheet: a snackbar would sit behind it.
+      if (mounted && edited) setState(() => _messageNotKept = true);
+    }
+  }
+
   void _openHostChat() {
     final bookingId = _result!['booking_id'] as String;
     final propertyId = _madeHome['id'] as String;
@@ -520,7 +545,8 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
         _result!['guest_chat_url'] as String?
       ),
     ].where((l) => l.$3 != null && l.$3!.isNotEmpty).toList();
-    final message = shareMessage(l10n, _result!, _madeFor);
+    final message = shareMessage(l10n, _result!, _madeFor,
+        web.window.location.origin, _message ?? const GuestMessage());
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -539,23 +565,38 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
             ],
           ),
         ),
+        const SizedBox(height: 8),
+        Text(
+          l10n.r7Answers,
+          style: GoogleFonts.manrope(fontSize: 13, color: p.textSecondary),
+        ),
         const SizedBox(height: 16),
-        if (message != null)
+        // What will be sent, always in view. Not in the walkthrough: its tip
+        // talks about the links.
+        if (message != null && _editingMessage)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: GuestMessageEditor(
+                initial: _message ?? const GuestMessage(),
+                onSave: _saveMessage),
+          )
+        else if (message != null && !_wtActive)
+          _messageCard(l10n, message),
+        if (message != null && !_editingMessage)
           FilledButton(
             focusNode: _shareFocus,
             style:
                 FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             // Opened straight from the tap, so no pop-up blocker steps in.
-            onPressed: () => web.window
-                .open(whatsappShareUrl(message), '_blank', 'noopener'),
+            onPressed: () {
+              web.window.open(whatsappShareUrl(message), '_blank', 'noopener');
+              // Sent as it was: that is the answer to "do you like it?".
+              if (_message == null && !_wtActive) {
+                _saveMessage(const GuestMessage());
+              }
+            },
             child: Text(l10n.r7Share),
           ),
-        const SizedBox(height: 10),
-        Text(
-          _madeFor.isEmpty ? l10n.r7AnswersNoName : l10n.r7Answers(_madeFor),
-          textAlign: TextAlign.center,
-          style: GoogleFonts.manrope(fontSize: 13, color: p.textSecondary),
-        ),
         const SizedBox(height: 4),
         Center(
           child: _wtRing(
@@ -566,6 +607,53 @@ class _GenerateGuestLinkDialogState extends State<GenerateGuestLinkDialog> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _messageCard(AppLocalizations l10n, String message) {
+    final p = context.palette;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
+      decoration: BoxDecoration(
+        color: p.surfaceAlt,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(_message == null ? l10n.msgAsk : l10n.msgYours,
+                    style: GoogleFonts.manrope(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: p.textPrimary)),
+              ),
+              TextButton(
+                onPressed: () => setState(() => _editingMessage = true),
+                child: Text(l10n.msgEdit),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Text(message,
+                style: GoogleFonts.manrope(
+                    fontSize: 13, height: 1.45, color: p.textSecondary)),
+          ),
+          if (_messageNotKept)
+            Padding(
+              padding: const EdgeInsets.only(top: 8, right: 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(l10n.msgSaveFailed,
+                    style: GoogleFonts.manrope(fontSize: 13, color: p.danger)),
+              ),
+            ),
+        ],
+      ),
     );
   }
 

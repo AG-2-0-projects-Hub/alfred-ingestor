@@ -350,7 +350,7 @@ check("subscribe stores the device and sends the test push",
       r.status_code == 200 and r.json() == {"status": "subscribed", "test_sent": True}
       and db.args_of("upsert_push_subscription") == [("h1", EP, "p", "a", "UA")]
       and [json.loads(p["data"]) for p in PUSHES] == [{
-          "kind": "test", "title": "Phone alerts are on",
+          "kind": "test", "title": "Alerts are on for this device",
           "body": "You'll get guest alerts here.", "url": APP_URL, "tag": "test"}])
 BEHAVIOUR[EP] = 500
 r = api.post("/api/push/subscribe", json=BODY, headers=HOST)

@@ -540,13 +540,13 @@ class _KnowledgeTabState extends State<KnowledgeTab> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text('Q: ${entry['problem_summary'] ?? ''}',
+                                      Text(AppLocalizations.of(context).knowQ('${entry['problem_summary'] ?? ''}'),
                                           style: GoogleFonts.manrope(
                                               fontSize: 12,
                                               color: context.palette.textPrimary,
                                               height: 1.4)),
                                       const SizedBox(height: 4),
-                                      Text('A: ${entry['solution_summary'] ?? ''}',
+                                      Text(AppLocalizations.of(context).knowA('${entry['solution_summary'] ?? ''}'),
                                           style: GoogleFonts.manrope(
                                               fontSize: 12,
                                               color: context.palette.textSecondary,

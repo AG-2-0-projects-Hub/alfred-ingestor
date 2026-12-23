@@ -83,6 +83,9 @@ void _assertNotAServiceRoleKey(String key) {
 /// Captured BEFORE Supabase.initialize, which consumes both.
 bool _openedFromEmailConfirmation = false;
 
+/// The sign-in page still has to say that the e-mail is confirmed.
+bool _sayConfirmed = false;
+
 /// True when the URL carries the `flow=recovery` marker this app adds to its
 /// own password-reset links (see above). Checked in `_IngestorAppState.
 /// initState()` once a session is confirmed to exist post-init, to route to
@@ -102,6 +105,7 @@ Future<void> main() async {
           q.containsKey('confirmed') ||
           (q.containsKey('code') && !_openedFromPasswordRecovery) || // PKCE confirmation code
           q.containsKey('token_hash');   // older verify-OTP links
+  _sayConfirmed = _openedFromEmailConfirmation;
 
   // Boot-time config is validated below and, on failure, this function
   // renders a legible error screen instead of letting an uncaught exception
@@ -161,6 +165,10 @@ class _BootFailureApp extends StatelessWidget {
   final Object error;
   const _BootFailureApp({required this.error});
 
+  // By hand: the app's own texts may be what failed to load.
+  static bool get _es =>
+      WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'es';
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -175,19 +183,20 @@ class _BootFailureApp extends StatelessWidget {
               children: [
                 const Text('🤖', style: TextStyle(fontSize: 40)),
                 const SizedBox(height: 16),
-                const Text(
-                  "Larium couldn't start",
-                  style: TextStyle(
+                Text(
+                  _es ? 'Larium no pudo abrir' : "Larium couldn't start",
+                  style: const TextStyle(
                       color: AppTheme.onHeroArt,
                       fontSize: 18,
                       fontWeight: FontWeight.w600),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Please try again in a moment. If this keeps happening, '
-                  'contact support.',
-                  style: TextStyle(color: AppTheme.onHeroArt, fontSize: 13),
+                Text(
+                  _es
+                      ? 'Inténtalo de nuevo en un momento.'
+                      : 'Please try again in a moment.',
+                  style: const TextStyle(color: AppTheme.onHeroArt, fontSize: 13),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -246,10 +255,13 @@ class _IngestorAppState extends State<IngestorApp> {
     }
 
     _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((data) async {
-      if (_openedFromEmailConfirmation && data.session != null) {
+      if (data.session != null &&
+          _openedFromEmailConfirmation &&
+          !_confirmedNeedsSignIn) {
         await _tearDownConfirmationSession();
         return;
       }
+      if (data.session != null) _sayConfirmed = false; // signed in for real
       // Covers app start (initialSession) and sign-in. Not awaited: signing in
       // never waits on it.
       if (data.session != null) {
@@ -408,9 +420,13 @@ class _AuthWatcherState extends State<_AuthWatcher> {
         if (snapshot.hasData) {
           final event = snapshot.data!.event;
           if (event == AuthChangeEvent.signedOut) {
+            // The first sign-out after a confirmation link is ours: this page
+            // replaces the one that says the e-mail is confirmed.
+            final confirmed = _sayConfirmed;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const AuthScreen()),
+                MaterialPageRoute(
+                    builder: (_) => AuthScreen(justConfirmed: confirmed)),
                 (_) => false,
               );
             });

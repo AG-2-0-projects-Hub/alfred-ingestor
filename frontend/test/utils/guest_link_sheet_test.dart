@@ -16,26 +16,41 @@ void main() {
     expect(preselectedHome(null, []), isNull);
   });
 
-  test('share message: WhatsApp link first, else web chat, name optional',
+  test('share message: greeting, the words, the short link, the hint',
       () async {
     final es = await AppLocalizations.delegate.load(const Locale('es'));
     final en = await AppLocalizations.delegate.load(const Locale('en'));
-    const links = {
-      'whatsapp_link': 'https://wa.me/1?text=x',
-      'guest_chat_url': 'https://app/chat?b=1',
-    };
+    const links = {'booking_id': 'ana-1', 'whatsapp_link': 'https://wa.me/1'};
+    const site = 'https://site';
     expect(
-        shareMessage(es, links, 'Sofía'),
-        '¡Hola, Sofía! Para cualquier duda de tu estancia, escríbele a '
-        'Sebastián, mi asistente, aquí: https://wa.me/1?text=x '
-        '(al abrirlo, solo envía el mensaje que aparece)');
+        shareMessage(es, links, 'Sofía', site),
+        '¡Hola, Sofía! Te presento a Sebastián, mi asistente. Está disponible '
+        'a cualquier hora para lo que necesites durante tu estancia: llegada, '
+        'wifi, recomendaciones… Escríbele aquí: https://site/g/ana-1\n'
+        'Solo envía el mensaje que aparece al abrirlo.');
+    // No WhatsApp: nothing is typed for the guest, so no hint.
     expect(
-        shareMessage(en, {'guest_chat_url': 'https://app/chat?b=1'}, ''),
+        shareMessage(en, {'booking_id': 'ana-1'}, '', site,
+            const GuestMessage(GuestMessageStyle.short)),
         'Hi! For anything about your stay, message Sebastian, my assistant, '
-        'here: https://app/chat?b=1');
-    expect(shareMessage(en, {}, 'Ana'), isNull);
+        'here: https://site/g/ana-1');
+    expect(
+        shareMessage(en, {'booking_id': 'ana-1'}, 'Ana', site,
+            const GuestMessage(GuestMessageStyle.own, ' Ask here: ')),
+        'Hi Ana! Ask here: https://site/g/ana-1');
+    expect(shareMessage(en, {}, 'Ana', site), isNull);
     // The whole message travels in the URL, links and accents included.
-    final url = Uri.parse(whatsappShareUrl(shareMessage(es, links, 'Sofía')!));
-    expect(url.queryParameters['text'], shareMessage(es, links, 'Sofía'));
+    final message = shareMessage(es, links, 'Sofía', site)!;
+    expect(Uri.parse(whatsappShareUrl(message)).queryParameters['text'],
+        message);
+  });
+
+  test('the host\'s choice survives the account and back', () {
+    expect(GuestMessage.fromMetadata(null), isNull);
+    expect(GuestMessage.fromMetadata({'guest_message_style': 'x'}), isNull);
+    expect(GuestMessage.fromMetadata({'guest_message_style': 'own'}), isNull);
+    final back = GuestMessage.fromMetadata(
+        const GuestMessage(GuestMessageStyle.own, ' Hola ').toMetadata())!;
+    expect((back.style, back.own), (GuestMessageStyle.own, 'Hola'));
   });
 }

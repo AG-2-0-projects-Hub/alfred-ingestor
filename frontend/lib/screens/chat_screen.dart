@@ -88,6 +88,11 @@ class _ChatScreenState extends State<ChatScreen> {
   StreamSubscription<List<Map<String, dynamic>>>? _subscription;
   StreamSubscription<List<Map<String, dynamic>>>? _convSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _modeSubscription;
+  Timer? _again;
+
+  /// Photos or a voice note that are in the chat, but whose request to answer
+  /// them never arrived.
+  final List<Map<String, dynamic>> _unasked = [];
 
   // Returns the current guest JWT, refreshing it if it has expired or is
   // within 5 minutes of expiry. Called by the SupabaseClient accessToken getter.
@@ -205,6 +210,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _convSubscription?.cancel();
     _modeSubscription?.cancel();
     _recordTimer?.cancel();
+    _again?.cancel();
     if (_isRecording) {
       try {
         _mediaRecorder?.stop();
@@ -235,6 +241,18 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  /// The live updates dropped (the device slept or changed network): watch again
+  /// in a few seconds, or replies would only show after a reload.
+  void _lost(Object _) {
+    if (!mounted || (_again?.isActive ?? false)) return;
+    _again = Timer(const Duration(seconds: 5), () {
+      if (!mounted || _status != _ChatStatus.open) return;
+      _watchConversation();
+      final id = _conversationId;
+      if (id != null) _subscribeToMessages(id);
+    });
+  }
+
   void _watchConversation() {
     _convSubscription?.cancel();
     _modeSubscription?.cancel();
@@ -256,7 +274,7 @@ class _ChatScreenState extends State<ChatScreen> {
           if (_conversationId == null) {
             _loadConversation();
           }
-        });
+        }, onError: _lost);
   }
 
   void _subscribeToMessages(String conversationId) {
@@ -269,12 +287,19 @@ class _ChatScreenState extends State<ChatScreen> {
         .listen((data) {
           if (mounted) {
             setState(() {
+              // Answered after all: nothing left to ask.
+              final seen = {for (final m in _messages) m['id']};
+              if (data.any((m) =>
+                  !seen.contains(m['id']) &&
+                  (m['sender_type'] == 'ai' || m['sender_type'] == 'host'))) {
+                _unasked.clear();
+              }
               _messages = data;
               pruneSent(_optimistic, data, 'guest');
             });
             _syncModeFromMessageStream(data);
           }
-        });
+        }, onError: _lost);
   }
 
   // Piggyback on the (reliable) messages stream to keep _mode in sync even
@@ -368,6 +393,19 @@ class _ChatScreenState extends State<ChatScreen> {
         .showSnackBar(SnackBar(duration: duration, content: Text(message)));
   }
 
+  /// Asks for an answer to photos or a voice note already in the chat.
+  Future<void> _askAbout(Map<String, dynamic> media) async {
+    if (mounted) setState(() => _unasked.remove(media));
+    try {
+      await ApiClient.postJson('/api/messages/web-incoming',
+          {'booking_id': widget.bookingId, ...media});
+    } on ConversationClosedException {
+      _show(_ChatStatus.closed);
+    } catch (_) {
+      if (mounted) setState(() => _unasked.add(media));
+    }
+  }
+
   /// Photos and voice notes need the conversation row. Says why when there is none.
   Future<bool> _hasConversation() async {
     if (_conversationId == null) {
@@ -441,14 +479,7 @@ class _ChatScreenState extends State<ChatScreen> {
     // Ask Sebastian to analyze them + respond, in a single turn (skipped
     // server-side if the host has taken over). The reply arrives via the
     // realtime messages stream.
-    try {
-      await ApiClient.postJson('/api/messages/web-incoming', {
-        'booking_id': widget.bookingId,
-        'media_items': sent,
-      });
-    } catch (_) {
-      // Non-fatal — the images are delivered; only the auto-reply is missed.
-    }
+    await _askAbout({'media_items': sent});
   }
 
   /// Guests should never be shown a StorageException. Keep the full detail in
@@ -749,16 +780,11 @@ class _ChatScreenState extends State<ChatScreen> {
       });
       // Ask Alfred to transcribe + respond (skipped server-side if the host has
       // taken over). The reply arrives via the realtime messages stream.
-      try {
-        await ApiClient.postJson('/api/messages/web-incoming', {
-          'booking_id': widget.bookingId,
-          'media_url': storagePath,
-          'media_kind': 'audio',
-          'media_mime': mime,
-        });
-      } catch (_) {
-        // Non-fatal — the voice note is delivered; only the auto-reply is missed.
-      }
+      await _askAbout({
+        'media_url': storagePath,
+        'media_kind': 'audio',
+        'media_mime': mime,
+      });
     } catch (e) {
       if (!mounted) return;
       final message = _friendlyUploadError(e, voice: true);
@@ -827,9 +853,20 @@ class _ChatScreenState extends State<ChatScreen> {
         padding: EdgeInsets.symmetric(
             horizontal: max(16, (box.maxWidth - guestColumnWidth) / 2),
             vertical: 8),
-        count: visible.length + (_isWaiting ? 1 : 0),
+        count: visible.length + _unasked.length + (_isWaiting ? 1 : 0),
         itemBuilder: (context, index) {
-          if (index == visible.length) return _buildTypingIndicator();
+          if (index >= visible.length + _unasked.length) {
+            return _buildTypingIndicator();
+          }
+          if (index >= visible.length) {
+            final media = _unasked[index - visible.length];
+            return Align(
+              alignment: Alignment.centerRight,
+              child: RetryLine(
+                  label: _l10n.r9GuestNotSent,
+                  onPressed: () => _askAbout(media)),
+            );
+          }
           return _buildBubble(visible[index],
               first: index == 0 ||
                   visible[index - 1]['sender_type'] !=

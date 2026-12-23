@@ -377,8 +377,10 @@ async def run_process_file(property_id: str, run_id: str, filename: str, retry_c
         )
         succeeded = True
     except Exception as exc:
-        if is_final_attempt:
-            sentry_sdk.capture_exception(exc)
+        unsupported = isinstance(exc, file_processor.UnsupportedFile)
+        if is_final_attempt or unsupported:
+            if not unsupported:
+                sentry_sdk.capture_exception(exc)
             await asyncio.to_thread(
                 supabase_client.record_ingest_file_result,
                 property_id, run_id, filename, "failed", error=str(exc),

@@ -44,7 +44,8 @@ class PropertyController extends ChangeNotifier {
         .listen((rows) {
       if (rows.isEmpty) return;
       _merge(rows.first);
-    });
+      // Lost for a moment: refresh() and the poll still read the row.
+    }, onError: (Object _) {});
     refresh();
   }
 

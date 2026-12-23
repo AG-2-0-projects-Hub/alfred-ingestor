@@ -23,7 +23,8 @@ MAX_AHEAD = timedelta(days=366)
 
 
 class StayError(ValueError):
-    """Host-facing reason the dates were refused (mapped to HTTP 422)."""
+    """Host-facing reason the dates were refused (mapped to HTTP 422). The app
+    knows these texts and shows them translated (api_client.dart `_reasons`)."""
 
 
 _HHMM = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")

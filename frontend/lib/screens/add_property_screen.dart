@@ -8,6 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_client.dart';
+import '../widgets/file_thumbnail.dart';
 import '../theme/app_theme.dart';
 import '../utils/airbnb_link.dart';
 import '../widgets/aurora_background.dart';
@@ -184,7 +185,8 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
         .listen((rows) {
       if (rows.isEmpty) return;
       _applyPropertyRow(rows.first);
-    });
+      // Lost for a moment: the timer below still reads the row.
+    }, onError: (Object _) {});
     // Polling backstop, added 2026-09-16 after a real live run: a tab that
     // calls _subscribeToProperty for a property_id BEFORE the row exists
     // (the common case — Train Now generates the id client-side, the row is
@@ -367,7 +369,7 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
       };
       final l10n = AppLocalizations.of(context);
       final message = switch (state) {
-        'failed' => error ?? l10n.r8FileFailed,
+        'failed' => fileFailure(l10n, error),
         'running' when attempts > 1 => l10n.r8FileRetrying(attempts),
         _ => '',
       };
@@ -380,6 +382,18 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
       } else {
         _filesToIngest.add(row);
       }
+    }
+  }
+
+  // Off the list only once it is gone from storage: the training reads every
+  // file it finds there.
+  Future<void> _removeFile(int index) async {
+    final file = _filesToIngest[index];
+    try {
+      await deleteUpload(_resolvedPropertyId ?? _propertyId, file['file']!);
+      if (mounted) setState(() => _filesToIngest.remove(file));
+    } catch (_) {
+      if (mounted) _showError(AppLocalizations.of(context).r8EditRemoveFailed);
     }
   }
 
@@ -1105,9 +1119,9 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
             files: _filesToIngest,
             // Only removable before Train starts -- once ingest is running this
             // list is a read-only status display.
-            onRemove: _isIngesting
-                ? null
-                : (index) => setState(() => _filesToIngest.removeAt(index)),
+            onRemove: _isIngesting ? null : _removeFile,
+            // Mid-upload it would land after the delete.
+            canRemove: (f) => f['status'] != 'processing',
           ),
         ],
         _inlineWalkthrough(WalkthroughScreen.train, docked),

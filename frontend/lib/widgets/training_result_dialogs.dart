@@ -204,10 +204,8 @@ class _GuestNameBlockState extends State<_GuestNameBlock> {
                 if (_failed)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    // Server-side wording: R10 translates it with the rest of
-                    // guest_name.dart.
                     child: Text(
-                      kGuestNameSaveError,
+                      l10n.guestNameSaveFailed,
                       style:
                           GoogleFonts.manrope(fontSize: 13, color: p.danger),
                     ),

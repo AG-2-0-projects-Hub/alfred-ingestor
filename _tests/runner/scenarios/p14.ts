@@ -192,6 +192,11 @@ export async function runP14(): Promise<ScenarioResult> {
     // ── A. /chat-live: every mode, desktop then phone (the mode toggle is clicked, like a host) ──
     // No example booking id here: the judge reads a quoted one back as if it were on the screen.
     const header = 'The top bar shows the guest name and, on the small line under it, the property name "Beautiful House with Cascade Pool", a dot, the stay dates and a small calendar icon. Any day range is correct, with or without a year. The guest name is';
+    // Counted in the page: the picture judge has misread an empty strip as a text box (2026-12-22).
+    const noBox = async () => {
+      for (let i = 0; i < 8 && (await page.getByRole('textbox').count()) > 0; i++) await sleep(500);
+      return (await page.getByRole('textbox').count()) === 0;
+    };
     const matrix = async (w: 'desk' | 'phone') => {
       const layout = w === 'desk'
         ? 'A dot between the property name and the dates in the header is correct. The conversation is on the left and a right-hand panel holds a "Replies" switch ("Automatic" / "Manual"), the guest\'s links and a "Stay" box that repeats the property and dates (that box is not part of the header).'
@@ -201,11 +206,13 @@ export async function runP14(): Promise<ScenarioResult> {
 
       await setMode(SET, 'autopilot');
       await live(SET);
+      need(`${w}: no reply box on Automatic`, await noBox());
       await judge(page, `${w}-autopilot`,
-        `${header} "QA-P14-set". The dates look the same as the property name, which is correct (they are only wrong if yellow or red). A small calendar icon after them is correct; there is no arrow and no "Chat closes" text. ${layout} In the switch the "Automatic" half is the selected one. There is NO text box and NO send button under the conversation, which is correct.`);
+        `${header} "QA-P14-set". The dates look the same as the property name, which is correct (they are only wrong if yellow or red). A small calendar icon after them is correct; there is no arrow and no "Chat closes" text. ${layout} In the switch the "Automatic" half is the selected one.`);
 
       await tap(page, 'Manual');
       need(`${w}: "Manual" click stored (DB)`, await modeIs(SET, 'intervene'));
+      need(`${w}: reply box on Manual`, (await page.getByRole('textbox').count()) > 0);
       await judge(page, `${w}-intervene`, `${header} "QA-P14-set". ${layout} "Manual" is the selected half of the switch. ${reply}`);
 
       await setMode(ESC, 'intervene');
@@ -215,12 +222,13 @@ export async function runP14(): Promise<ScenarioResult> {
 
       await tap(page, 'Automatic');
       need(`${w}: "Automatic" click stored (DB)`, await modeIs(ESC, 'autopilot'));
+      need(`${w}: no reply box after handing back`, await noBox());
       await judge(page, `${w}-needs-attention`,
-        `${header} "QA-P14-esc". "Automatic" is the selected half of the switch and a tinted box titled "Open issue" with one plain sentence and an outlined "Resolve" button is visible. There is NO text box and NO send button under the conversation, which is correct.`);
+        `${header} "QA-P14-esc". "Automatic" is the selected half of the switch and a tinted box titled "Open issue" with one plain sentence and an outlined "Resolve" button is visible.`);
 
       await live(PROV);
       await judge(page, `${w}-not-set`,
-        `${header} "QA-P14-later"; after the property name, a dot and the AMBER/yellow words "Dates not set" (no "Chat closes", no "Set dates" link). ${layout}`);
+        `The top bar shows the guest name "QA-P14-later" and, on the small line under it, the property name "Beautiful House with Cascade Pool", a dot, the AMBER/yellow words "Dates not set" and a small calendar icon. This guest has no stay dates, so no dates anywhere is correct. No "Chat closes" and no "Set dates" link. ${layout}`);
     };
     await matrix('desk');
     await page.setViewportSize(PHONE);

@@ -164,7 +164,8 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
         .listen((rows) {
       if (rows.isEmpty) return;
       _applyPropertyRow(rows.first);
-    });
+      // Lost for a moment: _startPolling still reads the row.
+    }, onError: (Object _) {});
   }
 
   // Polling backstop, added 2026-09-16 after a real live run on
@@ -295,7 +296,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
       };
       final l10n = AppLocalizations.of(context);
       final message = switch (state) {
-        'failed' => error ?? l10n.r8FileFailed,
+        'failed' => fileFailure(l10n, error),
         'running' when attempts > 1 => l10n.r8FileRetrying(attempts),
         _ => '',
       };
@@ -364,18 +365,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
     // A file that stays in storage would be read again by a re-train: it only
     // leaves the list once it is really gone.
     try {
-      final files =
-          Supabase.instance.client.storage.from('Property_assets');
-      final removed =
-          await files.remove([uploadPath(_propertyId, filename)]);
-      // Nothing removed: either it was already gone, or we weren't allowed.
-      if (removed.isEmpty &&
-          (await files.list(
-                  path: '$_propertyId/user_uploads',
-                  searchOptions: SearchOptions(search: filename)))
-              .any((f) => f.name == filename)) {
-        throw const StorageException('not removed');
-      }
+      await deleteUpload(_propertyId, filename);
     } catch (_) {
       if (mounted) {
         setState(() => _isDeletingFile = false);
@@ -392,6 +382,7 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
       if (mounted) setState(() {
         _existingFiles = updated;
         _deletedFiles.add(filename);
+        _filesToIngest.removeWhere((f) => f['file'] == filename);
       });
     } catch (e) {
       _showError(AppLocalizations.of(context).r8EditRemoveFailed);
@@ -419,6 +410,29 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
       ),
     );
     if (confirmed == true) await _deleteExistingFile(filename);
+  }
+
+  // ✕ on a file that waits for the next training, or that could not be read.
+  Future<void> _removeQueued(int index) async {
+    final file = _filesToIngest[index];
+    final name = file['file']!;
+    // A new copy of a file Sebastian already knows: the same delete, so ask.
+    if (_existingFiles.containsKey(name)) return _confirmDeleteFile(name);
+    try {
+      await deleteUpload(_propertyId, name);
+      // A failed file is also on the last run's list, which "Try again" reads.
+      final run = Map<String, dynamic>.of(
+          _home['ingest_files'] as Map<String, dynamic>? ?? const {});
+      if (run.remove(name) != null) {
+        await Supabase.instance.client
+            .from('properties')
+            .update({'ingest_files': run}).eq('id', _propertyId);
+        _row = {...?_row, 'ingest_files': run};
+      }
+      if (mounted) setState(() => _filesToIngest.remove(file));
+    } catch (_) {
+      if (mounted) _showError(AppLocalizations.of(context).r8EditRemoveFailed);
+    }
   }
 
   void _onFileAdded(String filename) {
@@ -1066,7 +1080,26 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
         ),
         if (_filesToIngest.isNotEmpty) ...[
           const SizedBox(height: 16),
-          QueuedFileList(files: _filesToIngest),
+          QueuedFileList(
+            files: _filesToIngest,
+            onRemove: _isIngesting || _isMerging || _resuming || _isDeletingFile
+                ? null
+                : _removeQueued,
+            canRemove: (f) => f['status'] == 'queued' || f['status'] == 'error',
+          ),
+        ],
+        // The banner's button again, where the host just added the file.
+        if (canIngest &&
+            !widget.isDev &&
+            _trainedStatuses.contains(_propertyStatus)) ...[
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _startIngest,
+            style:
+                FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            icon: const Icon(Icons.sync_rounded, size: 18),
+            label: Text(l10n.r8SetupRetrain),
+          ),
         ],
         _buildFailedFilesBanner(context),
 
@@ -1177,26 +1210,28 @@ class _EditPropertyScreenState extends State<EditPropertyScreen> {
             // was done and no way back.
             if (!widget.isDev) ...[
               const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: p.successContainer,
-                  border: Border.all(color: p.success.withValues(alpha: 0.4)),
-                  borderRadius: BorderRadius.circular(12),
+              // Not while a file still waits for its training.
+              if (!canIngest)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: p.successContainer,
+                    border: Border.all(color: p.success.withValues(alpha: 0.4)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.check_circle_rounded,
+                          color: p.success, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(l10n.r8EditUpToDate,
+                            style: GoogleFonts.manrope(
+                                color: p.textPrimary, fontSize: 14)),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    Icon(Icons.check_circle_rounded,
-                        color: p.success, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(l10n.r8EditUpToDate,
-                          style: GoogleFonts.manrope(
-                              color: p.textPrimary, fontSize: 14)),
-                    ),
-                  ],
-                ),
-              ),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
@@ -1380,7 +1415,7 @@ class _GuestNameFieldState extends State<_GuestNameField> {
           child: Text(
             switch (_ok) {
               true => AppLocalizations.of(context).r8EditGuestSaved,
-              false => kGuestNameSaveError,
+              false => AppLocalizations.of(context).guestNameSaveFailed,
               null => fallback.isEmpty
                   ? AppLocalizations.of(context).r8EditGuestHelp
                   : AppLocalizations.of(context)

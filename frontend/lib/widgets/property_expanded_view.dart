@@ -92,7 +92,7 @@ class _PropertyExpandedViewState extends State<PropertyExpandedView> {
         .eq('property_id', widget.property['id'] as String)
         .listen((rows) {
           if (mounted) _applyConversations(rows);
-        });
+        }, onError: (Object _) {});
   }
 
   // One-shot fetch used after a host action (e.g. resolve) when we can't

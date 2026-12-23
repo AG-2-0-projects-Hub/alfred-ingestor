@@ -4,8 +4,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const int kGuestNameMaxLength = 40;
-const String kGuestNameSaveError =
-    "Couldn't save the name. Check your connection and try again.";
 const _timeout = Duration(seconds: 15);
 
 /// One line, single spaces. '' means the host wants no name.

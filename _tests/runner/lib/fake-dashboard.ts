@@ -19,6 +19,7 @@ export type FakeProp = {
   files?: string[];                 // names in file_fingerprints
   guestName?: string | null;        // guest_facing_name
   airbnb?: string | null;           // airbnb_url
+  ingestFiles?: Record<string, unknown>; // the last training's files and how each went
 };
 export type FakeGuest = {
   property_id: string; booking_id: string; name: string;
@@ -111,7 +112,7 @@ export async function fakeDashboard(ctx: BrowserContext, data: FakeData) {
         file_fingerprints: Object.fromEntries((p.files ?? []).map((f) => [f, 'x'])),
         Conflict_status: p.conflict ?? null, ingest_heartbeat_at: p.heartbeat ?? null, scrape_retry: p.scrape_retry ?? null, deleted_at: null,
         curated_photos: p.photos ?? [], main_photo_url: p.mainPhoto ?? null, guest_facing_name: p.guestName ?? null,
-        welcome_also_english: false,
+        welcome_also_english: false, ingest_files: p.ingestFiles ?? {},
       }));
     } else if (table === 'guests') {
       rows = (data.guests ?? []).map((g) => ({ check_in: null, check_out: null, stay_timezone: null, ...g }));

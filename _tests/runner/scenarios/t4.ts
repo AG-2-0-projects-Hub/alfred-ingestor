@@ -84,7 +84,7 @@ export async function runT4(): Promise<ScenarioResult> {
     const looksRight = async (p: Page, where: string) => {
       await semantics(p);
       const text = await screenText(p);
-      check(`${where}: header and line`, text.includes(`${guestName}’s links`) && text.includes(`Sebastian answers on whichever ${guestName} uses.`));
+      check(`${where}: header and line`, text.includes(`${guestName}’s links`) && text.includes('Send any of these. Sebastian answers on all.'));
       check(`${where}: web row`, text.includes('Web chat'));
       check(`${where}: WhatsApp row ${hasWhatsapp ? 'shown' : 'hidden'}`, text.includes('WhatsApp') === hasWhatsapp);
       check(`${where}: Telegram row ${hasTelegram ? 'shown' : 'hidden'}`, text.includes('Telegram') === hasTelegram);
@@ -209,7 +209,7 @@ export async function runT4(): Promise<ScenarioResult> {
     const readyText = await screenText(page);
     check('ready: no host-link row', !readyText.includes('Host link') && !readyText.includes('Host Link'));
     check('ready: "Open the chat" is there', readyText.includes('Open the chat'));
-    check('ready: the three channels, no raw address', readyText.includes('Web chat') && !readyText.includes('http'));
+    check('ready: the three channels, no raw address', readyText.includes('Web chat') && !/wa\.me|t\.me|booking=/.test(readyText)); // the message shows its own short link
     const rec = ((await (await host.rest(`guests?name=eq.${readyName}&select=booking_id&limit=1`)).json()) as { booking_id: string }[])[0];
     if (rec) bookings.push(rec.booking_id);
     check('ready: the guest was stored', !!rec);

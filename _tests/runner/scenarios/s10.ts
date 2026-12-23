@@ -205,9 +205,7 @@ export async function runS10(): Promise<ScenarioResult> {
     await page.waitForTimeout(7_000);
     await semantics(page);
     need('confirmation link does not sign in', await sees(page, 'Welcome back'));
-    // Not asserted: the "Email confirmed" line never shows, before R9 too (_AuthWatcher in main.dart
-    // swaps in a plain sign-in on sign-out). Queued; assert it when that is fixed.
-    notes.push(`"Email confirmed" line shown: ${await sees(page, 'Email confirmed. Sign in to continue.', 1_000)} (known gap)`);
+    need('...and says the e-mail is confirmed', await sees(page, 'Email confirmed. Sign in to continue.', 3_000));
     await shot(page, 'signin-confirmed');
     await ctx.close();
     ctx = await context(browser, { theme: 'dark', vp: DESK });
@@ -282,6 +280,17 @@ export async function runS10(): Promise<ScenarioResult> {
     await choose(2);
     for (let i = 0; i < 40 && !sentBodies.some((b) => b.media_items); i++) await page.waitForTimeout(500);
     need('two photos are one turn', sentBodies.filter((b) => b.media_items).at(-1)?.media_items?.length === 2, JSON.stringify(sentBodies.length));
+    // They arrive, but the request to answer them does not: said under them, and a tap asks again.
+    incoming = 'down';
+    await choose(1);
+    need('photo without its request: says so', await sees(page, 'Not sent · Tap to retry', 30_000));
+    await shot(page, 'guest-photo-unasked');
+    incoming = 'count';
+    const asked = sentBodies.length;
+    await button(page, /Tap to retry/).last().click();
+    await page.waitForTimeout(2_000);
+    need('a tap asks for that photo once, and the line goes', sentBodies.length === asked + 1
+      && sentBodies.at(-1)!.media_items?.length === 1 && !(await screenText(page)).includes('Tap to retry'));
     // The second upload fails: the first is still answered for.
     let uploads = 0;
     await ctx.route('**/storage/v1/object/chat_media/**', (r) =>
@@ -359,7 +368,7 @@ export async function runS10(): Promise<ScenarioResult> {
     // Closed, broken, could not open.
     for (const [locale, closed, broken] of [
       ['en-US', 'This conversation has ended', "This link doesn't work."],
-      ['es-MX', 'Esta conversación terminó', 'Este enlace no funciona.'],
+      ['es-MX', 'Esta conversación terminó', 'Este link no funciona.'],
     ]) {
       ctx = await context(browser, { locale });
       await ctx.route('**/api/guest-token', fake(410, { detail: 'closed' }));

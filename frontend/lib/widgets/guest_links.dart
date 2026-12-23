@@ -208,9 +208,7 @@ class _GuestLinksState extends State<GuestLinks> {
         ),
         const SizedBox(height: 4),
         Text(
-          widget.guestName.isEmpty
-              ? l10n.r7AnswersNoName
-              : l10n.r7Answers(widget.guestName),
+          l10n.r7Answers,
           style: GoogleFonts.manrope(
               fontSize: 11.5, height: 1.4, color: p.textSecondary),
         ),

@@ -54,7 +54,7 @@ export async function runC13(): Promise<ScenarioResult> {
     need('...with no input box', (await page.getByRole('textbox').count()) === 0);
     await shot(page, 'broken-link');
     page = await open(browser, '/chat', 'es-MX');
-    need('no booking at all, Spanish browser', await sees(page, 'Este enlace no funciona.'));
+    need('no booking at all, Spanish browser', await sees(page, 'Este link no funciona.'));
 
     // ── A real guest ──
     const made = await host.api('/api/guests', {

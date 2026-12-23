@@ -68,7 +68,7 @@ class PropertyActions {
       return true;
     } catch (e) {
       if (context.mounted) {
-        final msg = e is ApiException ? e.userMessage : '$e';
+        final msg = e is ApiException ? e.userMessage : l10n.apiFailed;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(l10n.dashDeleteFailed(msg),
                 style: context.onFillStyle),

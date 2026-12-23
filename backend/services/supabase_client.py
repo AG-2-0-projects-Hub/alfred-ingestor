@@ -1,11 +1,34 @@
 import os
 import secrets
+import uuid
 from datetime import datetime, timedelta, timezone
+
+import httpx
 from supabase import create_client, Client
 
 from services import stay
 
 _client: Client | None = None
+
+
+class _RetryReads(httpx.BaseTransport):
+    """The database closes an idle connection now and then, and the next request on
+    it fails with "Server disconnected" (Sentry ALFRED-BACKEND-D). A read is safe to
+    send again; a write is not, it may already have been saved."""
+
+    def __init__(self, inner: httpx.BaseTransport):
+        self._inner = inner
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        try:
+            return self._inner.handle_request(request)
+        except httpx.RemoteProtocolError:
+            if request.method not in ("GET", "HEAD"):
+                raise
+            return self._inner.handle_request(request)
+
+    def close(self) -> None:
+        self._inner.close()
 
 
 def get_client() -> Client:
@@ -14,7 +37,24 @@ def get_client() -> Client:
         url = os.environ["SUPABASE_URL"]
         key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
         _client = create_client(url, key)
+        # ponytail: a private httpx attribute (httpx is pinned). Handing our own
+        # client to supabase would share it between database and storage.
+        session = _client.postgrest.session
+        session._transport = _RetryReads(session._transport)
     return _client
+
+
+def _is_uuid(value: str) -> bool:
+    try:
+        uuid.UUID(value)
+        return True
+    except (ValueError, AttributeError, TypeError):
+        return False
+
+
+def is_duplicate(exc: Exception) -> bool:
+    """A database refusal because the value is already taken."""
+    return getattr(exc, "code", None) == "23505" or "duplicate key" in str(exc).lower()
 
 
 BUCKET = "Property_assets"
@@ -90,7 +130,7 @@ def get_canonical_property_by_name(name: str, owner_id: str | None = None) -> di
     client = get_client()
     result = (
         client.table("properties")
-        .select("id, status, name, owner_id")
+        .select("id, status, name, owner_id, ingest_heartbeat_at")
         .eq("name", name)
         .eq("owner_id", owner_id)
         .is_("deleted_at", "null")  # B2: never treat a soft-deleted tombstone as
@@ -1516,6 +1556,8 @@ def get_user_id_from_token(access_token: str) -> str | None:
 
 def get_property_owner(property_id: str) -> dict | None:
     """The property's {owner_id} row, or None if no such property exists."""
+    if not _is_uuid(property_id):  # the database answers a malformed id with an error
+        return None
     client = get_client()
     res = (
         client.table("properties")
@@ -1529,6 +1571,8 @@ def get_property_owner(property_id: str) -> dict | None:
 
 def host_owns_property(host_id: str, property_id: str) -> bool:
     """True if the property exists and is owned by this host."""
+    if not _is_uuid(property_id):
+        return False
     client = get_client()
     res = (
         client.table("properties")

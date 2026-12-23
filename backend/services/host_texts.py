@@ -54,7 +54,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "images": "[{count} images]",
         "voice_message": "[voice message]",
         "mark_resolved": "✅ Mark Resolved",
-        "push_on_title": "Phone alerts are on",
+        "push_on_title": "Alerts are on for this device",
         "push_on_body": "You'll get guest alerts here.",
 
         # ── WhatsApp delivery warnings ──
@@ -133,7 +133,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "images": "[{count} imágenes]",
         "voice_message": "[mensaje de voz]",
         "mark_resolved": "✅ Marcar como resuelto",
-        "push_on_title": "Alertas en tu celular activadas",
+        "push_on_title": "Avisos activados en este dispositivo",
         "push_on_body": "Aquí te avisaremos de tus huéspedes.",
 
         "wa_window_closed": (

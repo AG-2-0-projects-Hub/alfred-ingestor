@@ -14,51 +14,16 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 
 ## Open
 
-- [ ] 🟡 **Add a home: files can land in the wrong home's folder after a refused link** (found 2026-12-22, by reading
-      the code). `/api/ingest` moves the uploaded files into the same-name home before the insert that can fail
-      (link already used by another of the host's homes). If the host then also changes the nickname, those files
-      stay in the first home's folder and its next training would read them. Rare: needs an existing home's name
-      and a third home's link together. Likely fix: save the row first, move the files after; check what happens
-      when the move then fails.
-      touches: `backend/routers/ingest.py`
+- [x] ~~"Already in progress" lock never works for a home with the same name~~ — BUILT 2026-12-23, staging next: the heartbeat is read, a running training refuses a second one. `_tests/backend_refusals.py`.
+- [x] ~~Lost live connection logged as an app error~~ — BUILT 2026-12-23, staging next: every live stream has an `onError`; the 8 s poll keeps going.
 
-- [ ] 🔴 **Re-training wipes what the host told Sebastian by hand** (found by restyle R4, 2026-12-21; first fix after
-      the restyle, founder). `/ingest/add-knowledge` (`routers/ingest.py:236-278`) writes only into `master_json`, and a
-      re-train rebuilds `master_json` from listing + files + photos only (`run_merge_and_save`), so hand-added facts
-      are likely lost (read in code, not yet run: prove it first with a real re-train on a staging test home).
-      Same path from "Fix link" / "Change link" on a trained home (`run_retry_scrape` re-merges), and since `d699caa`
-      also on older homes, which used to be refused: must be in before the merge to prod.
-      Founder's fix: keep the hand-added facts in their own store, and when the host re-trains, ask: keep what you
-      told Sebastian, or start from scratch. Keep = re-apply them after the merge. Lives on the re-train screen
-      (R8's look). FIX_VERIFY.
-      **2026-12-22: proven real (the old Wi-Fi password came back, answers were asked again), backend fix built:**
-      everything told or answered from now on is kept in `properties.host_told` and wins in every training. No
-      recovery of older facts and no notice for old homes (founder: one active beta tester, keep it simple). PROD
-      needs `migrations/2026-12-22_property_host_told.sql` BEFORE the backend. No "start from scratch" button
-      (founder, 2026-12-22): deleting the home is the way to start over.
-      touches: `backend/routers/ingest.py`, `backend/services/gemini_merge_resolve.py`, `frontend/lib/screens/edit_property_screen.dart`
-- [ ] 🟠 **Guest link: new share message, short link, host picks the message** (founder, 2026-12-21, from the phone
-      check; one small step right after restyle round 2). (1) Message = option A, "asistente", never "concierge":
-      ES "¡Hola {nombre}! Te presento a Sebastián, mi asistente. Está disponible a cualquier hora para lo que
-      necesites durante tu estancia: llegada, wifi, recomendaciones… Escríbele aquí: {link}" + quiet line "Solo envía
-      el mensaje que aparece al abrirlo."; EN "Hi {name}! Meet Sebastian, my assistant. He's available any time for
-      anything you need during your stay: check-in, Wi-Fi, local tips… Message him here: {link}" + "Just send the
-      message that appears when it opens." (2) Short link on our own domain that opens wa.me with the prefilled
-      "Hola Sebastián, mi reserva es {booking_id}" (a static redirect page needs no lookup: the booking id is in the
-      path), with Larium/Sebastián preview tags instead of WhatsApp's generic card; booking ids carry the whole home
-      name, so check whether shorter new ids are worth it. (3) First time a host creates a link, the sheet shows the
-      message and asks "¿Te gusta este mensaje?" with "Cambiar" (other style or own text), saved per host.
-      touches: `frontend/lib/widgets/guest_links.dart`, `frontend/lib/utils/guest_link_sheet.dart`, `backend/routers/messages.py`
-- [ ] 🟠 **"Ask Sebastian a question" offers what it can't do, and its answers are too long** (founder, 2026-12-20,
-      Knowledge tab on staging; kept out of the restyle on purpose). It said "tell me the maximum number of pets and
-      I'll add it to the records"; the host told it, it said "noted", and after reopening the panel it didn't know:
-      this box only reads, nothing it is told is saved. Cause: `query_knowledge_base`'s prompt never says it is
-      read-only, and its step 4 invites the host to add things. Fix: (1) the prompt says it cannot save or change
-      anything and never claims or offers to; missing, new or changed info -> point the host to the "Tell Sebastian
-      something new" box at the top of the same tab; a host who states a fact gets the same pointer; (2) short
-      answers: 1-3 sentences, plain text, no headings, dividers or closing offers (it showed "----" and "**" raw).
-      FIX_VERIFY with real questions in ES + EN, including "the maximum is 2 pets" as a statement.
-      touches: `backend/services/gemini_client.py`, `frontend/lib/widgets/property_detail_drawer.dart`
+- [x] ~~A dropped database connection fails one host action~~ — BUILT 2026-12-23, staging next: reads are retried once (`_RetryReads`); `_tests/retry_link.py`.
+
+- [x] ~~Files in the wrong home's folder after a refused link~~ — BUILT 2026-12-23, staging next: the row is saved first, files move after.
+
+- [x] ~~Re-training wipes what the host told Sebastian~~ — CLOSED 2026-12-23: fixed 2026-12-22 (`4047bab`, `properties.host_told`), `_tests/retrain_keeps_told.py`.
+- [x] ~~Guest link: new share message, short link, host picks the message~~ — BUILT 2026-12-23, staging next: warm / short / own words, kept per host; `/g/{booking}` opens WhatsApp with the booking typed. Ids unchanged. Scenario r7 (A, M, S). After the merge check the link preview on PROD and that both Vercel projects have `WHATSAPP_NUMBER`.
+- [x] ~~"Ask Sebastian" answers too long and offers what it can't do~~ — BUILT 2026-12-23, staging next: new prompt, 1-3 plain sentences, points to the box that saves.
 - [ ] 🟢 **Screen reader + Esc in the Profile windows** (found in restyle round 1, 2026-12-20): when a focused button
       disappears after use, focus drops to the page body and Esc no longer closes the window. R7's sheet already moves
       focus to the next button; do the same where a Profile row swaps its button.
@@ -74,16 +39,8 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       2026-12-17, not reproduced): `messages.py` ~L981 passes the empty guest text to `_notify_host_escalation`, so
       Telegram/email/push show “” as the guest's message. Fix: show "[N images]" (as the media path ~L433 does).
       touches: `backend/routers/messages.py`
-- [ ] 🟡 **Pin the Flutter version in the Vercel build** (found during B2, 2026-12-17): `vercel-build.sh` L7 clones
-      whatever `stable` is that day (3.50.3 on 2026-12-17; local 3.41.6), so a Flutter release can break a deploy
-      or change behaviour unseen. Pin to a tested version (`-b <tag>`) and match local.
-      touches: `vercel-build.sh`
-- [ ] 🟡 **Manage files: three fixes before/after a retrain** (founder, 2026-12-10, found during B12 on staging):
-      (1) once a new file is added, show the Retrain button at the bottom of the list too, not only at the top;
-      (2) hide "Alfred is up to date with your latest files." while an added file is still untrained;
-      (3) a file added but not yet trained (Queued) can be removed before training or retraining, not only after
-      it is trained. FIX_VERIFY + a Playwright scenario (extend B12).
-      touches: `frontend/lib/screens/edit_property_screen.dart`, `frontend/lib/widgets/drop_zone.dart`
+- [x] ~~Pin the Flutter version in the Vercel build~~ — CLOSED 2026-12-23: locked to 3.50.4 (`500eeeb`).
+- [x] ~~Manage files: three fixes before/after a retrain~~ — BUILT 2026-12-23, staging next: Retrain under the list too, no "up to date" while a file waits, ✕ on waiting and failed files. Scenario r11.
 - [x] ~~🟠 **Password managers don't offer to save the login**~~ — **shipped 2026-12-10** (`70796da`, merged to
       prod in PR #13 `a7628ca`; A10 passing on staging). Founder still to confirm the real save prompt on Android
       and a PC. (founder, 2026-12-10, Android + PC): confirmed cause:
@@ -110,9 +67,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       Name" only goes out with Train Now; the new guest-facing name saves with its own direct update.
       Also: the long Airbnb URL runs off the screen there (old).
       touches: `frontend/lib/screens/edit_property_screen.dart`
-- [ ] 🟡 **Merge step never gets the nickname** (found 2026-12-10): `get_property_for_merge` doesn't select
-      `name`, so the ingest worker's merge runs without it (grounding/nickname guards get "").
-      touches: `backend/services/supabase_client.py`, `backend/routers/ingest_worker.py`
+- [x] ~~Merge step never gets the nickname~~ — CLOSED 2026-12-23 on purpose: the merge works without it, and passing it risks telling guests the private nickname.
 - [ ] 🟡 **T2 "writing dots show while Alfred is active" (dark) fails** (2026-12-10): also fails on deployed
       staging without the guest-link changes; guess: the 30 s purple window ends before the check reads it.
       touches: `_tests/runner/scenarios/t2.ts`
@@ -177,11 +132,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
 - [x] ~~🔴 **Host Live Chat is unusable on mobile** (founder screenshot 2026-12-04)~~ — DONE 2026-12-04
       (`9792133`, staging): phone layout for `/chat-live`, reply box under the conversation, Stay in the
       header, range calendar; guarded by P14.
-- [ ] 🟡 **Unconfirmed: an open live chat may not follow a mode change made elsewhere** (seen 2026-12-04
-      while building P14): flipping `conversations.mode` over REST did not update an already-open
-      `/chat-live` page within 2.5 s (the page's own toggle works). Check whether a Telegram "take over" /
-      resolve reaches an open dashboard chat; if not, look at the realtime subscription on `conversations`.
-      touches: `frontend/lib/screens/chat_live_screen.dart`, `frontend/lib/widgets/chat_live_dialog.dart`
+- [x] ~~An open live chat may not follow a mode change~~ — CLOSED 2026-12-23: the chat window listens to `conversations`; checked in s10/r5.
 - [ ] 🟡 **"Phone alerts" label is wrong on a computer** (founder, 2026-12-07): the switch is per device
       and works on PCs too. Rename the section, its help title ("How phone alerts work") and help lines
       to a device-neutral name: founder suggested "Device alerts"; Claude suggests "Alerts on this device".
@@ -213,16 +164,8 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       "12-14 Dec", but the screen shows the live stay dates, so the automatic judge can fail a correct screen. Build the
       text from the DB home name and the dates the test sets, as P11 now does for the name. Test-only, app is fine.
       touches: `_tests/runner/scenarios/p14.ts`
-- [ ] 🟡 **Dashboard reads at most 1000 guests per host, all homes and all past guests together** (2026-12-19, found by
-      R1; founder: a host with 30 homes would hit it). Supabase's default cap per read, not our choice; the guests stay
-      saved, but names and stay dates of the missing ones would not show. 30 homes at ~4 bookings a month reach it in
-      about 8 months. Fix: read only guests with an active chat or a recent/upcoming stay, not the whole history.
-      touches: `frontend/lib/state/dashboard_data.dart`
-- [ ] 🟢 **A guest can exist without a chat** (2026-12-19, found by R1): `POST /api/guests` creates the guest first and
-      the chat second, so a failure in between leaves a guest with no chat (11 of 749 on staging, 2026-05 to 2026-09).
-      Low priority; the new bell already ignores them. Same cause, found by R7 (2026-12-19): the host sees an error, and
-      trying again makes a SECOND guest. Fix: if the chat step fails, still return the links (the chat is created on first open).
-      touches: `backend/routers/messages.py`
+- [x] ~~Dashboard reads at most 1000 guests per host~~ — BUILT 2026-12-23, staging next: newest first, so only the oldest past guests fall out. Read fewer rows if a host ever gets near it.
+- [x] ~~A guest can exist without a chat~~ — BUILT 2026-12-23, staging next: the links come back even if the chat step fails (reported to Sentry); `_tests/backend_refusals.py`.
 - [ ] 🟡 **Rotate the Vercel staging bypass token** (2026-12-04): it was printed once, unmasked, in a
       Claude tool output during P14 development (not in chat or any file). Rotate in Vercel, then update
       the runner's env. **Exposed again 2026-12-09** (Knowledge tab session): a failed `page.goto` error
@@ -232,12 +175,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       all in one go (Vercel → staging project → Deployment Protection → Protection Bypass for Automation →
       regenerate; then `VERCEL_BYPASS_TOKEN` in `_tests/fixtures/.env.test`).
       touches: `_tests/runner/lib/env.ts`, `_tests/runner/lib/playwright-helpers.ts`, `_tests/runner/run.ts`
-- [ ] 🟡 **Adding knowledge while Alfred is training may be lost** (2026-12-09, unconfirmed):
-      `add-knowledge` reads master_json, runs Gemini, writes it back with no status guard, so a merge writing
-      in between could overwrite it (or be overwritten). Repro on a throwaway QA- property: start a merge,
-      POST add-knowledge during it, compare master_json. If confirmed: 409 on the backend + disabled Add with
-      one line on the frontend.
-      touches: `backend/routers/ingest.py`, `frontend/lib/widgets/property_detail_drawer.dart`
+- [x] ~~Adding knowledge while Sebastian is training may be lost~~ — CLOSED 2026-12-23: same fix as re-training (`host_told`).
 - [ ] 🟡 **B3c leftovers** (2026-12-09, from the B3c build): (a) phone popup with the keyboard open leaves
       messages 19.6% of the screen (rule: 30%), e.g. fold the Mode caption when short, or full-screen on phones;
       (b) the /chat-live logo uses pushNamed, so the address bar keeps /chat-live and a refresh returns to the
@@ -278,17 +216,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       touches: `_tests/whatsapp_channel.py`
 - [x] ~~🟡 `/host-panel?property=...` return-to-link gap after sign-in (found 2026-10-14)~~ — CLOSED 2026-12-08:
       the `/host-panel` route and screen were removed (nothing linked to it).
-- [ ] 🟡 The scraper's structuring call sometimes **drops a safety fact** from the listing (found 2026-10-15
-      during the speed work): on the Bungalow listing, "Pool/hot tub without a gate or lock" is in the raw
-      scrape but missing from the structured result in ~4 of 10 runs, identical with and without the
-      parallel change (so pre-existing, run-to-run variance in the Gemini structuring call, not a bug in
-      the code around it). Guests ask about exactly this kind of thing, and it never reaches the merge.
-      Idea to test first: a short "never drop safety/hazard items" line in the structuring prompt, or a
-      second pass that checks the safety section of the raw text against the output.
-      **2026-12-22: fixed in code** with one safety rule in the structuring prompt (lost in 8 of 12 runs before, 0 of
-      18 after; check: `_tests/scraper_safety_facts.py`). Needs the scraper deployed on staging, then PROD at the
-      merge. Homes trained before keep the gap until their next training.
-      touches: `scraper/main.py`
+- [x] ~~The scraper drops a safety fact~~ — CLOSED 2026-12-23: fixed 2026-12-22 (`5bc1feb`), on the staging scraper.
 - [x] ~~🔴 The alert's "Open full conversation" link shows a **blank, misleading page** to anyone who isn't
       signed in as the property's owner (found 2026-10-02 while verifying the email-alert gate — the
       founder opened the escalation email's link and saw "No messages yet" + Autopilot + "Alfred is
@@ -369,10 +297,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       Must use FIX_VERIFY. **2026-11-09: founder asked for it in the next session, with them present —
       show them the visual checks (each new screenshot + highlight placement) for approval BEFORE
       modifying the page.** touches: `frontend/web/guide.html`
-- [ ] 🟡 Feedback dialog (beta-tester report, 2026-07-12, triaged as FT-WF-001/002, S3): message text
-      overlaps the Cancel/Send buttons; category chips unreadable in dark mode; reporter also
-      suggests dropping Cancel. Detail: `_Context/feedback_triage/2026-09-28_webapp-feedback.md`.
-      touches: `frontend/lib/widgets/feedback_dialog.dart`
+- [x] ~~Feedback dialog: text under the buttons, chips unreadable in dark~~ — BUILT 2026-12-23, staging next: rebuilt look checked in r11, now translated.
 - [ ] 🟡 Scraper residue after the dead-upsert removal (2026-10-01): `scraper/requirements.txt`
       still lists `supabase` and the scraper Cloud Run services still carry
       `INGESTOR_SUPABASE_URL`/`INGESTOR_SUPABASE_SERVICE_KEY`, both unused now. Drop them in a
@@ -382,17 +307,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       E2E run): the task retried and the run completed, so it is the known dynamic-shared-quota
       transient, not a new bug — watch whether it recurs under real beta load (ROADMAP Track 1's
       "Vertex-transport watch"). touches: `backend/routers/ingest_worker.py`
-- [ ] 🟡 Server-side file-type filter for ingest (founder-flagged 2026-10-01). The UI already rejects
-      unsupported types (drop zone + file picker use one allow-list, plus a 15 MB cap — B7 covers
-      it), but it checks the **extension only**, and the backend has no filter at all:
-      `file_processor.process_file` sends any unrecognised extension to Gemini as "plain text"
-      (`data.decode("utf-8", errors="replace")`). So a file that skips the UI, or a renamed one
-      (`x.exe` → `x.pdf`/`x.txt`), reaches the model as garbage and burns a call. Proposal: an
-      allow-list in `process_file` that marks the file `failed` with a clear message instead of
-      the plain-text fallback, plus a cheap content check (magic bytes for pdf/images/docx; valid
-      UTF-8 for txt/json/csv) and the same 15 MB cap enforced server-side. Keep the allow-list in
-      one place so the frontend list can't drift from it. Needs FMEA + a scenario (B7's backend twin).
-      touches: `backend/services/file_processor.py`, `backend/routers/ingest.py`, `backend/routers/ingest_worker.py`, `frontend/lib/widgets/drop_zone.dart`
+- [x] ~~Server-side file-type filter for ingest~~ — BUILT 2026-12-23, staging next: allow-list plus a content check, says which types work, no pointless retries. `_tests/backend_refusals.py`.
 - [x] ~~🟡 Auth gaps on property endpoints~~ — **fixed 2026-10-15 (FIX_VERIFY, two commits `b2a02bc` frontend + `5817553` backend, staging only until the founder's merge).**
       All 7 routes now need the owning host; anonymous `/ingest` dropped; two extra holes closed (files of another host's
       property could be moved in via `/ingest`; `add-knowledge` `storage_path` could read another property's file).
@@ -601,7 +516,7 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       it just wasn't applied this time). Rotate on Supabase dashboard → staging project → Project Settings
       → API, then update `backend/.env` and the `alfred-backend-staging` Cloud Run service env var with
       the new value.
-- [ ] New file dropped in Edit Property's "Manage" → "Add New Files" for an already-trained property sits stuck at "Queued" forever — no retrain/update ever triggers (found 2026-09-10, live on staging, Bungalu property). Related to but distinct from the Train Now reliability plan (`_Context/Train_Now_Reliability_and_QA_Process_Plan_2026-09-15.md`) — different mechanism (nothing ever triggers, not a timeout/recovery gap during a run) — worth a look in the same pass regardless.
+- [x] ~~New file in an already-trained home stuck at "Queued"~~ — CLOSED 2026-12-23: adding a file offers Retrain (banner, and now under the list).
 - [x] ~~Apply `migrations/2026-09-08_photo_triage.sql` and `migrations/2026-09-09_host_is_dev_flag.sql` to prod~~ — already on prod (verified 2026-10-01: `curated_photos`, `rejected_photos`, `scrape_retry`, `ingest_run_id`, `host_profiles.is_dev`, `welcome_modal_seen` all present; per-table column hashes match staging).
 - [ ] Property training-completeness gauge — rubric already decided (deterministic, not LLM-scored)
 - [ ] Host-recorded property walkthrough video
@@ -622,28 +537,20 @@ an item usually lives in `ROADMAP.md` or `CONTEXT.md` — this file stays short 
       (a wrongly-flagged real document), and whether it blocks training or just warns.
 - [ ] Anonymized guest-conversation training database (mini-project, queued 2026-09-19) — separate store of past guest conversation logs (beyond per-property knowledge) for eventual model fine-tuning. Needs its own design pass before scoping: a disclaimer shown to the host before upload explaining conversations will be anonymized, a full anonymization pass on names, and explicit detection + removal/flagging of payment and contact info (card numbers, phone, email) before anything lands in the training store. Retention policy and storage location undecided.
 
-- [ ] 🟡 **Guest photo or voice note: no answer if sending fails after the upload** (restyle R9, 2026-12-22). When
-      `/api/messages/web-incoming` fails once the file is already up, the guest sees neither an answer nor "Not sent".
-      Likely fix: the same "Not sent, tap to retry" line the typed messages have.
-      touches: `frontend/lib/screens/chat_screen.dart`
+- [x] ~~Guest photo or voice note: no answer if sending fails~~ — BUILT 2026-12-23, staging next: "Not sent, tap to retry" like typed messages. Scenario s10.
 
-- [ ] 🔵 **Small leftovers from the restyle** (R9 + RF, 2026-12-22): (1) "Email confirmed. Sign in to continue." never
-      shows after the confirmation link (`_AuthWatcher`); (2) opening a home that no longer exists is reported as an
-      error instead of "not found" (`.single()` with no row); (3) `host_profiles.welcome_modal_seen` is no longer
-      used; (4) "+ New link"'s reason chip can cover "Try again" on a broken-link page until you scroll.
-      touches: `frontend/lib/main.dart`, `frontend/lib/widgets/property/knowledge_tab.dart`, `frontend/lib/state/property_controller.dart`
+- [ ] 🔵 **Small leftovers from the restyle** (R9 + RF, 2026-12-22): (1) opening a home that no longer exists is reported
+      as an error instead of "not found" (`.single()` with no row); (2) `host_profiles.welcome_modal_seen` is no longer
+      used; (3) "+ New link"'s reason chip can cover "Try again" on a broken-link page until you scroll.
+      ("Email confirmed" now shows: built 2026-12-23, s10.)
+      touches: `frontend/lib/widgets/property/knowledge_tab.dart`, `frontend/lib/state/property_controller.dart`
 
 - [ ] 🔵 **Host chat: left out of the new chat window** (restyle R5, 2026-12-22): (1) "Call guest" button: the app holds
-      no guest phone; (2) voice messages from the host; (3) the WhatsApp "not delivered" warning is English only
-      (backend text); (4) `conversations.booking_id` has no unique rule in the database, the window expects one row
-      (staging has no duplicates).
+      no guest phone; (2) voice messages from the host; (3) `conversations.booking_id` has no unique rule in the
+      database, the window expects one row (staging has no duplicates).
       touches: `frontend/lib/widgets/chat/host_chat_view.dart`, `backend/routers/messages.py`
 
-- [ ] 🔵 **Two staging errors that need a clean answer instead of a server error** (Sentry, 2026-12-22): (1) changing a
-      home's Airbnb link to one another of the host's homes already uses answers 500, so the host only sees "couldn't
-      save": say "You already have a home with this link"; (2) `stay-defaults` with an unknown home id answers 500
-      instead of 404.
-      touches: `backend/routers/ingest.py`, `backend/services/supabase_client.py`
+- [x] ~~Two staging errors that need a clean answer~~ — BUILT 2026-12-23, staging next: 409 "already uses this link" and 404. `_tests/backend_refusals.py`.
 
 - [ ] 🟡 **Model test: Claude vs Gemini vs OpenRouter models, one winner per task** (founder, 2026-12-22; after the first
       merge). Every AI call uses one model today (`gemini-3.6-flash`). Test each task on its own: guest chat, photos
